@@ -2766,6 +2766,46 @@ unless the week had only one. The owner chose to release it after that day's 14:
   header open each competition. No check on money, picks, locks or results is removed or
   loosened.
 
+### Results that cannot get stuck (from the first two-game weekend check)
+
+The weekend check of 26 Nov 2026 (`.local/weekend-check-2026-11-28/weekend-check-report.md`)
+proposed these as A1 and A2. **Owner approval (26 Nov 2026):** "Approve A1 and A2", relayed by
+the weekend-verification session in answer to "Approve batches A1 and A2 for before 5 Dec?",
+covering both rows as the report's batch table describes them, including A2's quoted test-line
+changes. Close-out waits until after the first two-game weekend (no pushes to `main` between
+Sat 28 Nov 03:00 and 15:00 London), and each `/ship-prod` runs only on the owner's go.
+
+That weekend the second fault happened: settlement made its 200th request of the day between
+19:00 and 20:00 UTC on Sat 28 Nov and was refused until 12:30 on Sunday, so the Group result
+reached members at 12:31 on Sunday (read-only, 1 Dec). **Owner go (1 Dec 2026, 19:16:27 UTC):**
+"Yes, all three", in answer to "Shall I build the notices and release all three by Thu 3 Dec, or
+only the notices?": close out 253 and 254, build and close out 260 (the game notices), then one
+`/ship-prod` for the three by Thu 3 Dec, 18:00 UTC; after that it waits until Mon 7 Dec.
+
+- [ ] **Batch 253 — A stuck two-game result can be settled from Admin → Results** — if the
+  odds provider never resolves a picked match (a postponement it keeps listing as "pending", as
+  on 22 Aug, or the abandoned tie of 24 Oct), its Fantasy or Group week never goes final, Home
+  stays on that week and nobody gets the result. Admin → Results listed only legacy rounds,
+  its by-hand settle refused two-game weeks, and the fixture correction re-scores settled
+  picks only, so nothing in the app could fix it. Settlement also kept asking about such a
+  fixture every 6 minutes for ever: 10 of its 30 requests an hour.
+
+  - Admin → Results lists a two-game week, after the legacy rounds and in the same shape, once
+    a leg on a fixture that has kicked off is still pending.
+  - Its Settle action resolves that week's pending Group and Fantasy legs on the fixtures
+    entered (a score, or void), scoped like the legacy by-hand settle: it fences a provider
+    read in flight and publishes no result for another league. It refuses a fixture outside
+    the week or without a pending leg, one that has not kicked off, and a two-game week while
+    the format is off.
+  - Once the provider says "no result yet" more than 4 h after kick-off, settlement asks
+    hourly instead of every 6 minutes.
+  - Site admins get one push per such fixture: "A result is missing — No result yet for Home
+    v Away, which kicked off Sat 15:00. Enter the score or void it in Admin → Results."
+
+  Tests: three new cases in `test_two_game_settlement.py` (listed and voided by hand; the
+  refusals; hourly reads and one alert). No existing test line changes. **API-only** — owes a
+  `/ship-prod`.
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,

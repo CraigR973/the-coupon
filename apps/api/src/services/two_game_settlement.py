@@ -41,6 +41,20 @@ from src.services.two_game_results import recompute_game
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
+#: Batch 253. How long an unresolved result waits before the next provider read: every
+#: 6 minutes while the match could still be finishing, then hourly once the provider says
+#: "no result yet" more than 4 hours after kick-off. By then it means a postponement or a
+#: lagging provider, and ``result_alerts`` has told the site admins. Polling every 6
+#: minutes for ever spent 10 of settlement's 30 requests an hour, and 240 a day, on one
+#: stuck fixture.
+RESULT_RETRY = timedelta(minutes=6)
+SLOW_RESULT_AFTER = timedelta(hours=4)
+SLOW_RESULT_RETRY = timedelta(hours=1)
+
+
+def result_retry(kickoff: datetime, now: datetime) -> timedelta:
+    return RESULT_RETRY if now < kickoff + SLOW_RESULT_AFTER else SLOW_RESULT_RETRY
+
 
 async def active(db: AsyncSession) -> bool:
     from src.config import settings
@@ -243,6 +257,89 @@ def resolution(claim: Claim, settlement: EventSettlement) -> tuple[str, int | No
         raise ValueError("priced resolution requires a legacy or fantasy pick")
     priced = resolve_pick(PickMarket(pick.market), PickOutcome(pick.outcome), odds, settlement)
     return (priced.status.value, priced.points) if priced is not None else None
+
+
+@dataclass(frozen=True)
+class HandSettlement:
+    resolved: int
+    #: Whether both of the week's games are now final.
+    final: bool
+
+
+async def settle_week_by_hand(
+    db: AsyncSession,
+    parent: Gameweek,
+    settlements: dict[uuid.UUID, EventSettlement],
+    now: datetime,
+) -> HandSettlement:
+    """Resolve one two-game week's pending legs from hand-entered results. Batch 253.
+
+    The two-game half of the admin Results screen. Like the legacy by-hand settle it is
+    scoped: it resolves only this week's Group and Fantasy legs on the named fixtures,
+    fences any provider read already in flight (``advance_generation``) and publishes no
+    result for another league, so a fixture that other leagues also hold stays theirs to
+    settle. The same ``resolution`` rule scores a hand-entered result and a provider one,
+    and ``recompute_game`` finalises and announces the games exactly as settlement does.
+
+    Locks in settlement's own order: the league key, each fixture's result key, a shared
+    lock on the fixture rows, then the picks. The caller validates the fixtures and commits.
+    """
+    fixture_ids = set(settlements)
+    await settlement_locks(db, [parent.league_id])
+    await result_locks(db, fixture_ids)
+    await db.execute(
+        select(Fixture.id).where(Fixture.id.in_(fixture_ids)).with_for_update(read=True)
+    )
+    resolved = 0
+    games: set[uuid.UUID] = set()
+    changed: set[uuid.UUID] = set()
+    for model, kind in ((GroupPick, "group"), (FantasyPick, "fantasy")):
+        rows = (
+            await db.execute(
+                select(model, Fixture)
+                .join(Fixture, Fixture.id == model.fixture_id)
+                .where(
+                    model.week_id == parent.id,
+                    model.status == "pending",
+                    model.fixture_id.in_(fixture_ids),
+                )
+                .order_by(model.id)
+                .with_for_update(of=model)
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+        for pick, fixture in rows:
+            verdict = resolution(Claim(kind, pick, parent, fixture), settlements[fixture.id])
+            if verdict is None:
+                continue
+            pick.status = verdict[0]
+            if isinstance(pick, FantasyPick):
+                pick.points_awarded = verdict[1]
+            games.add(pick.game_id)
+            changed.add(fixture.id)
+            resolved += 1
+    await db.flush()
+    for fixture_id in sorted(changed):
+        await advance_generation(db, fixture_id, now)
+    for game_id in sorted(games):
+        await recompute_game(db, game_id, now)
+    return HandSettlement(resolved, parent.status == GameweekStatus.settled)
+
+
+async def unresolved_after(db: AsyncSession, now: datetime) -> list[Fixture]:
+    """Picked fixtures still waiting on a result ``SLOW_RESULT_AFTER`` past kick-off."""
+    return list(
+        await db.scalars(
+            select(Fixture)
+            .join(ProviderWork, ProviderWork.fixture_id == Fixture.id)
+            .where(
+                ProviderWork.kind == "settlement",
+                Fixture.kickoff_utc <= now - SLOW_RESULT_AFTER,
+            )
+            .distinct()
+            .order_by(Fixture.kickoff_utc, Fixture.id)
+        )
+    )
 
 
 async def record_legacy_completion(db: AsyncSession, parent: Gameweek, now: datetime) -> None:
@@ -463,7 +560,14 @@ class SettlementWorker:
             remaining = await claims(db, now, source=self.source, fixture_id=lease.fixture_id)
             row.lease_token = row.lease_until = None
             if remaining:
-                row.next_at, row.last_error = now + timedelta(minutes=6), "pending_result"
+                # Slow down only after the provider itself has just said "no result yet";
+                # a cached, fenced or withdrawn answer is retried at the normal pace.
+                wait = (
+                    RESULT_RETRY
+                    if from_cache
+                    else result_retry(remaining[0].fixture.kickoff_utc, now)
+                )
+                row.next_at, row.last_error = now + wait, "pending_result"
             else:
                 row.kind, row.completed_at, row.last_error = "settled", now, None
             return resolved

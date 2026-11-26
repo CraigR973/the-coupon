@@ -1533,3 +1533,154 @@ async def test_shared_correction_refuses_new_league_scope_without_partial_mutati
         assert await db.get(ProviderSnapshot, result_key(f.fixtures[0].id)) is None
     accepted = await admin_correction(f, monkeypatch)
     assert accepted.status_code == 200 and len(accepted.json()["changed"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_stuck_two_game_leg_is_listed_and_voided_by_hand_from_results(results, monkeypatch):
+    """Batch 253: a leg the provider never resolves is settled from Admin → Results."""
+    from src.models.notification import AuditLog
+
+    f = results.fantasy
+    assert (await f.save(slot=1, body=f.body(0))).status_code == 200
+    assert (await f.save(slot=2, body=f.body(1))).status_code == 200
+    results.statuses[f.fixtures[0].provider_event_id] = "pending"
+    f.source.clock.now = london_utc(WEEK, 18)
+    await results.worker().run()
+    await site_admin(f, monkeypatch)
+    listed = await f.request("GET", path="/api/v1/admin/results/pending")
+    assert listed.status_code == 200, listed.text
+    week = next(row for row in listed.json() if row["gameweek_id"] == str(f.parent.id))
+    assert [row["fixture_id"] for row in week["fixtures"]] == [str(f.fixtures[0].id)]
+    assert week["fixtures"][0]["pending_picks"] == 1
+    calls = len(results.calls)
+    response = await f.request(
+        "POST",
+        path=f"/api/v1/admin/results/{f.parent.id}/settle",
+        body=dict(results=[dict(fixture_id=str(f.fixtures[0].id), void=True)]),
+    )
+    assert response.status_code == 200, response.text
+    assert response.json() == dict(gameweek_id=str(f.parent.id), picks_resolved=1, settled=False)
+    async with f.sessions() as db:
+        voided = await db.scalar(
+            select(FantasyPick).where(FantasyPick.game_id == f.game.id, FantasyPick.slot == 1)
+        )
+        assert voided.status == "void" and voided.points_awarded == 0
+        snapshot = await db.get(ProviderSnapshot, result_key(f.fixtures[0].id))
+        assert snapshot.payload["generation"] == 1
+        assert snapshot.payload.get("authority") != "manual"
+        assert snapshot.payload.get("provider_generation") != snapshot.payload["generation"]
+        audit = await db.scalar(select(AuditLog).where(AuditLog.target_id == f.parent.id))
+        assert audit.changes["action"] == "manual_settlement"
+        assert audit.changes["format"] == "two_game" and audit.changes["picks_resolved"] == 1
+    f.source.clock.now = london_utc(WEEK + timedelta(days=2))
+    await results.worker().run()
+    assert len(results.calls) == calls
+    async with f.sessions() as db:
+        game = await db.get(TwoGame, f.game.id)
+        assert game.finalized_at == f.source.clock.now and game.result_status == "scored"
+        assert (await db.get(Gameweek, f.parent.id)).status == GameweekStatus.settled
+    listed = await f.request("GET", path="/api/v1/admin/results/pending")
+    assert all(row["gameweek_id"] != str(f.parent.id) for row in listed.json())
+
+
+@pytest.mark.asyncio
+async def test_hand_settle_refuses_unstarted_settled_unknown_or_format_off(results, monkeypatch):
+    """Batch 253: only a started fixture with a pending leg in that week can be settled."""
+    import uuid
+
+    f = results.fantasy
+    for slot, fixture in ((1, 0), (2, 7)):
+        assert (await f.save(slot=slot, body=f.body(fixture))).status_code == 200
+    f.source.clock.now = london_utc(WEEK, 18)
+    await results.worker().run()
+    await site_admin(f, monkeypatch)
+    path = f"/api/v1/admin/results/{f.parent.id}/settle"
+
+    async def settle(fixture_id, **result):
+        return await f.request(
+            "POST", path=path, body=dict(results=[dict(fixture_id=str(fixture_id), **result)])
+        )
+
+    early = await settle(f.fixtures[7].id, void=True)
+    assert early.status_code == 409 and "has not kicked off" in early.json()["detail"]
+    done = await settle(f.fixtures[0].id, home_goals=0, away_goals=1)
+    assert done.status_code == 409 and "no pending picks" in done.json()["detail"]
+    unpicked = await settle(f.fixtures[3].id, void=True)
+    assert unpicked.status_code == 409 and "no pending picks" in unpicked.json()["detail"]
+    assert (await settle(uuid.uuid4(), void=True)).status_code == 404
+    f.source.clock.now = london_utc(WEEK + timedelta(days=2), 0, 30)
+    no_score = await settle(f.fixtures[7].id)
+    assert no_score.status_code == 422
+    monkeypatch.setattr(settings, "two_games_enabled", False)
+    off = await settle(f.fixtures[7].id, void=True)
+    assert off.status_code == 409 and off.json()["detail"] == {"code": "UNSUPPORTED_FORMAT"}
+    async with f.sessions() as db:
+        late = await db.scalar(
+            select(FantasyPick).where(FantasyPick.game_id == f.game.id, FantasyPick.slot == 2)
+        )
+        assert late.status == "pending" and late.points_awarded is None
+        assert await db.get(ProviderSnapshot, result_key(f.fixtures[7].id)) is None
+
+
+@pytest.mark.asyncio
+async def test_unresolved_result_slows_to_hourly_and_admins_are_told_once(results, monkeypatch):
+    """Batch 253: four hours after kick-off, hourly reads and one admin alert."""
+    from src.models.notification import NotificationSend
+    from src.services import result_alerts
+
+    f = results.fantasy
+    assert (await f.save(slot=1, body=f.body(0))).status_code == 200
+    results.statuses[f.fixtures[0].provider_event_id] = "pending"
+    await site_admin(f, monkeypatch)
+    sent = []
+
+    async def capture(db, user_id, title, body, **kwargs):
+        sent.append((user_id, title, body, kwargs["data"]))
+        return 0
+
+    monkeypatch.setattr(result_alerts, "send_notification", capture)
+
+    async def next_read():
+        async with f.sessions() as db:
+            return await db.scalar(
+                select(ProviderWork.next_at).where(
+                    ProviderWork.fixture_id == f.fixtures[0].id, ProviderWork.kind == "settlement"
+                )
+            )
+
+    def mine():
+        return [entry for entry in sent if "Home 0 v Away 0" in entry[2]]
+
+    f.source.clock.now = london_utc(WEEK, 18)
+    await results.worker().run()
+    assert results.calls == [f.fixtures[0].provider_event_id]
+    assert await next_read() == f.source.clock.now + timedelta(minutes=6)
+    await result_alerts.report_missing_results(f.sessions, f.source.clock.now)
+    assert mine() == []
+    f.source.clock.now = london_utc(WEEK, 19, 1)
+    await results.worker().run()
+    assert len(results.calls) == 2
+    assert await next_read() == f.source.clock.now + timedelta(hours=1)
+    assert await result_alerts.report_missing_results(f.sessions, f.source.clock.now) >= 1
+    told = mine()
+    assert f.players[0].id in {user for user, *_ in told}
+    assert {title for _, title, _, _ in told} == {"A result is missing"}
+    assert all(data == dict(type="result_missing", url="/admin/results") for *_, data in told)
+    assert all("which kicked off Sat 15:00" in body for _, _, body, _ in told)
+    f.source.clock.now += timedelta(minutes=30)
+    await results.worker().run()
+    assert len(results.calls) == 2
+    await result_alerts.report_missing_results(f.sessions, f.source.clock.now)
+    assert mine() == told
+    async with f.sessions() as db:
+        assert (
+            await db.scalar(
+                select(func.count())
+                .select_from(NotificationSend)
+                .where(
+                    NotificationSend.kind == "result_missing",
+                    NotificationSend.subject == str(f.fixtures[0].id),
+                )
+            )
+            == 1
+        )

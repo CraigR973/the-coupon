@@ -438,6 +438,13 @@ async def run_two_game_settlement() -> bool:
             lease_seconds=settings.two_game_work_lease_seconds,
         )
         stats = await worker.run()
+        try:
+            # Batch 253: once per fixture, after the pass that kept it pending.
+            from src.services.result_alerts import report_missing_results
+
+            await report_missing_results(AsyncSessionLocal, _utc_now())
+        except Exception:
+            log.exception("missing-result alert failed")
         await lifecycle_events(AsyncSessionLocal, _utc_now())
         await deliver_events(AsyncSessionLocal, clock=_utc_now)
         log.info("two-game settlement pass", **stats)

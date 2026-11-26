@@ -1211,8 +1211,10 @@ async def pending_results(request: Request, admin: AdminUser, db: Db) -> list[Pe
             .order_by(Gameweek.locks_at_utc)
         )
     ).all()
+    # Batch 253: two-game weeks follow the legacy rounds, which keep their order.
+    two_game = await _two_game_pending_rounds(db, now)
     if not rounds:
-        return []
+        return two_game
 
     gameweek_ids = [gameweek.id for gameweek, _, _ in rounds]
     fixture_rows = (
@@ -1256,7 +1258,90 @@ async def pending_results(request: Request, admin: AdminUser, db: Db) -> list[Pe
             settle_refusal=refusals[gameweek.id],
         )
         for gameweek, slug, name in rounds
-    ]
+    ] + two_game
+
+
+async def _two_game_pending_rounds(db: AsyncSession, now: datetime) -> list[PendingRound]:
+    """Two-game weeks with a pending leg on a fixture that has kicked off. Batch 253.
+
+    Settlement keeps asking the provider about these. A leg it never resolves (a match
+    called off but still listed as pending) would otherwise hold its week open for ever,
+    because nothing else on the Results screen can reach a two-game week. Only fixtures
+    that have kicked off are listed: a result cannot be known before then, and voiding a
+    match that might still be played is the mistake this keeps off the screen.
+    """
+    from src.config import settings
+    from src.models.two_game import TwoGame, TwoGameRollout
+
+    if not settings.two_games_enabled:
+        return []
+    weeks = (
+        await db.execute(
+            select(Gameweek, League.slug, League.name, func.min(TwoGame.locks_at))
+            .join(League, League.id == Gameweek.league_id)
+            .join(TwoGameRollout, TwoGameRollout.league_id == League.id)
+            .join(TwoGame, TwoGame.week_id == Gameweek.id)
+            .where(
+                Gameweek.format == "two_game",
+                Gameweek.status != GameweekStatus.settled,
+                League.deleted_at.is_(None),
+                TwoGameRollout.enabled.is_(True),
+            )
+            .group_by(Gameweek.id, League.slug, League.name)
+            .having(func.min(TwoGame.locks_at) <= now)
+            .order_by(func.min(TwoGame.locks_at), Gameweek.id)
+        )
+    ).all()
+    if not weeks:
+        return []
+    counts: dict[tuple[uuid.UUID, uuid.UUID], int] = {}
+    fixtures: dict[uuid.UUID, Fixture] = {}
+    for model in (GroupPick, FantasyPick):
+        for week_id, fixture, pending in (
+            await db.execute(
+                select(model.week_id, Fixture, func.count())
+                .join(Fixture, Fixture.id == model.fixture_id)
+                .where(
+                    model.week_id.in_([week.id for week, *_ in weeks]),
+                    model.status == "pending",
+                    Fixture.kickoff_utc <= now,
+                )
+                .group_by(model.week_id, Fixture.id)
+            )
+        ).all():
+            counts[(week_id, fixture.id)] = counts.get((week_id, fixture.id), 0) + pending
+            fixtures[fixture.id] = fixture
+    listed = []
+    for week, slug, name, first_lock in weeks:
+        held = sorted(
+            (fixtures[fixture_id] for (week_id, fixture_id) in counts if week_id == week.id),
+            key=lambda fixture: (fixture.kickoff_utc, fixture.home, fixture.id),
+        )
+        if not held:
+            continue
+        listed.append(
+            PendingRound(
+                league_slug=slug,
+                league_name=name,
+                gameweek_id=str(week.id),
+                starts_on=week.starts_on,
+                status=week.status.value,
+                locks_at_utc=first_lock,
+                fixtures=[
+                    PendingFixture(
+                        fixture_id=str(fixture.id),
+                        provider_event_id=fixture.provider_event_id,
+                        home=fixture.home,
+                        away=fixture.away,
+                        competition=fixture.competition,
+                        kickoff_utc=fixture.kickoff_utc,
+                        pending_picks=counts[(week.id, fixture.id)],
+                    )
+                    for fixture in held
+                ],
+            )
+        )
+    return listed
 
 
 @router.post("/results/{gameweek_id}/settle", response_model=ManualResultsResponse)
@@ -1295,7 +1380,7 @@ async def settle_manually(
     if gameweek is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Round not found")
     if gameweek.format == "two_game":
-        raise HTTPException(status_code=409, detail={"code": "UNSUPPORTED_FORMAT"})
+        return await _settle_two_game_week(gameweek, body, admin, db)
     if gameweek.status == GameweekStatus.settled:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -1412,6 +1497,111 @@ async def settle_manually(
         gameweek_id=str(gameweek_id),
         picks_resolved=resolved,
         settled=final_status is GameweekStatus.settled,
+    )
+
+
+async def _settle_two_game_week(
+    gameweek: Gameweek, body: ManualResultsRequest, admin: Profile, db: AsyncSession
+) -> ManualResultsResponse:
+    """Hand-entered results for a two-game week's pending legs. Batch 253.
+
+    Admin Results lists a two-game week once a leg on a fixture that has kicked off is
+    still pending (``_two_game_pending_rounds``). This resolves only that week's legs on
+    the fixtures entered, through ``settle_week_by_hand``, so the same scoring rule and the
+    same result notices apply as when the provider reports. Each fixture must belong to the
+    week with a pending leg and must have kicked off.
+    """
+    from src.models.two_game import TwoGameRollout
+    from src.services.two_game_settlement import active, settle_week_by_hand
+
+    rollout = await db.get(TwoGameRollout, gameweek.league_id)
+    if rollout is None or not rollout.enabled or not await active(db):
+        raise HTTPException(status_code=409, detail={"code": "UNSUPPORTED_FORMAT"})
+    if gameweek.status == GameweekStatus.settled:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="That week has already settled."
+        )
+    now = _now()
+    wanted = {result.fixture_id for result in body.results}
+    if not wanted:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Enter at least one result.",
+        )
+    fixtures = {
+        fixture.id: fixture
+        for fixture in await db.scalars(select(Fixture).where(Fixture.id.in_(wanted)))
+    }
+    missing = wanted - set(fixtures)
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"{len(missing)} fixture(s) not found",
+        )
+    pending: set[uuid.UUID] = set()
+    for model in (GroupPick, FantasyPick):
+        pending.update(
+            await db.scalars(
+                select(model.fixture_id).where(
+                    model.week_id == gameweek.id,
+                    model.status == "pending",
+                    model.fixture_id.in_(wanted),
+                )
+            )
+        )
+    for fixture in fixtures.values():
+        if fixture.id not in pending:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"{fixture.home} v {fixture.away} has no pending picks in this week.",
+            )
+        if fixture.kickoff_utc > now:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"{fixture.home} v {fixture.away} has not kicked off yet.",
+            )
+    settlements = {}
+    for result in body.results:
+        provider_event_id = fixtures[result.fixture_id].provider_event_id
+        if result.void:
+            settlements[result.fixture_id] = voided_settlement(provider_event_id)
+        elif result.home_goals is None or result.away_goals is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="A result needs both scores, or void.",
+            )
+        else:
+            settlements[result.fixture_id] = settlement_from_score(
+                provider_event_id, result.home_goals, result.away_goals
+            )
+    outcome = await settle_week_by_hand(db, gameweek, settlements, now)
+    league = await db.get(League, gameweek.league_id)
+    db.add(
+        _audit(
+            admin,
+            ActionType.league_updated,
+            "gameweeks",
+            gameweek.id,
+            {
+                "action": "manual_settlement",
+                "format": "two_game",
+                "league_slug": league.slug if league is not None else None,
+                "fixtures": len(settlements),
+                "picks_resolved": outcome.resolved,
+            },
+        )
+    )
+    await db.commit()
+    log.info(
+        "two-game week settled by hand",
+        gameweek_id=str(gameweek.id),
+        admin_id=str(admin.id),
+        fixtures=len(settlements),
+        picks_resolved=outcome.resolved,
+        settled=outcome.final,
+    )
+    return ManualResultsResponse(
+        gameweek_id=str(gameweek.id), picks_resolved=outcome.resolved, settled=outcome.final
     )
 
 
