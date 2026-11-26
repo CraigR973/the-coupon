@@ -372,7 +372,7 @@ test("stored lock disables entry exactly, real settlement is final and departed 
   );
   expect(refused.status()).toBe(409);
   expect((await refused.json()).detail.code).toBe("LOCKED");
-  await at(request, page, "2026-11-21T15:01:00Z");
+  await at(request, page, "2026-11-21T16:45:00Z");
   expect(
     (await request.post(API + "/__two_game_e2e/settle", { data: {} })).ok(),
   ).toBe(true);
@@ -403,7 +403,7 @@ test("all-void is distinct from an empty future coupon, with exact archive links
   await open(page, s);
   await choose(page, 1);
   await confirmed(page);
-  await at(request, page, "2026-11-21T15:01:00Z");
+  await at(request, page, "2026-11-21T16:45:00Z");
   const settled = await request.post(API + "/__two_game_e2e/settle", {
     data: { statuses: { "local-0-0": "cancelled" } },
   });
@@ -412,7 +412,7 @@ test("all-void is distinct from an empty future coupon, with exact archive links
   await expect(page.getByLabel("Group progress and result")).toContainText(
     "Void · Final",
   );
-  await at(request, page, "2026-11-28T15:01:00Z");
+  await at(request, page, "2026-11-28T16:45:00Z");
   expect(
     (await request.post(API + "/__two_game_e2e/settle", { data: {} })).ok(),
   ).toBe(true);
@@ -545,7 +545,7 @@ test("an incomplete Group with a neutral void still wins without adding season p
     await open(bob, s, "Bob");
     await choose(bob, 2);
     await confirmed(bob);
-    await at(request, page, "2026-11-21T15:01:00Z");
+    await at(request, page, "2026-11-21T16:45:00Z");
     const response = await request.post(API + "/__two_game_e2e/settle", {
       data: { statuses: { "local-0-0": "cancelled", "local-0-1": "finished" } },
     });

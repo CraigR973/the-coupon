@@ -2806,6 +2806,26 @@ only the notices?": close out 253 and 254, build and close out 260 (the game not
   refusals; hourly reads and one alert). No existing test line changes. **API-only** — owes a
   `/ship-prod`.
 
+- [ ] **Batch 254 — Settlement waits for full time before its first result read** —
+  settlement asked the odds provider about each picked fixture from kick-off, every 6
+  minutes, so about four in five of its requests went on matches still in play. Modelled on
+  the 28 Nov card, with 30 or more picked fixtures and a provider that reports 20 minutes
+  after full time, Saturday's 200 settlement requests ran out and late results waited until
+  Sun 12:30.
+
+  - A fixture's first read is at kick-off + 105 minutes, then every 6 minutes as before
+    (hourly after Batch 253's four-hour mark). A void or result already known, from FotMob's
+    cross-check or a manual entry, still settles at once.
+  - Modelled Saturday cost falls to 93–124 requests, with nothing waiting overnight.
+
+  Tests: one new case in `test_two_game_settlement.py`. The approved changed lines are setup
+  times only, with no assertion changed: `apps/api/tests/test_two_game_settlement.py:195` and
+  `:1012` (clock `0, 1` becomes `1, 45`); `apps/web/e2e/two-game-group.spec.ts:375, 406, 415,
+  548` (`T15:01` becomes `T16:45`); `apps/web/e2e/two-game-fantasy.spec.ts:532–533, 539–540`
+  (23:59 and 00:05 become 01:44 and 01:50). `two-game-fantasy.spec.ts:488` and `:638` were
+  checked and need no change. **API-only** (the journey files are tests) — owes a
+  `/ship-prod`.
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,

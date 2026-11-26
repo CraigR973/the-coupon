@@ -155,6 +155,14 @@ class Claim:
     fixture: Fixture
 
 
+#: Batch 254. The first provider read waits until the match can have finished: 90 minutes,
+#: half-time and stoppage come to about 1 h 52, and 105 minutes leaves the first read just
+#: before that. Asking from kick-off spent about four in five settlement requests on
+#: matches still in play, so with 30 or more picked fixtures Saturday's 200 ran out and
+#: late results waited until the next day. A known void or result still settles at once.
+FIRST_RESULT_READ = timedelta(minutes=105)
+
+
 def result_eligible(now: datetime, source: str) -> ColumnElement[bool]:
     observed_void = and_(
         ProviderSnapshot.key.startswith("fixture-state:v1:"),
@@ -174,7 +182,7 @@ def result_eligible(now: datetime, source: str) -> ColumnElement[bool]:
         ),
     )
     return or_(
-        Fixture.kickoff_utc <= now,
+        Fixture.kickoff_utc <= now - FIRST_RESULT_READ,
         exists().where(ProviderSnapshot.fixture_id == Fixture.id, or_(observed_void, known_result)),
     )
 

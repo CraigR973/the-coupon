@@ -529,15 +529,15 @@ test("a late save receipt cannot overwrite Sunday results, corrections or contin
   await select(page, 1);
   await choose(page, 1, 8);
   await landed;
-  await post(request, "clock", { at: "2026-11-22T23:59:00Z" });
-  await page.clock.setSystemTime(new Date("2026-11-22T23:59:00Z"));
+  await post(request, "clock", { at: "2026-11-23T01:44:00Z" });
+  await page.clock.setSystemTime(new Date("2026-11-23T01:44:00Z"));
   await post(request, "settle", { statuses: { "local-0-7": "in_progress" } });
   await refresh(page);
   await expect(page.getByLabel("Fantasy weekly result")).toContainText(
     "Waiting for results",
   );
-  await post(request, "clock", { at: "2026-11-23T00:05:00Z" });
-  await page.clock.setSystemTime(new Date("2026-11-23T00:05:00Z"));
+  await post(request, "clock", { at: "2026-11-23T01:50:00Z" });
+  await page.clock.setSystemTime(new Date("2026-11-23T01:50:00Z"));
   await post(request, "settle", { statuses: { "local-0-7": "finished" } });
   await refresh(page);
   await expect(page.getByLabel("Fantasy weekly result")).toContainText(
