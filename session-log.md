@@ -10366,3 +10366,31 @@ the approval commits for Batches 175, 235, 238, 243, 244, 245 and 249 did
 - No application code, API contract, database schema or production data changed.
 
 **Next:** Batch 259 from this attestation state.
+
+## Batch 259 — Every competition starts folded on both game screens
+**Commits:** `5afeca3` · verified: `scripts/ci-local.sh` PASS in its worktree on the second
+attempt (12 checks; backend 2,127, frontend 1,635, journey 1, zero skips; tree `ac8cf9f7`);
+`scripts/verify-two-game-web.py` 30 of 30, no flake or skip · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/46155557324 PASS for `5afeca3`
+
+### Key facts for future sessions
+- Both game screens keep a per-page map of the competitions a member opened or folded; one not
+  in the map starts folded unless the week has only one (Batch 238's rule, which Batch 245
+  replaced with all open on 25 Nov). A header or jump chip opens it, and Group's Change opens
+  the one holding the member's pick. The map survives the 30-second refresh, not a new visit.
+- Gate attempt 1 failed only the seeded coupon journey at `coupon-flow.spec.ts:472`
+  (`page.evaluate: TypeError: Cannot read properties of null (reading
+  'getBoundingClientRect')`, measuring `header` straight after Alice's login) at load about 8.
+  The legacy journey is untouched here, GitHub passed it on `main` that hour, and attempt 2 at
+  load under 6 passed 12 of 12 unchanged.
+- Released at 14:36 UTC after the 14:30 Group lock, as the owner chose ("After the 14:30 lock
+  (Recommended)"); Vercel served it from 14:37 (`the-coupon-production-pnhc8hzvp`, bundle
+  `index-DztlmR0J.js`), and the live Fantasy and Group chunks equal the batch's local build
+  once file hashes are set aside.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- None.
+
+**Next:** no batch is ready to build: 211 and 241 wait on the owner, and 230 on a Playwright
+release that installs Chromium on GitHub's current Ubuntu image.

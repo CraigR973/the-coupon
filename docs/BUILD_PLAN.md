@@ -2739,7 +2739,7 @@ have each league collapsed by default when making picks, currently they are all 
 unless the week had only one. The owner chose to release it after that day's 14:30 Group lock
 ("After the 14:30 lock (Recommended)"), not during the run-up to the 12:00 Fantasy lock.
 
-- [ ] **Batch 259 — Every competition starts folded on both game screens**
+- [x] **Batch 259 — Every competition starts folded on both game screens** ✅ 2026-11-28
   — Fantasy and Group start every competition folded again, as Batch 238 had them, unless the
   week has only one. Batch 245's sticky headers, counts and jump chips stay. A header or its chip
   opens a competition; what the member opens or folds survives the 30-second refresh, not a new
