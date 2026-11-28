@@ -257,22 +257,31 @@ describe("the Saturday group on the old coupon layout", () => {
     done();
   });
 
-  it("starts every competition open, counting the games already picked", async () => {
+  it("starts every competition folded, counting the games already picked", async () => {
     const { done } = harness({ 1: claimOf("bob", 1), 2: claimOf("alice", 2) });
     await screen.findByRole("button", { name: /Scottish Premiership/ });
     const first = within(screen.getByTestId("group-competition-scotland-premiership"));
-    // Batch 245 (owner-approved, 25 Nov 2026): every competition starts open, with a jump
-    // chip each carrying the same count as its header.
+    // Batch 259 (owner, 28 Nov 2026): every competition starts folded again, as Batch 238 had
+    // them, with a jump chip each carrying the same count as its header and opening it.
     expect(first.getByRole("button", { name: /Scottish Premiership/ })).toHaveAttribute(
       "aria-expanded",
-      "true",
+      "false",
     );
     expect(screen.getByRole("button", { name: /Scottish Championship/ })).toHaveAttribute(
       "aria-expanded",
-      "true",
+      "false",
     );
     expect(first.getByText("2/3")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Choose Home 3 to win" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose Home 4 to win" })).toBeNull();
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Group competitions" })).getByRole("link", {
+        name: /Scottish Championship/,
+      }),
+    );
     await waitFor(() => expect(choice("Choose Home 4 to win")).toBeEnabled());
+    expect(screen.queryByRole("button", { name: "Choose Home 3 to win" })).toBeNull();
+    fireEvent.click(first.getByRole("button", { name: /Scottish Premiership/ }));
     expect(choice("Choose Home 3 to win")).toBeEnabled();
     const chips = screen.getByRole("navigation", { name: "Group competitions" });
     expect(within(chips).getByRole("link", { name: /Scottish Premiership/ })).toHaveTextContent(
@@ -330,6 +339,32 @@ describe("the Saturday group on the old coupon layout", () => {
     fireEvent.click(within(mine).getByRole("button", { name: "Change" }));
     await waitFor(() =>
       expect(document.activeElement).toBe(choice("Choose Home 2 to win")),
+    );
+    done();
+  });
+
+  it("opens the folded competition that holds the member's pick when Change is tapped", async () => {
+    // Batch 259: competitions start folded, so Change opens the one holding the pick and
+    // leaves the others folded.
+    const { done } = harness({ 1: claimOf("bob", 1), 4: claimOf("alice", 4) });
+    const championship = await screen.findByRole("button", { name: /Scottish Championship/ });
+    await waitFor(() =>
+      expect(within(status()).getByTestId("group-my-pick")).toHaveTextContent("Home 4"),
+    );
+    expect(championship).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Choose Home 4 to win" })).toBeNull();
+    fireEvent.click(
+      within(within(status()).getByTestId("group-my-pick")).getByRole("button", {
+        name: "Change",
+      }),
+    );
+    expect(championship).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(choice("Choose Home 4 to win")),
+    );
+    expect(screen.getByRole("button", { name: /Scottish Premiership/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
     );
     done();
   });

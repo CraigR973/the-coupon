@@ -95,9 +95,10 @@ function FantasyWeek({ target }: { target: GameTarget }) {
   const { engine, intents } = useGameIntents();
   const online = useOnlineStatus();
   const [swap, setSwap] = useState<PendingSwap | null>(null);
-  // Batch 245: every competition starts open; a member who folds one keeps it folded
-  // through the 30-second refresh, and a jump chip opens it again.
-  const [folded, setFolded] = useState<Record<string, boolean>>({});
+  // Batch 259 (owner, 28 Nov 2026): every competition starts folded, as Batch 238 had them,
+  // unless the week has only one. What the member opens or folds survives the 30-second
+  // refresh, and a jump chip opens its competition.
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const [slipOpen, setSlipOpen] = useState(false);
   const barRef = useRef<HTMLButtonElement | null>(null);
   const slateRef = useRef<HTMLElement | null>(null);
@@ -194,6 +195,7 @@ function FantasyWeek({ target }: { target: GameTarget }) {
     () => groupByCompetition(game?.fixtures ?? []),
     [game?.fixtures],
   );
+  const isOpen = (competition: string) => openSections[competition] ?? groups.length === 1;
   const { upTo } = slipSummary(views);
   /** A competition's count, as its header and jump chip show it: picks of fixtures, or fixtures. */
   const countLabel = (group: FixtureGroup<FantasyFixture>) => {
@@ -393,7 +395,7 @@ function FantasyWeek({ target }: { target: GameTarget }) {
               name: group.competition,
               count: countLabel(group),
             }))}
-            onJump={(id) => setFolded((value) => ({ ...value, [id]: false }))}
+            onJump={(id) => setOpenSections((value) => ({ ...value, [id]: true }))}
           />
           {groups.map((group) => {
             // Batch 245: a fixture with no prices to tap waits in one row at the end of its
@@ -418,11 +420,11 @@ function FantasyWeek({ target }: { target: GameTarget }) {
               <CompetitionSection
                 key={group.competition_id}
                 group={group}
-                open={!folded[group.competition_id]}
+                open={isOpen(group.competition_id)}
                 onToggle={() =>
-                  setFolded((value) => ({
+                  setOpenSections((value) => ({
                     ...value,
-                    [group.competition_id]: !value[group.competition_id],
+                    [group.competition_id]: !isOpen(group.competition_id),
                   }))
                 }
                 count={countLabel(group)}
@@ -657,9 +659,10 @@ function FantasyWeek({ target }: { target: GameTarget }) {
 
 /**
  * One competition's fixtures behind a header that folds them away (Batch 232). Batch 245:
- * every section starts open, its header stays in view under the top bar while its fixtures
- * scroll, and the page holds the fold state, so a jump chip can open a folded section and
- * the member's choice survives the 30-second refresh.
+ * its header stays in view under the top bar while its fixtures scroll, and the page holds
+ * the fold state, so a jump chip can open a folded section and the member's choice survives
+ * the 30-second refresh. Batch 259: every section starts folded unless it is the week's only
+ * one.
  */
 function CompetitionSection({
   group,

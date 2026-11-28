@@ -481,15 +481,25 @@ describe("the fantasy pick slip", () => {
     done();
   });
 
-  it("starts every competition open under its header, with a chip to jump to each", async () => {
+  it("starts every competition folded when the week has more than one, with a chip that opens each", async () => {
     competitionOf = (fixture) =>
       fixture <= 4 ? "scotland-premiership" : "scotland-championship";
     const { done } = harness();
     const first = await screen.findByRole("button", { name: /Scottish Premiership/ });
     const second = screen.getByRole("button", { name: /Scottish Championship/ });
-    // Batch 245 (owner-approved, 25 Nov 2026): every competition starts open, and a fold
-    // the member makes is undone by that competition's jump chip.
+    // Batch 259 (owner, 28 Nov 2026): every competition starts folded again, as Batch 238 had
+    // them. Its header opens it, and so does its jump chip, also after the member folds it.
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    expect(second).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /^Choose Home 1 to win/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Choose Home 5 to win/ })).toBeNull();
+    fireEvent.click(first);
     expect(first).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Fantasy competitions" })).getByRole("link", {
+        name: /Scottish Championship/,
+      }),
+    );
     expect(second).toHaveAttribute("aria-expanded", "true");
     await ready("Choose Home 1 to win at 2.1500");
     expect(screen.getByRole("button", { name: /^Choose Home 5 to win/ })).toBeTruthy();

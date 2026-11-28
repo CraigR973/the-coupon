@@ -106,8 +106,9 @@ export function GroupGamePage() {
   const notOpened = !useExpiry(
     game?.opens_at ?? retained?.opens_at ?? "1970-01-01T00:00:00Z",
   );
-  // Each competition folds on its own. Batch 245: all start open under sticky headers,
-  // with jump chips at the top; a jump chip opens a section the member folded.
+  // Each competition folds on its own under a sticky header, with jump chips at the top
+  // (Batch 245). Batch 259 (owner, 28 Nov 2026): all start folded, as Batch 238 had them,
+  // unless the week has only one; a jump chip or Change opens one.
   const [folds, setFolds] = useState<Record<string, boolean>>({});
   const fixtures = game?.fixtures;
   const groups = useMemo(() => groupByCompetition(fixtures ?? []), [fixtures]);
@@ -239,7 +240,7 @@ export function GroupGamePage() {
           phase: intent.phase,
         }
       : null;
-  const isOpen = (competition: string) => folds[competition] ?? true;
+  const isOpen = (competition: string) => folds[competition] ?? groups.length === 1;
   // The save's status sits in the card it is about, where the member just tapped; it
   // falls back to the top of the list while that card is folded away or gone.
   const statusInCard =
