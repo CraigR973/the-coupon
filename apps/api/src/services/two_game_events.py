@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
+import structlog
 from sqlalchemy import Integer, case, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -28,7 +29,8 @@ from src.models.two_game import (
     TwoGameEvent,
     TwoGameRollout,
 )
-from src.services.notification_triggers import notify_round_settled
+from src.services.dues import format_pence
+from src.services.notification_triggers import _lock_label, notify_round_settled
 from src.services.provider_budget import utc_now
 from src.services.push_notification_service import (
     PreparedNotification,
@@ -39,7 +41,9 @@ from src.services.push_notification_service import (
     send_notification,
 )
 from src.services.two_game_settlement import active
-from src.services.weekly_fees import financial_locks
+from src.services.weekly_fees import financial_locks, owed_through_week
+
+log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
 
 def destination(game: TwoGame) -> str:
@@ -253,6 +257,40 @@ async def event_audience(db: AsyncSession, event: TwoGameEvent, game: TwoGame) -
     )
 
 
+def money_line(kind: str, pence: int | None) -> str:
+    """What a lifecycle notice says its reader must pay; nothing when that is unknown."""
+    if pence is None:
+        return ""
+    if kind == "game_locked":
+        return f" {format_pence(pence)} is still owed, whether or not you played." if pence else ""
+    return f" Pay {format_pence(pence)} to play." if pence else " You're paid up."
+
+
+async def owed_by_member(
+    db: AsyncSession,
+    event: TwoGameEvent,
+    parent: Gameweek,
+    audience: list[Profile],
+    now: datetime,
+) -> dict[uuid.UUID, int]:
+    """Each reader's amount, or nothing at all. Batch 260.
+
+    A notice never waits on its money sentence: if the amounts cannot be read, the savepoint
+    keeps the rest of the pass, the error is logged and the notice goes without them.
+    """
+    try:
+        async with db.begin_nested():
+            league = await db.get(League, event.league_id)
+            if league is None:
+                return {}
+            return await owed_through_week(
+                db, league, parent, [member.id for member in audience], now
+            )
+    except Exception:
+        log.exception("two-game notice sent without its amounts", event_id=str(event.id))
+        return {}
+
+
 async def prepare_events(
     db: AsyncSession, now: datetime
 ) -> tuple[tuple[PreparedNotification, ...], list[uuid.UUID], list[str]]:
@@ -297,6 +335,9 @@ async def prepare_events(
             if game is None or parent is None:
                 continue
             audience = await event_audience(db, event, game)
+            owed: dict[uuid.UUID, int] = {}
+            if event.kind in LIFECYCLE_KINDS and audience:
+                owed = await owed_by_member(db, event, parent, audience, now)
             for member in audience:
                 if not await claim_recipient(db, event.kind, recipient_key(event, member.id), now):
                     continue
@@ -316,23 +357,23 @@ async def prepare_events(
                         )
                         body = (
                             f"{name}, {label}: {result['weekly_points']} points "
-                            f"from {result['slots_filled']} picks."
+                            f"from {result['slots_filled']} "
+                            f"{'pick' if result['slots_filled'] == 1 else 'picks'}."
                             if result
                             else f"{name}, {label}: no entry."
                         )
                     if event.kind == "game_corrected":
                         body = "Result corrected. " + body
                 elif event.kind == "game_reminder":
+                    entry = name if game.kind == "group" else name.lower()
                     body = (
-                        f"No entry yet for {name.lower()}, {label}. "
-                        f"Your deadline is {game.locks_at.isoformat()} UTC. "
-                        "£1 is owed for this calendar week regardless of participation."
-                    )
+                        f"No entry yet for {entry}, {label}. "
+                        f"Your deadline is {_lock_label(game.locks_at, member.timezone)}."
+                    ) + money_line(event.kind, owed.get(member.id))
                 else:
                     action = "entries locked" if event.kind == "game_locked" else "entries open"
-                    body = (
-                        f"{name}, {label}: {action}. "
-                        "£1 is owed for this calendar week regardless of participation."
+                    body = f"{name}, {label}: {action}." + money_line(
+                        event.kind, owed.get(member.id)
                     )
                 await send_notification(
                     db,

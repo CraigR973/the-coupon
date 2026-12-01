@@ -565,6 +565,77 @@ async def project_fees(
     )
 
 
+async def owed_through_week(
+    db: AsyncSession,
+    league: League,
+    week: Gameweek,
+    player_ids: Collection[uuid.UUID],
+    now: datetime,
+) -> dict[uuid.UUID, int]:
+    """What each member must pay to enter this week, in a fixed number of reads. Batch 260.
+
+    The notices' counterpart of ``project_fees``: the arithmetic that refuses an unpaid
+    pick, loaded for a whole audience at once. It only reads; nothing is billed here.
+    """
+    rollout = await _rollout(db, league.id)
+    if rollout is None:
+        raise ValueError("inactive weekly billing")
+    intervals: dict[uuid.UUID, list[Interval]] = {}
+    for row in await db.scalars(
+        select(MembershipInterval)
+        .where(
+            MembershipInterval.league_id == league.id,
+            MembershipInterval.player_id.in_(player_ids),
+        )
+        .order_by(MembershipInterval.joined_at, MembershipInterval.id)
+    ):
+        intervals.setdefault(row.player_id, []).append(Interval(row.id, row.joined_at, row.left_at))
+    memberships = {
+        row.player_id: row
+        for row in await db.scalars(
+            select(LeagueMembership)
+            .join(Profile, Profile.id == LeagueMembership.player_id)
+            .where(
+                LeagueMembership.league_id == league.id,
+                LeagueMembership.player_id.in_(player_ids),
+                LeagueMembership.deleted_at.is_(None),
+                Profile.deleted_at.is_(None),
+                Profile.is_active.is_(True),
+            )
+        )
+    }
+    ledgers = await _member_ledgers(db, league.id, player_ids)
+    rounds = await _round_dates(
+        db, [week_id for ledger in ledgers.values() for week_id in ledger.owed_by_round]
+    )
+    parents = {
+        row.starts_on: row.id
+        for row in await db.scalars(
+            select(Gameweek).where(
+                Gameweek.league_id == league.id,
+                Gameweek.format == "two_game",
+                Gameweek.starts_on <= week.starts_on,
+            )
+        )
+    }
+    return {
+        player_id: project_loaded_fees(
+            league,
+            rollout.first_week,
+            intervals.get(player_id, []),
+            memberships.get(player_id),
+            ledgers.get(player_id),
+            rounds,
+            parents,
+            week.starts_on,
+            now,
+        )
+        .for_week(week)
+        .amount_owed_pence
+        for player_id in player_ids
+    }
+
+
 class EntryFeeRefused(Exception):
     def __init__(self, code: str) -> None:
         super().__init__(code)

@@ -2845,6 +2845,51 @@ only the notices?": close out 253 and 254, build and close out 260 (the game not
   later, as do the times in 254's own new test. The owner approves the exact lines first.
   **API-only.**
 
+### The game notices: what each member really has to pay
+
+Raised 1 Dec 2026, after a member was charged £1 for 28 Nov and owed £2 for the 5 Dec week. The
+two-game "entries open", "no entry yet" and "entries locked" notices ended with a fixed "£1 is owed
+for this calendar week regardless of participation." Measured read-only on 1 Dec: 31 of the 58
+sent on 28 Nov went to a member who owed something else (30 nothing, 1 £2). The owner asked for a
+plan ("Yes, plan it", 1 Dec; plan in `.local/push-amounts-plan-2026-12-01.md`, Git-ignored), then
+chose to build it and release it with 253 and 254 ("Yes, all three", 1 Dec, 19:16:27 UTC). It takes
+in the wording half of the 26 Nov weekend check's A5 (the raw deadline, "saturday group", "1
+picks"); A5's 09:00 Fantasy result is not in it.
+
+- [ ] **Batch 260 — The game notices show what each member has to pay** — `prepare_events` wrote
+  the same money sentence for every recipient. The figure the pick gate uses was already worked
+  out by `project_loaded_fees`, and nothing in the notices asked for it.
+
+  - `owed_through_week(db, league, week, player_ids, now)` in `weekly_fees.py`: each member's
+    `amount_owed_pence` for the week, over `project_loaded_fees(...).for_week(week)`, loaded for the
+    whole audience in a fixed number of reads. Read-only: it bills and allocates nothing.
+    `project_fees`, `materialize_entry_fees` and the gate are unchanged.
+  - For `game_opened`, `game_reminder` and `game_locked`, `prepare_events` loads the amounts once
+    per event for its audience, inside a savepoint. If that fails, it logs the error and the notice
+    goes without a money sentence; every other notice and result is unaffected.
+  - Opened and reminder end "Pay £2 to play." for a member who owes and "You're paid up." for one
+    who does not; locked ends "£2 is still owed, whether or not you played." for a member who owes
+    and has no money sentence for one who does not. Amounts use `format_pence`.
+  - The reminder's deadline is `_lock_label` in the member's own time zone ("Sat 12:00"), the
+    Group's name keeps its capital ("Saturday group"), and a Fantasy result from one pick says
+    "1 pick".
+  - Titles, audience, claims, tags, links, timing, the inbox and legacy notices are unchanged.
+
+  Tests (a new module, `test_two_game_notices.py`): the six notices of a Saturday, whole, for
+  members in credit, paid, owing £1 and owing £2, with no ledger row written; the phone push equal
+  to the bell list; the amount a save is refused for (402) equal to the one the notice asked for,
+  and the save accepted once it is paid; the amounts equal to `project_fees` for a charge, a
+  credit, a late join, earlier unpaid weeks and a member who left and came back; next week's
+  Fantasy opening before Monday's bill asks for it and bills nothing; a payment between two notices
+  changes the second and not the first; amounts that cannot be read (in code and in the database)
+  cost only the money sentence, with the results beside them sent; the deadline in London, the
+  Canaries and Dubai, in winter and in summer time; as many reads for 12 members as for 1; one
+  amounts read a notice and none for a result; "1 pick" and "6 picks"; the sentence for each kind
+  and amount. 21 new tests (2131 → 2152). No existing test line changes: none asserts this wording.
+  Scope boundary: `two_game_events.py`, one read-only function in `weekly_fees.py`, the new test
+  module and the test count. No migration. **API-only. `/ship-prod` scheduled by the owner** ("Yes,
+  all three"), with 253 and 254, by Thu 3 Dec, 18:00 UTC; after that it waits until Mon 7 Dec.
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,
