@@ -10394,3 +10394,29 @@ https://github.com/CraigR973/the-coupon/actions/runs/46155557324 PASS for `5afec
 
 **Next:** no batch is ready to build: 211 and 241 wait on the owner, and 230 on a Playwright
 release that installs Chromium on GitHub's current Ubuntu image.
+
+## Batch 253 — A stuck two-game result can be settled from Admin → Results
+**Commits:** `24c4eca` · verified: `scripts/ci-local.sh` PASS in its worktree on the first
+attempt (12 checks; backend 2,130, frontend 1,635, journey 1, zero skips; tree `1a28cfd5`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/46851960826 PASS for `24c4eca`
+
+### Key facts for future sessions
+- Approved 26 Nov ("Approve A1 and A2"), built and gated 27 Nov (`c88fecd`) and held until after
+  the first two-game weekend. On 1 Dec it was rebased onto `fa72194` (only `docs/BUILD_PLAN.md` and
+  `scripts/ci-test-counts.env` conflicted; the code is byte-identical) and gated again.
+- What it is for, seen live on 28 Nov: Group's last result, Ross County v Brora Rangers (Scottish
+  Cup, 15:00, 3–1, no extra time), was still unfinished at the provider at its last read that
+  evening, about 19:20, before settlement's 200 reads for the day ran out at 19:25; it was read at
+  12:31:40 on Sunday. Now the site
+  admins hear at 19:00 and can enter the score.
+- `unresolved_after` lists a picked match whose settlement work is open 4 h after kick-off whether
+  or not the provider could be asked, so a day that runs out of reads again would send one alert a
+  match.
+- Production had no pending leg on a match that had kicked off on 1 Dec (43 of 43 settled), so the
+  release sends no alert.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- None.
+
+**Next:** Batch 254, then 260, then one `/ship-prod` for the three ("Yes, all three", owner, 1 Dec).

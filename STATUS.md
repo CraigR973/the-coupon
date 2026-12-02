@@ -31,6 +31,11 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 253 is closed out, `/ship-prod` owed** (2 Dec, `24c4eca`, API-only; scheduled by the owner
+  with 254 and 260: "Yes, all three", 1 Dec 19:16:27 UTC, by Thu 3 Dec 18:00 UTC): Admin → Results
+  lists a two-game week once a match that has kicked off has no result, and its Settle action
+  scores or voids it. Four hours after kick-off settlement asks hourly and site admins get one
+  push a match.
 - **Batch 259 is live on the web** (28 Nov, `5afeca3`, web-only, pushed 14:36 UTC after the
   14:30 Group lock, as the owner chose: "After the 14:30 lock (Recommended)"): every
   competition starts folded again on both game screens, as Batch 238 had them, unless the week

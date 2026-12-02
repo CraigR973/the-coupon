@@ -2782,7 +2782,7 @@ reached members at 12:31 on Sunday (read-only, 1 Dec). **Owner go (1 Dec 2026, 1
 only the notices?": close out 253 and 254, build and close out 260 (the game notices), then one
 `/ship-prod` for the three by Thu 3 Dec, 18:00 UTC; after that it waits until Mon 7 Dec.
 
-- [ ] **Batch 253 — A stuck two-game result can be settled from Admin → Results** — if the
+- [x] **Batch 253 — A stuck two-game result can be settled from Admin → Results** ✅ 2026-12-02 — if the
   odds provider never resolves a picked match (a postponement it keeps listing as "pending", as
   on 22 Aug, or the abandoned tie of 24 Oct), its Fantasy or Group week never goes final, Home
   stays on that week and nobody gets the result. Admin → Results listed only legacy rounds,
