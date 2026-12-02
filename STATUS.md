@@ -13,9 +13,9 @@ Checked 2026-10-10 unless a line says otherwise.
 
 | | |
 | --- | --- |
-| API | `api-production-109b1.up.railway.app` serves `079aea3` (Batch 258: a newer reply from odds-api.io sets the app's copy of its remaining calls) at migration `032` (28 Nov) |
-| API deployment | Railway `a839331d-3626-4c8a-b93c-79c708266d9d` succeeded 05:53:50 UTC, one replica, `europe-west4` (28 Nov); rollback `41d359f6` (`3b8eb2c`, Batch 257) |
-| Payments | `payments-production-0aa1.up.railway.app` serves `079aea3` at `032`, Railway `5d5a7b4a-8c85-4b67-8508-a9d3b658b1b9` (28 Nov; rollback `ee4a3d0c`, `3b8eb2c`), one replica, `europe-west4`, no access log; **Monzo connected** at 21:32 UTC (owner's account, confidential client, webhook registered); payments count from 21:29 UTC (16 Oct); **2-1 Hibs moved to a new payment link and pot on 25 Nov**: link id `unipaylink_0000BCfe…` and the new Pay URL set at 09:55 UTC by a guarded database write at the owner's request (audited as `league_updated`); its first payment (09:50 UTC) was matched automatically by the 09:59 read, which also learned the new pot; payments through the old link no longer count, and the owner is closing it (25 Nov); before that, all 20 link payments from members were read and matched through the five-minute read in the 24 Oct observation; retained logs also prove a webhook-matched payment, and a 9 Nov probe confirms selective `400 bad_request.app_version_outdated` refusals; the owner's own top-ups into the pot are matched since Batch 216 (the pot's `pot_…` name learned from Monzo's filings), and the first one waits in the queue once; Monzo's approval lapses about 14 Jan 2027 (25 Oct) |
+| API | `api-production-109b1.up.railway.app` serves `2a41828` (Batches 253, 254 and 260: a stuck two-game result settled from Admin → Results, the first result read 105 minutes after kick-off, and game notices that show what each member has to pay) at migration `032` (2 Dec) |
+| API deployment | Railway `e9dee1fb-aa41-44d3-9589-9d74cad0b254` succeeded 22:26:49 UTC, one replica, `europe-west4` (2 Dec); rollback `cd08d3b9` (`079aea3`, Batch 258) |
+| Payments | `payments-production-0aa1.up.railway.app` serves `2a41828` at `032`, Railway `700aa1d4-e30d-4338-9670-0a9abbe1a60a` (2 Dec; rollback `b27ffa8d`, `079aea3`), one replica, `europe-west4`, no access log; **Monzo connected** at 21:32 UTC (owner's account, confidential client, webhook registered); payments count from 21:29 UTC (16 Oct); **2-1 Hibs moved to a new payment link and pot on 25 Nov**: link id `unipaylink_0000BCfe…` and the new Pay URL set at 09:55 UTC by a guarded database write at the owner's request (audited as `league_updated`); its first payment (09:50 UTC) was matched automatically by the 09:59 read, which also learned the new pot; payments through the old link no longer count, and the owner is closing it (25 Nov); before that, all 20 link payments from members were read and matched through the five-minute read in the 24 Oct observation; retained logs also prove a webhook-matched payment, and a 9 Nov probe confirms selective `400 bad_request.app_version_outdated` refusals; the owner's own top-ups into the pot are matched since Batch 216 (the pot's `pot_…` name learned from Monzo's filings), and the first one waits in the queue once; Monzo's approval lapses about 14 Jan 2027 (25 Oct) |
 | Web | `the-coupon-production.vercel.app` builds every push to `main`; since 14:37 UTC on 28 Nov it serves `5afeca3` (Batch 259) as bundle `index-DztlmR0J.js` (deployment `the-coupon-production-pnhc8hzvp`): every competition on both game screens starts folded unless the week has only one, and its header, its jump chip or Group's Change opens it; the live Fantasy and Group chunks match the batch's build. Since 01:04 UTC on 27 Nov the four European leagues sit after the eight named British divisions (Batch 256). On 26 Nov: a moved Fantasy price is confirmed on the row that was tapped ("Price moved: Home is now 3.25", Pick or Cancel; Batch 251, 11:51 UTC), the moved price at 2 dp (Batch 250, 10:59 UTC) and, from Batch 249 (09:49 UTC), plain words on both game screens ("2 of 4 picked", "Waiting on …", "Your pick", "Copy for chat", "Waiting for results") and each Fantasy pick's price at 2 dp. On 25 Nov: Fantasy's picks as one card of six tiles with a slim bar, and Group's status card leading with the member's pick before one coupon card (Batch 246, 23:46 UTC); both games' fixtures as compact rows under sticky competition headers with jump chips (Batch 245, 22:12 UTC; it opened every competition, folded again since Batch 259), the game screens' week bar above the Group | Fantasy switch (Batch 244, 20:05 UTC), Home showing one football week per league, with a countdown, both games as rows, the week's £1 once and one button (Batch 243, 18:34 UTC), labels in the app font, colours that render on won and lost results and the bell in the top bar (Batch 242, 15:25 UTC), a paid week's payment strip on one line (Batch 247, 14:33 UTC) and badges that no longer fade (Batch 248, 14:06 UTC). Both games' fixtures show club form, position and competition names (Batch 235). The API has served the two-game screens to 2-1 Hibs since its activation at 17:08 UTC on 23 Nov. |
 | Database | Supabase `pugujiiojitstkilphrz`, London, owned by `postgres`; RLS forced on 42 of 42 tables, no public-role table or schema grants; the two-game tables hold 2-1 Hibs' rollout, its four games and 12 dues since 17:08 UTC (23 Nov) |
 | League data | 1 live league, 13 active accounts, 7 active push subscriptions (2026-09-24) |
@@ -31,21 +31,19 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
-- **Batch 260 is closed out, `/ship-prod` owed** (2 Dec, `03e325d`, API-only; scheduled by the owner
-  with 253 and 254: "Yes, all three", 1 Dec 19:16:27 UTC): the "entries open", "no entry yet" and
-  "entries locked" notices show what their own reader has to pay ("Pay £2 to play.", "You're paid
-  up.", "£2 is still owed, whether or not you played."), the deadline on the reader's own clock, and
-  "1 pick". On 28 Nov 31 of 58 of them named an amount the member did not owe.
-- **Batch 254 is closed out, `/ship-prod` owed** (2 Dec, `99316ad`, API-only; scheduled by the owner
-  with 253 and 260: "Yes, all three", 1 Dec 19:16:27 UTC): settlement first asks for a result 105
-  minutes after kick-off instead of from kick-off, so Saturday's 200 reads no longer run out (90–113
-  on a replay of 28 Nov). It also makes the 3pm results come together at about 17:47; Batch 261
-  (proposed) would bring them back to about 17:10.
-- **Batch 253 is closed out, `/ship-prod` owed** (2 Dec, `24c4eca`, API-only; scheduled by the owner
-  with 254 and 260: "Yes, all three", 1 Dec 19:16:27 UTC, by Thu 3 Dec 18:00 UTC): Admin → Results
-  lists a two-game week once a match that has kicked off has no result, and its Settle action
-  scores or voids it. Four hours after kick-off settlement asks hourly and site admins get one
-  push a match.
+- **Batches 253, 254 and 260 are live** (2 Dec, API-only; API and payments released 22:25–22:28 UTC
+  at `2a41828`, as the owner scheduled: "Yes, all three", 1 Dec 19:16:27 UTC, by Thu 3 Dec 18:00
+  UTC). 253 (`24c4eca`): Admin → Results lists a two-game week once a match that has kicked off has
+  no result, and its Settle action scores or voids it; four hours after kick-off settlement asks
+  hourly and site admins get one push a match. 254 (`99316ad`): settlement first asks for a result
+  105 minutes after kick-off, so Saturday's 200 reads no longer run out; the 3pm results then come
+  together at about 17:47 (Batch 261, proposed, would bring them to about 17:10). 260 (`03e325d`):
+  the "entries open", "no entry yet" and "entries locked" notices show what their own reader has to
+  pay, the deadline on the reader's own clock, and "1 pick"; read-only after the release, the live
+  code gave every one of the 12 members the pick gate's own figure for the 5 Dec and 12 Dec weeks.
+  The first upload (16:42 UTC) failed when this Mac lost its network ("No route to host") after the
+  API had been stamped with the new commit; production kept serving `079aea3` until the retry at
+  22:25. Drift in sync; boot logs, smoke, CORS, RLS (42 of 42) and grants clean.
 - **Batch 259 is live on the web** (28 Nov, `5afeca3`, web-only, pushed 14:36 UTC after the
   14:30 Group lock, as the owner chose: "After the 14:30 lock (Recommended)"): every
   competition starts folded again on both game screens, as Batch 238 had them, unless the week
@@ -458,15 +456,11 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** `/ship-prod` for Batch 237 on the owner's go, then confirm from production logs that
-game reads take about 1 s, both jobs' passes stay inside their minute, no QueuePool error
-recurs and a real fantasy PUT saves. Then Batches 238, 234 (`/ship-prod`), 235 and 239 today.
-The 24 Nov morning check found no legacy request or refusal; discovery's background allowance
-(120 a day) ran out at 06:57 UTC and parks background price refreshes until 17:09 UTC, about
-12 h of each day, while saves still price fresh. Fri ~12:30, recheck the Saturday card's
-prices; Sat 28 Nov, the first two-game round (group opens 03:00, fantasy locks 12:00, group
-14:30). Before activating Yer Leagues A Joke, stop the silence alarm firing between activation
-and the first complete card. Next week, on its own fix branch: the test-data leak that turns
-`main` red from 24 Dec to 6 Jan (`.local/date-sweep/README.md`). Confirm a natural payment on
-the organiser's Payments screen. Batch 211 stays deferred; the season-calendar backfill remains
-owner-gated, unblocked since 4 Oct.
+**Next:** Sat 5 Dec is the first Saturday on Batches 253, 254 and 260: Group opens at 03:00 UTC with
+the first notices that show amounts, the Fantasy reminder is at 08:30, the Group reminder at 11:00,
+and the locks are at 12:00 and 14:30; the first result reads for the 15:00 matches come at 16:45.
+Batch 261 (the first read at 125 minutes, proposed) waits on the owner. Before activating Yer
+Leagues A Joke, stop the silence alarm firing between activation and the first complete card. Before
+24 Dec, on its own fix branch: the test-data leak that turns `main` red from 24 Dec to 6 Jan
+(`.local/date-sweep/README.md`). Confirm a natural payment on the organiser's Payments screen. Batch
+211 stays deferred; the season-calendar backfill remains owner-gated, unblocked since 4 Oct.

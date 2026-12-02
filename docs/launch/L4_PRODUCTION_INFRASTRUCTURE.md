@@ -4724,3 +4724,42 @@ not destructive.
 Rollback: API `8cc568d5` and payments `4c8e213a` (both `d6826d9`, `032`, neither carrying the
 21600 stopgap); no migration, so an image rollback is clean. The old code would restamp the
 queue and starve the censuses again.
+
+### 2026-12-02 — `2a41828`, Batches 253, 254 and 260: stuck results, the first read after full time, and notices with amounts (no migration)
+
+Approved in chat: the owner answered "Yes, all three" (1 Dec, 19:16:27 UTC) to building the notices
+fix and releasing it with the two waiting API batches by Thu 3 Dec, 18:00 UTC; that schedules this
+shipment. Source: clean `main` at `2a418281a73d309d7623caf7e6c23c32ffa5d043` (Batch 260's close-out
+of `03e325d`), uploaded from the shared checkout. Checks before upload: Quality runs `46922420612`
+(`03e325d`) and `46924281655` (`2a41828`) green; local gate 12 of 12 (2,152 backend, 1,635 frontend,
+journey 1, zero skips, tree `cf916968b14b9d5453f7349d08f433efbd783b19`), reused through the 260
+worktree's stamp guard (the tree differs only in the three close-out documents); the 30 two-game
+browser stories passed; migration recovery PASS (no migration, `032`). The pinned IaC plan had 0
+additions, the usual 4 changes and 0 deletions, and was not destructive.
+
+- IaC applied 16:37 UTC; it redeployed both `079aea3` images (API `cd08d3b9`, payments `b27ffa8d`),
+  both `SUCCESS` by 16:38:37.
+- The API was stamped `2a41828`, but its first upload hung and failed after about two hours when
+  this Mac lost its network ("No route to host", 18:37). Production kept serving `079aea3`; the
+  running container kept its own stamp, so `/health` never misreported.
+- API `e9dee1fb-aa41-44d3-9589-9d74cad0b254`, uploaded 22:25:38: `SUCCESS` by 22:26:49; health
+  `200`, `2a41828`, `032`; readiness `ok`. Boot log: 76 lines, no traceback, no app error, no
+  credential pattern; the scheduler started and ran four two-game passes.
+- Payments `700aa1d4-e30d-4338-9670-0a9abbe1a60a`, uploaded 22:27:20: `SUCCESS` by 22:28:36; health
+  `200`, `service: payments`, `2a41828`, `032`; readiness `ok`. Drift in sync for both.
+- Manifest unchanged: one replica in `europe-west4-drams3a`, no sleep, IPv6 egress, `ON_FAILURE`
+  with three retries, 300-second readiness timeout, 0.25 vCPU / 500 MB.
+- Variable names: API 38 and payments 21, every required name present, no `MONZO_*` on the API and
+  no API credential on payments; Vercel's `VITE_API_URL` and `VITE_VAPID_PUBLIC_KEY`
+  production-scoped and encrypted. Read-only audit after: `032`, RLS forced on 42 of 42, no
+  anon/authenticated/public table privilege or schema usage.
+- Web: no deployment needed; the alias serves bundle `index-DztlmR0J.js` (Batch 259). Smoke: `/` and
+  `/standings` `200` with that asset and 6 of 6 security headers; an exact-origin preflight `200`
+  with credentials.
+- First check on the new code (read-only, 22:3x UTC): for the 5 Dec and 12 Dec weeks, the notices'
+  reader gave all 12 members the pick gate's figure in 7 reads (5 Dec: 1 paid up, 10 owe £1, 1 owes
+  £2).
+
+Rollback: API `cd08d3b9` and payments `b27ffa8d` (both `079aea3`, `032`); no migration, so an image
+rollback is clean. It would bring back the fixed "£1 is owed" sentence, reads from kick-off and no
+way to settle a stuck two-game result.
