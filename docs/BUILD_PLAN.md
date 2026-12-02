@@ -2806,7 +2806,7 @@ only the notices?": close out 253 and 254, build and close out 260 (the game not
   refusals; hourly reads and one alert). No existing test line changes. **API-only** — owes a
   `/ship-prod`.
 
-- [ ] **Batch 254 — Settlement waits for full time before its first result read** —
+- [x] **Batch 254 — Settlement waits for full time before its first result read** ✅ 2026-12-02 —
   settlement asked the odds provider about each picked fixture from kick-off, every 6
   minutes, so about four in five of its requests went on matches still in play. Modelled on
   the 28 Nov card, with 30 or more picked fixtures and a provider that reports 20 minutes
@@ -2825,6 +2825,25 @@ only the notices?": close out 253 and 254, build and close out 260 (the game not
   (23:59 and 00:05 become 01:44 and 01:50). `two-game-fantasy.spec.ts:488` and `:638` were
   checked and need no change. **API-only** (the journey files are tests) — owes a
   `/ship-prod`.
+
+- [ ] **Batch 261 — The first result read waits 125 minutes, not 105** — **proposed, not approved.**
+  Found while closing out 254 (1 Dec 2026). Replayed on 28 Nov's real matches (43 picked, 28 of them
+  at Sat 15:00; the replay is Git-ignored, `.local/push-amounts/replay_sim3.py`), 254 ends the
+  overnight wait but holds the 3pm results back: their results were ready 112 to 129 minutes after
+  kick-off, so every first read at 16:45 comes back unfinished and spends 28 of that hour's 30, and
+  the next reads come at 17:46. On 28 Nov half of those results were read by 17:15.
+
+  | First read | 3pm results read | Reads on the Saturday |
+  | --- | --- | --- |
+  | Kick-off (before 254) | half by 17:12, the rest by 18:12, or Sunday | 200 of 200 |
+  | + 105 minutes (254) | all at 17:46–17:47 | 90–113 |
+  | + 125 minutes | all at 17:06–17:11 | 41–69 |
+
+  - `FIRST_RESULT_READ` goes from 105 to 125 minutes, and nothing else changes.
+
+  Tests: setup times only, with no assertion changed: the ten lines Batch 254 moved go 20 minutes
+  later, as do the times in 254's own new test. The owner approves the exact lines first.
+  **API-only.**
 
 ## Verification
 

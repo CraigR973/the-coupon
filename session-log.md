@@ -10420,3 +10420,35 @@ https://github.com/CraigR973/the-coupon/actions/runs/46851960826 PASS for `24c4e
 - None.
 
 **Next:** Batch 254, then 260, then one `/ship-prod` for the three ("Yes, all three", owner, 1 Dec).
+
+## Batch 254 — Settlement waits for full time before its first result read
+**Commits:** `99316ad` · verified: `scripts/ci-local.sh` PASS in its worktree on the first
+attempt (12 checks; backend 2,131, frontend 1,635, journey 1, zero skips; tree `aba87620`);
+`scripts/verify-two-game-web.py` 30 of 30 on its fourth full run · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/46868071280 PASS for `99316ad`
+
+### Key facts for future sessions
+- Approved 26 Nov ("Approve A1 and A2"), built and gated 27 Nov (`93ce857`) and held with 253. On
+  1 Dec it was rebased with byte-identical code; its ten changed test lines are the approved setup
+  times, with no assertion among them.
+- Replayed on 28 Nov's real matches and every other provider call of that day: reads from kick-off
+  spend all 200; from 105 minutes they spend 90, or 113 with the two matches the provider was slow
+  to finish. On 28 Nov production spent its 200th at 19:25:38 with three Saturday results still to
+  read (Ross County v Brora Rangers, and the 17:30 and 17:45 matches), all read from Sun 12:31.
+- The cost, also from the replay: the 28 first reads of the Sat 15:00 matches land at 16:45, find
+  nothing finished and spend 28 of the hour's 30, so those results come together at about 17:47.
+  Batch 261 (proposed) is the one-number answer.
+- The two-game browser stories (not part of the gate or CI) failed in three runs before one passed
+  30 of 30, each time at a different story, while other projects' runs and macOS took this Mac's
+  load to between 15 and 270: the Group race (a 30 s timeout waiting for both saves), the noon
+  opening of next week's Fantasy, then, in a run that did not stop at the first failure (28 of 30),
+  the offline fills and the late save receipt. On a quiet Mac the last three passed alone, on 254
+  and on `main` alike.
+- `SettlementWorker` reads legacy picks under the same rule, so a legacy league's results also wait
+  105 minutes.
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push
+
+### Follow-ups
+- Batch 261 (proposed, waits on the owner): the first read at 125 minutes.
+
+**Next:** Batch 260, then one `/ship-prod` for 253, 254 and 260.

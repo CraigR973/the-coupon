@@ -31,6 +31,11 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 254 is closed out, `/ship-prod` owed** (2 Dec, `99316ad`, API-only; scheduled by the owner
+  with 253 and 260: "Yes, all three", 1 Dec 19:16:27 UTC): settlement first asks for a result 105
+  minutes after kick-off instead of from kick-off, so Saturday's 200 reads no longer run out (90–113
+  on a replay of 28 Nov). It also makes the 3pm results come together at about 17:47; Batch 261
+  (proposed) would bring them back to about 17:10.
 - **Batch 253 is closed out, `/ship-prod` owed** (2 Dec, `24c4eca`, API-only; scheduled by the owner
   with 254 and 260: "Yes, all three", 1 Dec 19:16:27 UTC, by Thu 3 Dec 18:00 UTC): Admin → Results
   lists a two-game week once a match that has kicked off has no result, and its Settle action
