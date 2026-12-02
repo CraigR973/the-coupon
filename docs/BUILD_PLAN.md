@@ -2856,7 +2856,7 @@ chose to build it and release it with 253 and 254 ("Yes, all three", 1 Dec, 19:1
 in the wording half of the 26 Nov weekend check's A5 (the raw deadline, "saturday group", "1
 picks"); A5's 09:00 Fantasy result is not in it.
 
-- [ ] **Batch 260 — The game notices show what each member has to pay** — `prepare_events` wrote
+- [x] **Batch 260 — The game notices show what each member has to pay** ✅ 2026-12-02 — `prepare_events` wrote
   the same money sentence for every recipient. The figure the pick gate uses was already worked
   out by `project_loaded_fees`, and nothing in the notices asked for it.
 

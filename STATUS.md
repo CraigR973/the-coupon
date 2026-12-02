@@ -31,6 +31,11 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 260 is closed out, `/ship-prod` owed** (2 Dec, `03e325d`, API-only; scheduled by the owner
+  with 253 and 254: "Yes, all three", 1 Dec 19:16:27 UTC): the "entries open", "no entry yet" and
+  "entries locked" notices show what their own reader has to pay ("Pay £2 to play.", "You're paid
+  up.", "£2 is still owed, whether or not you played."), the deadline on the reader's own clock, and
+  "1 pick". On 28 Nov 31 of 58 of them named an amount the member did not owe.
 - **Batch 254 is closed out, `/ship-prod` owed** (2 Dec, `99316ad`, API-only; scheduled by the owner
   with 253 and 260: "Yes, all three", 1 Dec 19:16:27 UTC): settlement first asks for a result 105
   minutes after kick-off instead of from kick-off, so Saturday's 200 reads no longer run out (90–113

@@ -10452,3 +10452,38 @@ https://github.com/CraigR973/the-coupon/actions/runs/46868071280 PASS for `99316
 - Batch 261 (proposed, waits on the owner): the first read at 125 minutes.
 
 **Next:** Batch 260, then one `/ship-prod` for 253, 254 and 260.
+
+## Batch 260 — The game notices show what each member has to pay
+**Commits:** `03e325d` · verified: `scripts/ci-local.sh` PASS in its worktree on the third
+attempt (12 checks; backend 2,152, frontend 1,635, journey 1, zero skips; tree `cf916968`);
+`scripts/verify-two-game-web.py` 30 of 30, no flake or skip · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/46922420612 PASS for `03e325d`
+
+### Key facts for future sessions
+- Every lifecycle notice asks its own reader for the pick gate's figure: `owed_through_week` loads
+  the whole audience in 7 reads (about 0.2 s in production, where asking one member at a time takes
+  84 and about 2.1 s) and folds them through `project_loaded_fees(...).for_week(week)`, as
+  `project_fees` does. Reads only, so it can never bill; before Monday's bill it still asks for the
+  week, because the gate would.
+- The amounts are read inside a savepoint once an event. Any failure there is logged ("two-game
+  notice sent without its amounts") and the notice goes without its money sentence.
+- A notice keeps the amount it was sent with (the bell list stores the text), so a member who pays
+  afterwards still sees the old figure there for up to 30 days.
+- Breaking the change 20 ways in a throwaway copy (no savepoint, wrong reader, results read too,
+  earlier weeks dropped, billing while reading, London time for everybody, …) failed at least one
+  new test every time; the new module also passes with the clock at 5 Dec, 26 Dec and 1 Jul 2027.
+- Gate attempt 1 (on the stacked branch, 2 Dec 11:13–11:57 UTC) failed only the seeded coupon
+  journey at `coupon-flow.spec.ts:798`: the settled coupon's deep link did not show "Result"
+  within 5 s at a load of about 13, seconds after the same round had shown its result; the
+  journey's API log has no error. Attempt 2, on the rebased branch, failed only the same journey,
+  at `coupon-flow.spec.ts:472` (the header measured as null straight after Alice's login, the 28 Nov
+  load flake), although every step was held until the load was under 6. The journey then passed
+  alone, and attempt 3, holding each step until the load was under 5 with no other project's tests
+  running, passed 12 of 12. This batch changes no web code and nothing the legacy journey uses.
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push
+
+### Follow-ups
+- Batch 261 (proposed in 254's close-out, waits on the owner): the first result read at 125 minutes.
+
+**Next:** one `/ship-prod` for 253, 254 and 260 ("Yes, all three", owner, 1 Dec), then the exact
+texts for all 12 members, read-only, before Sat 5 Dec 03:00.
