@@ -4763,3 +4763,39 @@ additions, the usual 4 changes and 0 deletions, and was not destructive.
 Rollback: API `cd08d3b9` and payments `b27ffa8d` (both `079aea3`, `032`); no migration, so an image
 rollback is clean. It would bring back the fixed "£1 is owed" sentence, reads from kick-off and no
 way to settle a stuck two-game result.
+
+### 2026-12-04 — `be5ab93`, Batch 261: the first result read at kick-off + 125 minutes (no migration)
+
+Approved in chat: the owner answered "Yes, before Saturday" (4 Dec, 18:39:09 UTC) to building Batch
+261 and releasing it before Sat 5 Dec, and approved its 14 changed test lines ("Approve all 14
+(Recommended)"); that schedules this shipment. Source: clean `main` at
+`be5ab93d0901c65c290ed83f4df8b5d53b96a7c6` (Batch 261's close-out of `ec7ca05`), uploaded from the
+shared checkout. Checks before upload: Quality runs `47407043953` (`ec7ca05`) and `47409572236`
+(`be5ab93`) green; local gate 12 of 12 on the first attempt (2,152 backend, 1,635 frontend, journey
+1, zero skips, tree `fb1af2df0b6df3e0e33ef63c72a24f75442ea0c2`), reused through the 261 worktree's
+stamp guard; the 30 two-game browser stories passed; migration recovery PASS (no migration, `032`).
+The pinned IaC plan had 0 additions, the usual 4 changes and 0 deletions, and was not destructive.
+
+- IaC applied 19:55 UTC; it redeployed both `2a41828` images (API `dadb4014`, payments `8c945d02`),
+  both `SUCCESS` by 19:56:51.
+- API `64a4d4a8-f49b-48cf-a9ae-c3907cd71b1c`, uploaded 19:57:15: `SUCCESS` by 19:58:25; health
+  `200`, `be5ab93`, `032`; readiness `ok`.
+- Payments: stamped `be5ab93` (the stamp took about 40 minutes on a slow network), then the upload
+  failed at 21:09 with "Network is down"; payments kept serving `2a41828` and its own stamp. Retry
+  `11270413-4bd2-498d-9652-3082a5b02dfa`, uploaded 21:10:35: `SUCCESS` by 21:12:15; health `200`,
+  `service: payments`, `be5ab93`, `032`; readiness `ok`. Drift in sync for both.
+- Manifest unchanged: one replica in `europe-west4-drams3a`, no sleep, IPv6 egress, `ON_FAILURE`
+  with three retries, 300-second readiness timeout, 0.25 vCPU / 500 MB. Variable names as on 2 Dec;
+  Vercel's two production variables present and encrypted.
+- Logs since the API release: no traceback from settlement, notices or payments; 110 tracebacks,
+  all `FootballDataAPIError` from FotMob, which has answered the app's league reads with 401 since
+  14:41 UTC that day (before this release; the app alerted admins six times by 20:44).
+- Web: no deployment needed; bundle `index-DztlmR0J.js`. Smoke: `/` and `/standings` `200` with 6 of
+  6 security headers; an exact-origin preflight `200` with credentials.
+- Not run: the read-only RLS and grants audit. This Mac's network intercepted SSH to Railway and
+  the Supabase pooler that evening (connections accepted locally, then timed out). No schema
+  changed; the 2 Dec audit found RLS forced on 42 of 42 and no public-role privilege.
+
+Rollback: API `dadb4014` and payments `8c945d02` (both `2a41828`, `032`); no migration, so an image
+rollback is clean. It would bring back the first read at 105 minutes.
+
