@@ -31,6 +31,9 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 261 is closed out, `/ship-prod` owed** (4 Dec, `ec7ca05`, API-only; scheduled by the owner:
+  "Yes, before Saturday", 4 Dec 18:39:09 UTC): settlement's first result read waits 125 minutes
+  after kick-off instead of 105, so the 3pm results land at about 17:10 instead of 17:47.
 - **Batches 253, 254 and 260 are live** (2 Dec, API-only; API and payments released 22:25–22:28 UTC
   at `2a41828`, as the owner scheduled: "Yes, all three", 1 Dec 19:16:27 UTC, by Thu 3 Dec 18:00
   UTC). 253 (`24c4eca`): Admin → Results lists a two-game week once a match that has kicked off has

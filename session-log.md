@@ -10487,3 +10487,30 @@ https://github.com/CraigR973/the-coupon/actions/runs/46922420612 PASS for `03e32
 
 **Next:** one `/ship-prod` for 253, 254 and 260 ("Yes, all three", owner, 1 Dec), then the exact
 texts for all 12 members, read-only, before Sat 5 Dec 03:00.
+
+## Batch 261 — The first result read waits 125 minutes, not 105
+**Commits:** `ec7ca05` · verified: `scripts/ci-local.sh` PASS in its worktree on the first attempt
+(12 checks; backend 2,152, frontend 1,635, journey 1, zero skips; tree `fb1af2df`);
+`scripts/verify-two-game-web.py` 30 of 30, no flake or skip · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/47407043953 PASS for `ec7ca05`
+
+### Key facts for future sessions
+- Raised in 254's close-out (1 Dec) from a replay of 28 Nov's real matches: at 105 minutes every
+  3pm first read came back unfinished (results were ready 112 to 129 minutes after kick-off),
+  spent 28 of the hour's 30 and pushed those results to 17:46; at 125 the replay puts them at
+  17:06–17:11 with 41–69 reads. Owner: "Yes, before Saturday" (4 Dec, 18:39:09 UTC).
+- The owner approved the 14 changed test lines ("Approve all 14 (Recommended)", 4 Dec): setup times
+  moved 20 minutes later and one description. That is one more than 254's set:
+  `test_late_sunday_june_result_stays_in_saturdays_season`'s second check (02:06 becomes 02:26),
+  because a result is asked again only 6 minutes after an unfinished read.
+- No new test: 254's own test now pins no read at 17:04 and the first at 17:05, and the five
+  settlement-related modules (107 tests) passed before the gate.
+- A late provider (Ross County v Brora Rangers on 28 Nov) is handled as before: a read every 6
+  minutes, hourly after 4 h, and Batch 253's admin alert at kick-off + 4 h.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- None.
+
+**Next:** `/ship-prod` tonight, as the owner scheduled ("Yes, before Saturday"); Saturday's first
+notices at 03:00 UTC and the first 3pm result reads at 17:05.

@@ -2826,7 +2826,7 @@ only the notices?": close out 253 and 254, build and close out 260 (the game not
   checked and need no change. **API-only** (the journey files are tests) — owes a
   `/ship-prod`.
 
-- [ ] **Batch 261 — The first result read waits 125 minutes, not 105** — **approved by the owner**
+- [x] **Batch 261 — The first result read waits 125 minutes, not 105** ✅ 2026-12-04 — **approved by the owner**
   ("Yes, before Saturday", 4 Dec 2026, 18:39:09 UTC: build it and release it before Sat 5 Dec).
   Found while closing out 254 (1 Dec 2026). Replayed on 28 Nov's real matches (43 picked, 28 of them
   at Sat 15:00; the replay is Git-ignored, `.local/push-amounts/replay_sim3.py`), 254 ends the
