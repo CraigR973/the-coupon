@@ -192,7 +192,7 @@ async def test_shared_fixture_costs_one_result_and_late_sunday_finalises_indepen
     f.source.clock.now = london_utc(WEEK + timedelta(days=1), 23, 58)
     await results.worker().run()
     assert len(results.calls) == 1
-    f.source.clock.now = london_utc(WEEK + timedelta(days=2), 1, 45)
+    f.source.clock.now = london_utc(WEEK + timedelta(days=2), 2, 5)
     await results.worker().run()
     assert results.calls == [f.fixtures[0].provider_event_id, f.fixtures[7].provider_event_id]
     assert await results.spent() == 2
@@ -1009,12 +1009,12 @@ async def test_late_sunday_june_result_stays_in_saturdays_season(results):
             )
         )
     results.statuses[fixtures[0].provider_event_id] = "live"
-    f.source.clock.now = london_utc(label + timedelta(days=2), 1, 45)
+    f.source.clock.now = london_utc(label + timedelta(days=2), 2, 5)
     await results.worker().run()
     async with f.sessions() as db:
         assert (await db.get(TwoGame, game.id)).finalized_at is None
     results.statuses[fixtures[0].provider_event_id] = "finished"
-    f.source.clock.now = london_utc(label + timedelta(days=2), 2, 6)
+    f.source.clock.now = london_utc(label + timedelta(days=2), 2, 26)
     await results.worker().run()
     assert results.calls == [fixtures[0].provider_event_id] * 2
     async with f.sessions() as db, db.begin():
@@ -1688,7 +1688,7 @@ async def test_unresolved_result_slows_to_hourly_and_admins_are_told_once(result
 
 @pytest.mark.asyncio
 async def test_first_result_read_waits_for_full_time_but_known_void_settles_at_once(results):
-    """Batch 254: no provider read before kick-off + 105 minutes; a known void needs none."""
+    """Batch 261: no provider read before kick-off + 125 minutes; a known void needs none."""
     f = results.fantasy
     for slot, fixture in ((1, 0), (2, 1)):
         assert (await f.save(slot=slot, body=f.body(fixture))).status_code == 200
@@ -1696,7 +1696,7 @@ async def test_first_result_read_waits_for_full_time_but_known_void_settles_at_o
     await observe_result_fixture(f, status="postponed")
     assert (await results.worker().run())["resolved"] == 1
     assert results.calls == [] and await results.spent() == 0
-    f.source.clock.now = london_utc(WEEK, 16, 44)
+    f.source.clock.now = london_utc(WEEK, 17, 4)
     assert (await results.worker().run())["resolved"] == 0
     assert results.calls == []
     async with f.sessions() as db:
@@ -1706,7 +1706,7 @@ async def test_first_result_read_waits_for_full_time_but_known_void_settles_at_o
             .where(ProviderWork.fixture_id == f.fixtures[1].id, ProviderWork.kind == "settlement")
         )
         assert queued == 0
-    f.source.clock.now = london_utc(WEEK, 16, 45)
+    f.source.clock.now = london_utc(WEEK, 17, 5)
     assert (await results.worker().run())["resolved"] == 1
     assert results.calls == [f.fixtures[1].provider_event_id]
     async with f.sessions() as db:

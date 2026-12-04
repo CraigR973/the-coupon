@@ -155,12 +155,15 @@ class Claim:
     fixture: Fixture
 
 
-#: Batch 254. The first provider read waits until the match can have finished: 90 minutes,
-#: half-time and stoppage come to about 1 h 52, and 105 minutes leaves the first read just
-#: before that. Asking from kick-off spent about four in five settlement requests on
-#: matches still in play, so with 30 or more picked fixtures Saturday's 200 ran out and
-#: late results waited until the next day. A known void or result still settles at once.
-FIRST_RESULT_READ = timedelta(minutes=105)
+#: Batch 254. The first provider read waits until the match can have finished. Asking from
+#: kick-off spent about four in five settlement requests on matches still in play, so with
+#: 30 or more picked fixtures Saturday's 200 ran out and late results waited until the next
+#: day. A known void or result still settles at once.
+#: Batch 261: 125 minutes, not 105. On 28 Nov 2026 the provider had results 112 to 129
+#: minutes after kick-off, so every first read at 105 came back unfinished; the 28 picked
+#: 15:00 matches spent 28 of the hour's 30 reads at 16:45 and their results waited for 17:46.
+#: From 125 most are ready at the first read, and the 3pm results land at about 17:10.
+FIRST_RESULT_READ = timedelta(minutes=125)
 
 
 def result_eligible(now: datetime, source: str) -> ColumnElement[bool]:

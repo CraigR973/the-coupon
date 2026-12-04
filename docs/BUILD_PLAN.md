@@ -2826,7 +2826,8 @@ only the notices?": close out 253 and 254, build and close out 260 (the game not
   checked and need no change. **API-only** (the journey files are tests) — owes a
   `/ship-prod`.
 
-- [ ] **Batch 261 — The first result read waits 125 minutes, not 105** — **proposed, not approved.**
+- [ ] **Batch 261 — The first result read waits 125 minutes, not 105** — **approved by the owner**
+  ("Yes, before Saturday", 4 Dec 2026, 18:39:09 UTC: build it and release it before Sat 5 Dec).
   Found while closing out 254 (1 Dec 2026). Replayed on 28 Nov's real matches (43 picked, 28 of them
   at Sat 15:00; the replay is Git-ignored, `.local/push-amounts/replay_sim3.py`), 254 ends the
   overnight wait but holds the 3pm results back: their results were ready 112 to 129 minutes after
@@ -2841,9 +2842,21 @@ only the notices?": close out 253 and 254, build and close out 260 (the game not
 
   - `FIRST_RESULT_READ` goes from 105 to 125 minutes, and nothing else changes.
 
-  Tests: setup times only, with no assertion changed: the ten lines Batch 254 moved go 20 minutes
-  later, as do the times in 254's own new test. The owner approves the exact lines first.
-  **API-only.**
+  Tests: no new test; 254's own test now pins no read at 17:04 and the first read at 17:05, and
+  the settlement, lifecycle, notices, background-lock and rollout modules (107 tests) pass on it.
+
+  **Test lines approved (owner, 4 Dec 2026, "Approve all 14 (Recommended)"):** setup times and one
+  description, with no assertion changed. In `apps/api/tests/test_two_game_settlement.py` the Monday
+  clock `1, 45` becomes `2, 5` in
+  `test_shared_fixture_costs_one_result_and_late_sunday_finalises_independently` and
+  `test_late_sunday_june_result_stays_in_saturdays_season`, the latter's second check `2, 6` becomes
+  `2, 26`, and in `test_first_result_read_waits_for_full_time_but_known_void_settles_at_once` the
+  clocks `16, 44` and `16, 45` become `17, 4` and `17, 5` and its description names 125 minutes. In
+  `apps/web/e2e/two-game-group.spec.ts` the four `T16:45` settle times become `T17:05`. In
+  `apps/web/e2e/two-game-fantasy.spec.ts`, in "a late save receipt cannot overwrite Sunday results",
+  the clock pairs at `01:44` and `01:50` become `02:04` and `02:10`. 14 lines in all. **API-only.**
+  `/ship-prod` scheduled by the owner ("Yes, before Saturday"); never during 11:30–12:05 or
+  14:15–14:35 UTC on Saturday.
 
 ### The game notices: what each member really has to pay
 
