@@ -10589,3 +10589,34 @@ the approval commits for Batches 175, 235, 238, 243, 244, 245, 249 and 259 did
 - No application code, API contract, database schema or production data changed.
 
 **Next:** Batch 264 from this attestation state.
+
+## Batch 264 — Football's tables start folded
+**Commits:** `b9e5fdd` · verified: `scripts/ci-local.sh` PASS in its worktree on the first attempt
+(12 checks; backend 2,152, frontend 1,639, journey 1, zero skips; tree `0f7f0cbf`);
+`scripts/verify-two-game-web.py` 30 of 30, no flake or skip · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/48878315521 PASS for `b9e5fdd`
+
+### Key facts for future sessions
+- From the owner's list of 11 Dec (item 6). A bare `/football` opened the first table in the
+  coupon's order, so the Premier League opened itself on every visit. Now the `?competition=`
+  value alone decides: absent or empty, every table is folded; a named division opens. The way
+  back from a club's season still carries it, so a member lands on the table they left.
+- The order is unchanged (`lib/competitions`), and Football now behaves like both game screens'
+  competitions since Batch 259.
+- The two changed test lines went through the owner's exact-line approval (18:29:24 UTC) and
+  the gate-maintenance pair: `5b5fe1d` (CI failed as expected at the old-trusted-guard
+  comparison) and `1b52ebe` (CI passed on a rerun of its journey; below). The frontend count
+  stays at 1,639: no case added.
+- `1b52ebe`'s first CI attempt failed in the seeded journey's Batch 178 inset check:
+  `document.querySelector('header')` was null. `setTheme` reloads and waits only for the theme
+  class, which is set before React mounts, so the lazily loaded layout can still be missing when
+  the check measures it. The same app code passed CI on `e432b99` and `b7c6ecf`, no other failure
+  in the last 100 CI runs was this one, and the rerun of that job passed (attempt 2).
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- The journey's Batch 178 inset check should wait for the top bar before measuring it, which
+  closes the race above. Not started: it needs the owner's go.
+
+**Next:** Wave 1 of the owner's 11 Dec list (items 1, 4 and 6) is complete; the rest of that list
+waits on the owner's answers.

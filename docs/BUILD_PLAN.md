@@ -2955,7 +2955,7 @@ Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
   the blur is gone: no simulator reproduces it. Scope boundary: `index.css`'s safe-area
   variables, the new helper, `main.tsx`, the tests and the test count. **Web-only.**
 
-- [ ] **Batch 264 — Football's tables start folded** — Football → Tables opened the Premier
+- [x] **Batch 264 — Football's tables start folded** ✅ 2026-12-11 — Football → Tables opened the Premier
   League on every visit. The tables sort in the coupon's order, Premier League first, and a
   bare `/football` opened the first one. The owner asked for no table to open by itself.
 
