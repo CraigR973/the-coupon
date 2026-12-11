@@ -2913,7 +2913,7 @@ with its own branch, gate and close-out. No web push between 08:00 and 15:00 Lon
 Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
 `scripts/verify-two-game-web.py` (30 stories).
 
-- [ ] **Batch 262 — Home's game rows and Last result lines open their game** — on a two-game
+- [x] **Batch 262 — Home's game rows and Last result lines open their game** ✅ 2026-12-11 — on a two-game
   league's Home card, only the words "Fantasy" and "Saturday Group" were a link: a tap on the
   row's chip, slot bar, "Your pick" or › arrow did nothing, and the Last result lines
   ("Fantasy: 22 pts · 1 of 6 won", "Group coupon won · Your pick: …") were plain text.

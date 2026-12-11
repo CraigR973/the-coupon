@@ -10514,3 +10514,29 @@ https://github.com/CraigR973/the-coupon/actions/runs/47407043953 PASS for `ec7ca
 
 **Next:** `/ship-prod` tonight, as the owner scheduled ("Yes, before Saturday"); Saturday's first
 notices at 03:00 UTC and the first 3pm result reads at 17:05.
+
+## Batch 262 — Home's game rows and Last result lines open their game
+**Commits:** `4b59ae6` · verified: `scripts/ci-local.sh` PASS in its worktree on the first attempt
+(12 checks; backend 2,152, frontend 1,637, journey 1, zero skips; tree `701a9227`);
+`scripts/verify-two-game-web.py` 30 of 30, no skip, on the second run (the first: below) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/48860692292 PASS for `4b59ae6`
+
+### Key facts for future sessions
+- From the owner's list of 11 Dec (item 1): only the game's name was a link on a two-game Home
+  card. The name's link now carries an `::after` layer that fills its `relative` row, so the
+  row's one link keeps its accessible name ("Saturday Group · 28 Nov") and the journeys' lookups
+  by name are unchanged. A second interactive element in that row would sit under the layer.
+- Each Last result line is its own link (`LastResultLink`) to that week's game, at `min-h-11`
+  like the card's "Next week's Fantasy" link; "No group game that week" stays text.
+- The group journey's first story taps the row's arrow with `page.mouse.click` at its centre:
+  Playwright's `click()` on the arrow itself would refuse, because the link's layer covers it.
+- The two-game stories' first run, at load about 21 (macOS's `biomesyncd` at 89% CPU), stopped at
+  `two-game-fantasy.spec.ts:452`: after the noon opening, Home had not yet drawn next week's
+  "Fantasy · 28 Nov" line within the story's 30 s. This batch does not touch that line; the rerun
+  at load under 6 passed 30 of 30 unchanged.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- None.
+
+**Next:** Batch 263 (the installed iPhone app's top bar), then 264 (Football's tables start folded).
