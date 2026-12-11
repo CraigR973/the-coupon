@@ -10568,3 +10568,24 @@ https://github.com/CraigR973/the-coupon/actions/runs/48867523366 PASS for `e432b
 - Owner acceptance: the installed app's top bar looks sharp on the owner's iPhone, in both themes.
 
 **Next:** Batch 264 (Football's tables start folded), after its approval commit and attestation.
+
+## Gate maintenance — Batch 264 oracle approval
+**Commit:** `5b5fe1d` · owner-approved 11 Dec 2026 ("Approve both (Recommended)", 18:29:24 UTC) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/48873233049 failed as expected at the
+old-trusted-guard comparison (the commit changes `scripts/assert-quality-guardrails.sh`), as
+the approval commits for Batches 175, 235, 238, 243, 244, 245, 249 and 259 did
+
+### Key facts for future sessions
+- Batch 264 may remove only the one oracle line fingerprinted in the guard: the title of the
+  "opens the first competition and leaves every other one collapsed" test in
+  `FootballPage.test.tsx`. Its 5 added lines and the seeded journey's 6 (neither removes another
+  line) move both "first table is open" checks after a tap; the row quotes them all. Every other
+  removed oracle stays blocked.
+- The owner's go for Wave 1 ("Yes, start Wave 1", 18:14:36 UTC) named only the unit test, and the
+  seeded journey pins the old default too, so the exact lines and counts went to the owner before
+  this commit.
+- Main's guard replayed on the 264 worktree: PASS, "owner-approved exact oracle replacements
+  applied".
+- No application code, API contract, database schema or production data changed.
+
+**Next:** Batch 264 from this attestation state.
