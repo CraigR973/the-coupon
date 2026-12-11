@@ -450,8 +450,11 @@
     --radius-xl: 22px;
     --radius-2xl: 28px;
 
-    /* Native safe-area helpers */
-    --safe-top: env(safe-area-inset-top, 0px);
+    /* Native safe-area helpers. `--safe-top` also carries the installed iPhone app's
+       clearance below (Batch 263), so the top bar, the sticky rows under it and the
+       scroll padding all move down together. */
+    --top-chrome-clearance: 0px;
+    --safe-top: calc(env(safe-area-inset-top, 0px) + var(--top-chrome-clearance));
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
@@ -459,6 +462,20 @@
     /* App chrome heights */
     --header-height: 56px;
     --tabbar-height: 60px;
+  }
+
+  /* An installed iPhone app (Batch 263). iOS blurs about 32px below the status bar of a
+     Home Screen app, and the top bar's contents sat in that blur. The MCU app measured the
+     32px on the owner's iPhone and shipped the same clearance (30 Oct 2026). Phone layout
+     only, as there: from 1024px the app is laid out for a larger screen and gets none.
+     `data-apple-standalone` is set before React mounts (`lib/appleStandalone.ts`). */
+  :root[data-apple-standalone] {
+    --top-chrome-clearance: 32px;
+  }
+  @media (min-width: 1024px) {
+    :root[data-apple-standalone] {
+      --top-chrome-clearance: 0px;
+    }
   }
 
   * {

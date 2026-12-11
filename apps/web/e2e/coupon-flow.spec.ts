@@ -479,6 +479,24 @@ test('members claim unique picks, then lock and settle the combined coupon', asy
       path: join(ARTIFACT_DIR, `batch-178-installed-inset-${theme}-390x844.png`),
     });
   }
+  // Batch 263: an installed iPhone app gets 32px above its top bar, clear of the blur iOS
+  // draws below the status bar, in phone layout only. Chromium has no Apple flag, so mark
+  // the page as the app does at start-up. Without the injected inset the bar is 52 + 1px.
+  const installedHeader = await alice.evaluate(() => {
+    for (const style of Array.from(document.querySelectorAll('style'))) {
+      if (style.textContent?.includes('--safe-top: 59px')) style.remove();
+    }
+    const plain = document.querySelector('header')!.getBoundingClientRect().height;
+    document.documentElement.setAttribute('data-apple-standalone', '');
+    return { plain, marked: document.querySelector('header')!.getBoundingClientRect().height };
+  });
+  expect(installedHeader).toEqual({ plain: 53, marked: 85 });
+  await alice.screenshot({ path: join(ARTIFACT_DIR, 'batch-263-installed-clearance-390x844.png') });
+  await alice.setViewportSize({ width: 1280, height: 720 });
+  expect(
+    await alice.evaluate(() => document.querySelector('header')!.getBoundingClientRect().height),
+  ).toBe(57);
+  await alice.evaluate(() => document.documentElement.removeAttribute('data-apple-standalone'));
   await alice.setViewportSize({ width: 1280, height: 720 });
   await setTheme(alice, 'dark');
   // setTheme reloads the page. The offline test begins only after the pick slate is

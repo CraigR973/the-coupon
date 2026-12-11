@@ -2932,6 +2932,29 @@ Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
   No existing test line changes. Scope boundary: `DashboardPage.tsx`'s two-game week rows and
   Last result, their tests, the group journey and the test count. **Web-only.**
 
+- [ ] **Batch 263 — The top bar clears iOS's blur in the installed iPhone app** — in the app
+  installed on an iPhone, the top bar's contents looked soft. iOS blurs about 32px below the
+  status bar of a Home Screen app, and the bar's contents sat inside it. The MCU app had the
+  same symptom; there the owner measured 32px on their iPhone and confirmed the fix sharp
+  (30 Oct 2026).
+
+  - `lib/appleStandalone.ts` marks the document (`data-apple-standalone`) before React mounts
+    when `navigator.standalone` is true: a Home Screen app on iOS or iPadOS, and nothing else.
+  - `index.css` adds 32px to `--safe-top` for a marked document under 1024px. The top bar's
+    `pt-safe`, the sticky rows and offline banner under it and the scroll padding all read
+    `--safe-top`, so they move down together. A browser tab, an Android install, and widths of
+    1024px and more get nothing.
+  - Unlike the MCU fix, it does not also wait for a non-zero top inset: since Batch 178 the
+    Coupon asks for the opaque status bar, which may report none while the blur stays. The
+    cost is 32px less content on an installed iPhone, landscape included.
+
+  Tests: two new cases in `appleStandalone.test.ts` (a Home Screen app on an iPhone or iPad is
+  marked; a tab and an Android install are not, and a stale mark clears), 1637 → 1639; the
+  seeded journey measures the top bar in Chromium at 53px unmarked and 85px marked at 390px,
+  and 57px marked at 1280px. No existing test line changes. Only the owner's iPhone can confirm
+  the blur is gone: no simulator reproduces it. Scope boundary: `index.css`'s safe-area
+  variables, the new helper, `main.tsx`, the tests and the test count. **Web-only.**
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,
