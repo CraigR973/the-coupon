@@ -50,7 +50,7 @@ export function FootballPage() {
   // in the address so that coming back from a club's season lands on the table the
   // member left — same division open, same season, and therefore the same page height
   // for the browser to restore their scroll against.
-  // Absent means the first table opens; an empty value explicitly closes them all.
+  // Absent or empty, every table starts folded (Batch 264); a named division opens.
   const openCompetition = params.get('competition');
   const seasonParam = Number(params.get('season'));
   const season = Number.isFinite(seasonParam) && seasonParam > 0 ? seasonParam : undefined;
@@ -167,7 +167,7 @@ export function FootballPage() {
 interface TablesViewProps {
   tables: CompetitionTable[];
   timezone: string;
-  /** `null` opens the first division, `''` closes all, or a named division opens. */
+  /** `null` or `''` leaves every division folded; a named division opens. */
   openCompetition: string | null;
   onToggleCompetition: (competitionId: string, isOpen: boolean) => void;
 }
@@ -182,7 +182,6 @@ function TablesView({
   // member has just been reading down the coupon, so arriving at them shuffled costs a
   // search every time — `lib/competitions` is the one order both screens read in.
   const ordered = useMemo(() => [...tables].sort(compareCompetitions), [tables]);
-  const visibleCompetition = openCompetition === null ? ordered[0]?.competition_id : openCompetition;
 
   if (tables.length === 0) {
     return (
@@ -199,10 +198,12 @@ function TablesView({
           key={table.competition_id}
           table={table}
           timezone={timezone}
-          // The first sorted table opens on a bare URL. An explicit empty query value
-          // lets a member close it without the default immediately opening it again.
-          open={table.competition_id === visibleCompetition}
-          onToggle={() => onToggleCompetition(table.competition_id, table.competition_id === visibleCompetition)}
+          // Every table starts folded on a bare URL (Batch 264), as both game screens'
+          // competitions have since Batch 259: the Premier League opened itself here
+          // because it sorts first. A `?competition=` link, such as the way back from a
+          // club's season, opens the division it names.
+          open={table.competition_id === openCompetition}
+          onToggle={() => onToggleCompetition(table.competition_id, table.competition_id === openCompetition)}
         />
       ))}
     </div>

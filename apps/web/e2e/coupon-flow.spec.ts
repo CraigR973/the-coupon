@@ -1386,6 +1386,12 @@ test('members claim unique picks, then lock and settle the combined coupon', asy
   await expectTabBarSettled(alice, 'Football');
   await expectSegmentedTabsSettled(alice);
   const tableHeaders = alice.getByTestId('football-tables').locator('section > button');
+  // Batch 264: every table starts folded, and a tap opens only the one tapped.
+  await expect(tableHeaders.first()).toHaveAttribute('aria-expanded', 'false');
+  for (const header of await tableHeaders.all()) {
+    await expect(header).toHaveAttribute('aria-expanded', 'false');
+  }
+  await tableHeaders.first().click();
   await expect(tableHeaders.first()).toHaveAttribute('aria-expanded', 'true');
   for (const header of await tableHeaders.all().then((headers) => headers.slice(1))) {
     await expect(header).toHaveAttribute('aria-expanded', 'false');

@@ -252,11 +252,16 @@ describe('FootballPage — tables', () => {
     expect(table.textContent).toMatch(/As of 6 Aug, 06:30/);
   });
 
-  it('opens the first competition and leaves every other one collapsed', async () => {
+  it('starts every competition collapsed, and a tap opens only that one', async () => {
     renderPage();
     await screen.findByTestId('league-table-england-premier-league');
     const headers = screen.getAllByRole('button', { name: /premier league|league two/i });
     expect(headers.length).toBeGreaterThan(1);
+    for (const header of headers) {
+      expect(header.getAttribute('aria-expanded')).toBe('false');
+    }
+    expect(screen.queryByTestId('table-row-t-arsenal')).toBeNull();
+    fireEvent.click(headers[0]);
     expect(headers[0].getAttribute('aria-expanded')).toBe('true');
     for (const header of headers.slice(1)) {
       expect(header.getAttribute('aria-expanded')).toBe('false');
