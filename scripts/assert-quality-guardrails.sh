@@ -240,6 +240,10 @@ apps/web/src/test/FantasyPickSlip.test.tsx|it("starts every competition open und
 apps/web/src/test/GroupCouponLayout.test.tsx|it("starts every competition open, counting the games already picked", async () => {
 EOF
       ;;
+    264) cat <<'EOF'
+apps/web/src/test/FootballPage.test.tsx|it('opens the first competition and leaves every other one collapsed', async () => {
+EOF
+      ;;
   esac
 }
 
@@ -266,6 +270,7 @@ approved_oracle_paths() {
     245) echo "apps/web/src/test/FantasyPickSlip.test.tsx apps/web/src/test/GroupCouponLayout.test.tsx apps/web/src/test/typeVoice.test.ts" ;;
     249) echo "apps/web/src/test/GroupCouponLayout.test.tsx apps/web/src/test/GroupRefreshFailure.test.tsx apps/web/src/test/FantasyPickSlip.test.tsx apps/web/src/test/FantasyWeekPage.test.tsx apps/web/e2e/two-game-group.spec.ts apps/web/e2e/two-game-fantasy.spec.ts" ;;
     259) echo "apps/web/src/test/FantasyPickSlip.test.tsx apps/web/src/test/GroupCouponLayout.test.tsx" ;;
+    264) echo "apps/web/src/test/FootballPage.test.tsx" ;;
   esac
 }
 

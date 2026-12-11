@@ -2955,6 +2955,31 @@ Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
   the blur is gone: no simulator reproduces it. Scope boundary: `index.css`'s safe-area
   variables, the new helper, `main.tsx`, the tests and the test count. **Web-only.**
 
+- [ ] **Batch 264 — Football's tables start folded** — Football → Tables opened the Premier
+  League on every visit. The tables sort in the coupon's order, Premier League first, and a
+  bare `/football` opened the first one. The owner asked for no table to open by itself.
+
+  - Every table starts folded, and a tap opens that one only, as both game screens'
+    competitions have done since Batch 259. A `?competition=` link, such as the way back from
+    a club's season, still opens the division it names. The order is unchanged.
+
+  Tests: the existing case becomes "starts every competition collapsed, and a tap opens only
+  that one"; the seeded journey checks that every table starts folded before its tap. No new
+  case. Scope boundary: `FootballPage.tsx`'s open-table default and those two tests.
+  **Web-only.**
+
+  **Oracle changes approved (owner, 11 Dec 2026, 18:29:24 UTC):** this batch may change only
+  these lines, sent to the owner in chat and approved ("Approve both (Recommended)"). In
+  `apps/web/src/test/FootballPage.test.tsx`, the test
+  `it('opens the first competition and leaves every other one collapsed', async () => {`
+  becomes "starts every competition collapsed, and a tap opens only that one": its title is the
+  only removed line, and 5 lines are added before its `aria-expanded` "true" check on the first
+  header (every header starts "false" and no Premier League rows show, then a tap on the
+  first). In `apps/web/e2e/coupon-flow.spec.ts` no line is removed: 6 lines are added before
+  its "true" check on the first table header (a comment, every header starts "false", then a
+  tap on the first). Both old "true" checks now run after that tap. No check on money, picks,
+  locks or results is removed or loosened.
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,
