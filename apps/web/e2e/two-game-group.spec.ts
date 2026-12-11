@@ -126,6 +126,24 @@ test("exact cold-login/payment link, unpriced contribution, mobile layout and ac
   }
   await choose(page, 1);
   await confirmed(page);
+  // Batch 262: the whole Home row opens its game. A real tap on the row's arrow, not on
+  // the game's name, lands on the name's stretched link and opens the Group screen.
+  await page
+    .getByRole("navigation", { name: "Game navigation" })
+    .getByRole("link", { name: "Home", exact: true })
+    .click();
+  const arrow = page
+    .getByTestId("two-game-home")
+    .getByTestId("home-game-row-group")
+    .locator(":scope > svg");
+  await arrow.scrollIntoViewIfNeeded();
+  const arrowBox = (await arrow.boundingBox())!;
+  await page.mouse.click(
+    arrowBox.x + arrowBox.width / 2,
+    arrowBox.y + arrowBox.height / 2,
+  );
+  await expect(page).toHaveURL(new RegExp(`${s.weeks[0]}/group$`));
+  await expect(page.getByTestId("group-game")).toBeVisible();
   await expect(page.getByLabel("Group progress and result")).toContainText(
     "1 of 3 picked",
   );

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useGameNavigation,useHomeGameStatus } from '../hooks/useGameIntents';
 import { LegacyRoundItem } from '../components/GamesHome';
@@ -1033,7 +1034,14 @@ function weekAction(games: GameCard[], now: number): { label: string; to: string
   return null;
 }
 
-/** One game of the week as a row: its name, what it needs and a chip (Batch 243). */
+/**
+ * One game of the week as a row: its name, what it needs and a chip (Batch 243).
+ *
+ * The whole row opens the game (Batch 262): the name's link stretches over the row with an
+ * `::after` layer, so a tap on the chip, the slot bar, "Your pick" or the arrow lands on it.
+ * The link itself is unchanged, so its accessible name stays "Fantasy · 28 Nov", which the
+ * tests and journeys read, and the rest of the row is still read as text.
+ */
 function WeekGameRow({ card, now }: { card: GameCard; now: number }) {
   const open = isOpenNow(card, now);
   const upcoming = isUpcoming(card, now);
@@ -1054,11 +1062,14 @@ function WeekGameRow({ card, now }: { card: GameCard; now: number }) {
           : { label: 'Pick needed', variant: 'warning' };
 
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li
+      className="relative flex items-center gap-3 px-4 py-3 transition-none hover:bg-surface-elevated"
+      data-testid={`home-game-row-${card.game_kind}`}
+    >
       <div className="min-w-0 flex-1 space-y-1">
         <Link
           to={card.destination}
-          className="inline-flex items-center font-sans text-base font-semibold text-text-primary transition-none hover:text-primary focus-visible:outline-hidden focus-visible:shadow-glow"
+          className="inline-flex items-center font-sans text-base font-semibold text-text-primary transition-none after:absolute after:inset-0 hover:text-primary focus-visible:outline-hidden focus-visible:after:shadow-glow"
         >
           {GAME_NAME[card.game_kind]}
           <span className="sr-only"> · {formatCalendarDate(card.week_label, 'd MMM')}</span>
@@ -1169,6 +1180,9 @@ function groupResultLine(card: GameCard): string {
  * A two-game week in the `Last result` frame (Batch 239): the member's fantasy score and
  * the group coupon's outcome, beside the season's run. The run is the summary's, which
  * already draws fantasy weeks as their weekly points.
+ *
+ * Each line opens that week's game (Batch 262), at a 44px tap height like the card's other
+ * inline link, with the rows' arrow to say so.
  */
 function TwoGameLastResult({ week, form }: { week: TwoGameWeekResult; form?: FormRound[] }) {
   return (
@@ -1177,17 +1191,36 @@ function TwoGameLastResult({ week, form }: { week: TwoGameWeekResult; form?: For
         Last result · {formatCalendarDate(week.weekLabel, 'EEE d MMM')}
       </p>
       {week.fantasy && (
-        <p className="mt-1.5 font-sans text-base font-medium text-text-primary">
-          {fantasyResultLine(week.fantasy)}
+        <p className="font-sans text-base font-medium text-text-primary">
+          <LastResultLink to={week.fantasy.destination}>
+            {fantasyResultLine(week.fantasy)}
+          </LastResultLink>
         </p>
       )}
-      <div className="mt-1 flex items-end justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <p className="font-sans text-sm text-text-muted">
-          {week.group ? groupResultLine(week.group) : 'No group game that week'}
+          {week.group ? (
+            <LastResultLink to={week.group.destination}>{groupResultLine(week.group)}</LastResultLink>
+          ) : (
+            'No group game that week'
+          )}
         </p>
         <PickFormLine form={form} className="shrink-0" />
       </div>
     </div>
+  );
+}
+
+/** One `Last result` line as a link to its game, keeping the line's own colour. */
+function LastResultLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex min-h-11 items-center gap-1 transition-none hover:text-primary focus-visible:outline-hidden focus-visible:shadow-glow"
+    >
+      <span>{children}</span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-text-muted" aria-hidden />
+    </Link>
   );
 }
 

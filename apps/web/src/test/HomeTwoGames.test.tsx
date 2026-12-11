@@ -579,3 +579,50 @@ describe('Batch 243: Home shows this week, then the season', () => {
     expect(card.textContent).toMatch(/Saturday Group.*Opens /s);
   });
 });
+
+// ── Batch 262: the whole row, and each Last result line, opens its game ────────────────
+
+describe('Batch 262: Home’s game rows and Last result lines open their game', () => {
+  beforeEach(() => {
+    stubAuth();
+    stubFetch(HIBS_SUMMARY);
+  });
+
+  it('stretches each game’s link over its whole row and keeps the link’s name', async () => {
+    renderWithGames([hibsGames()]);
+    const card = await screen.findByTestId('two-game-home');
+    const rows = [
+      ['group', 'Saturday Group · 28 Nov'],
+      ['fantasy', 'Fantasy · 28 Nov'],
+    ] as const;
+    for (const [kind, name] of rows) {
+      const row = within(card).getByTestId(`home-game-row-${kind}`);
+      const link = within(row).getByRole('link', { name });
+      expect(link).toHaveAttribute('href', `/leagues/hibs-id/weeks/w-now/${kind}`);
+      // The row is the positioned box and the link's ::after layer fills it, so a tap on
+      // the chip, the slot bar, "Your pick" or the arrow lands on the link (the group
+      // journey taps the arrow in a real browser).
+      expect(row.className.split(' ')).toContain('relative');
+      expect(link.className.split(' ')).toEqual(
+        expect.arrayContaining(['after:absolute', 'after:inset-0']),
+      );
+      // The row's one link: nothing else in it competes for the tap.
+      expect(within(row).getAllByRole('link')).toHaveLength(1);
+    }
+    expect(within(card).getByTestId('home-game-row-group')).toHaveTextContent('Pick needed');
+    expect(within(card).getByTestId('home-game-row-fantasy')).toHaveTextContent('4 to pick');
+  });
+
+  it('opens last week’s Fantasy and Group from the Last result lines', async () => {
+    renderWithGames([hibsGames()]);
+    const last = within(await screen.findByTestId('two-game-home')).getByTestId('last-result');
+    expect(within(last).getByRole('link', { name: 'Fantasy: 22 pts · 1 of 6 won' })).toHaveAttribute(
+      'href',
+      '/leagues/hibs-id/weeks/w-prev/fantasy',
+    );
+    expect(
+      within(last).getByRole('link', { name: 'Group coupon won · Your pick: Hibernian' }),
+    ).toHaveAttribute('href', '/leagues/hibs-id/weeks/w-prev/group');
+    expect(within(last).getAllByRole('link')).toHaveLength(2);
+  });
+});

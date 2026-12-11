@@ -2903,6 +2903,35 @@ picks"); A5's 09:00 Fantasy result is not in it.
   module and the test count. No migration. **API-only. `/ship-prod` scheduled by the owner** ("Yes,
   all three"), with 253 and 254, by Thu 3 Dec, 18:00 UTC; after that it waits until Mon 7 Dec.
 
+### The owner's list of 11 Dec 2026: Wave 1
+
+The owner sent seven items on 11 Dec 2026, reconciled against the code that evening
+(`.local/owner-list-2026-12-11/reconcile.md`). **Owner go (11 Dec 2026, 18:14:36 UTC):** "Yes,
+start Wave 1", in answer to "Start Wave 1 now?", where Wave 1 was the home rows, the top bar and
+tables starting folded instead of opening on the Premier League. Three web-only batches, each
+with its own branch, gate and close-out. No web push between 08:00 and 15:00 London on a
+Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
+`scripts/verify-two-game-web.py` (30 stories).
+
+- [ ] **Batch 262 — Home's game rows and Last result lines open their game** — on a two-game
+  league's Home card, only the words "Fantasy" and "Saturday Group" were a link: a tap on the
+  row's chip, slot bar, "Your pick" or › arrow did nothing, and the Last result lines
+  ("Fantasy: 22 pts · 1 of 6 won", "Group coupon won · Your pick: …") were plain text.
+
+  - The game's name link stretches over its whole row (an `::after` layer on the row's one
+    link), so a tap anywhere on the row opens that week's game. The link and its accessible
+    name ("Saturday Group · 28 Nov") are unchanged, and the rest of the row is still read as
+    text. The row tints on hover and the focus ring draws round the row.
+  - Each Last result line is a link to that week's game, with the rows' › arrow and a 44px tap
+    height like the card's other inline link. "No group game that week" stays text.
+  - Nothing fades (`transition-none`), as the rest of the card.
+
+  Tests: two new cases in `HomeTwoGames.test.tsx` (each row's link fills its row and keeps its
+  name; the Last result lines open last week's Fantasy and Group), 1635 → 1637; the group
+  journey's first story taps a Home row's arrow in a real browser and lands on the Group screen.
+  No existing test line changes. Scope boundary: `DashboardPage.tsx`'s two-game week rows and
+  Last result, their tests, the group journey and the test count. **Web-only.**
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,
