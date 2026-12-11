@@ -2932,7 +2932,7 @@ Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
   No existing test line changes. Scope boundary: `DashboardPage.tsx`'s two-game week rows and
   Last result, their tests, the group journey and the test count. **Web-only.**
 
-- [ ] **Batch 263 — The top bar clears iOS's blur in the installed iPhone app** — in the app
+- [x] **Batch 263 — The top bar clears iOS's blur in the installed iPhone app** ✅ 2026-12-11 — in the app
   installed on an iPhone, the top bar's contents looked soft. iOS blurs about 32px below the
   status bar of a Home Screen app, and the bar's contents sat inside it. The MCU app had the
   same symptom; there the owner measured 32px on their iPhone and confirmed the fix sharp

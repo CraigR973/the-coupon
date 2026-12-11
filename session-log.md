@@ -10540,3 +10540,31 @@ https://github.com/CraigR973/the-coupon/actions/runs/48860692292 PASS for `4b59a
 - None.
 
 **Next:** Batch 263 (the installed iPhone app's top bar), then 264 (Football's tables start folded).
+
+## Batch 263 — The top bar clears iOS's blur in the installed iPhone app
+**Commits:** `e432b99` · verified: `scripts/ci-local.sh` PASS in its worktree on the first attempt
+(12 checks; backend 2,152, frontend 1,639, journey 1, zero skips; tree `60de43c2`);
+`scripts/verify-two-game-web.py` 30 of 30, no flake or skip, the phone runs with the 32px drawn · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/48867523366 PASS for `e432b99`
+
+### Key facts for future sessions
+- From the owner's list of 11 Dec (item 4). `lib/appleStandalone.ts` sets `data-apple-standalone`
+  on `<html>` before React mounts when `navigator.standalone` is true, and `index.css` adds
+  `--top-chrome-clearance` (32px under 1024px) into `--safe-top`. Every reader of `--safe-top`
+  moves with it: the top bar's `pt-safe`, the sticky offsets in `FixtureRow` and `OfflineBanner`,
+  the scroll padding, `UpdateBanner` and the sign-in screens.
+- Unlike MCU's fix, it does not wait for a non-zero top inset: since Batch 178 the Coupon asks for
+  the opaque status bar, which may report none while iOS still blurs. An installed iPhone in
+  landscape gets the 32px too.
+- The journey's Batch 178 check injects `:root { --safe-top: 59px }`, which replaces the whole
+  `calc`, so its 112px header is unchanged. The new check removes that style and measures the bar
+  at 53px plain and 85px marked at 390px, and 57px marked at 1280px. The two-game stories set
+  `navigator.standalone`, so their phone runs now draw the 32px as well.
+- Only the owner's iPhone shows whether the blur is gone; no simulator reproduces it. If the bar
+  is still soft, MCU's measurement page (`mcu_app/docs/reviews/ab4-*`) is the fallback.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Owner acceptance: the installed app's top bar looks sharp on the owner's iPhone, in both themes.
+
+**Next:** Batch 264 (Football's tables start folded), after its approval commit and attestation.
