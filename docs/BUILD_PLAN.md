@@ -2980,6 +2980,21 @@ Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
   tap on the first). Both old "true" checks now run after that tap. No check on money, picks,
   locks or results is removed or loosened.
 
+- [ ] **Batch 265 — The seeded journey waits for the top bar before measuring it** — the
+  journey's Batch 178 check reads the top bar's and tab bar's heights straight after a theme
+  reload. `setTheme` waits only for the theme class, which `index.html` sets before the lazily
+  loaded layout mounts, so under load the header can still be missing. It failed so three
+  times: on this Mac on 28 Nov and 2 Dec, and in CI run 48873786078 on 11 Dec (`Cannot read
+  properties of null (reading 'getBoundingClientRect')`). Each rerun passed.
+
+  - The check now waits for the header and the tab bar to be visible before it reads them.
+    The heights it expects, 112px and 95px, are unchanged.
+
+  Tests: test-only. `coupon-flow.spec.ts` gains 4 lines (a two-line comment and two waits);
+  no line is removed and no expected value changes, so no oracle approval is needed. The test
+  count stays 1639. Every other `setTheme` caller already waits on a locator before it reads
+  the page. Scope boundary: that one check. **Web-only**; the app's code is unchanged.
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,

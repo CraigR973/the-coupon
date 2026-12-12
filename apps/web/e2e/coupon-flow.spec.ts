@@ -468,6 +468,10 @@ test('members claim unique picks, then lock and settle the combined coupon', asy
   await alice.setViewportSize({ width: 390, height: 844 });
   for (const theme of ['dark', 'light'] as const) {
     await setTheme(alice, theme);
+    // setTheme waits only for the theme class, which index.html sets before the lazy layout
+    // mounts: CI run 48873786078 read a null header here (11 Dec). Wait for both bars.
+    await expect(alice.locator('header')).toBeVisible();
+    await expect(alice.locator('nav[aria-label="Primary"]')).toBeVisible();
     await alice.addStyleTag({ content: ':root { --safe-top: 59px; --safe-bottom: 34px; }' });
     const chrome = await alice.evaluate(() => ({
       header: document.querySelector('header')!.getBoundingClientRect().height,
