@@ -2996,6 +2996,27 @@ Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
   count stays 1639. Every other `setTheme` caller already waits on a locator before it reads
   the page. Scope boundary: that one check. **Web-only**; the app's code is unchanged.
 
+- [ ] **Batch 266 — The "last result" tests delete what they commit, so `main` stays green over
+  Christmas** — found by the 23 Nov date-trap sweep; the owner chose this fix that day
+  (decision 4) and said go on 13 Dec. `test_home_last_result` must commit, because the API
+  reads through a session of its own, but its docstring said each test rolls back and nothing
+  deleted its rows. Its settled rounds, dated 1 and 8 days before today, fall from 24 Dec to
+  6 Jan inside the Christmas football week (Wed 23 Dec – Tue 29 Dec). `_week_has_settled_round`
+  reads every league's rounds, so two `test_season_calendar` tests that declare 23 Dec and
+  29 Dec as extra dates are refused `EXTRA_WEEK_LOCKED`. Reproduced on `4435778` at a pretend
+  24 Dec: 2 failed, 33 passed.
+
+  - The module records every profile, league and fixture it makes, and an autouse fixture
+    deletes them after each test, taking their rounds, round links and picks with them, as
+    `test_pay_to_pick`'s committed worlds already do.
+
+  Tests: test-only. No test, assertion or expectation line changes; the docstring's "each test
+  rolls back" is corrected. The backend count stays 2,152. Proof: the date-trap sweep
+  (`.local/date-sweep/`) runs the whole backend suite at 24 Dec, 1 Jan and 6 Jan. Scope
+  boundary: `test_home_last_result.py`. The July 2027 season-rollover trap stays a separate
+  batch before next summer. **API-carrying** by path, though nothing the API runs changes: a
+  behaviour-neutral `/ship-prod` is owed after the push, for the owner to schedule.
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,

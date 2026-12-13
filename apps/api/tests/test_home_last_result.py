@@ -9,7 +9,8 @@ never see how their week went. The same code works perfectly on a league that an
 one. That is why ``last_result`` is a separate read rather than fields on
 ``current_round``, and why the first test below is the load-bearing one.
 
-Postgres-backed; each test rolls back.
+Postgres-backed. Each test commits, because the API reads through a session of its own, and
+the rows it commits are deleted after it (``_delete_committed_rows``).
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from decimal import Decimal
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import create_access_token, hash_pin
@@ -57,6 +59,32 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
+# The session fixture's rollback cannot undo a commit, so every profile, league and fixture
+# made here is recorded and deleted after each test, taking its rounds and picks with it.
+# Left behind, a round settled "1 day ago" locks that football week for every later module:
+# from 24 Dec to 6 Jan it locked the Christmas week that two `test_season_calendar` tests
+# declare an extra date into, and both failed.
+_COMMITTED: dict[str, list[uuid.UUID]] = {"profiles": [], "leagues": [], "fixtures": []}
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _delete_committed_rows() -> AsyncIterator[None]:
+    yield
+    profiles, leagues, fixtures = (
+        list(_COMMITTED[key]) for key in ("profiles", "leagues", "fixtures")
+    )
+    for ids in _COMMITTED.values():
+        ids.clear()
+    async with AsyncSessionLocal() as db:
+        # A fixture takes its round links and picks with it; a league, its rounds.
+        await db.execute(delete(Fixture).where(Fixture.id.in_(fixtures)))
+        await db.execute(delete(Gameweek).where(Gameweek.league_id.in_(leagues)))
+        await db.execute(delete(LeagueMembership).where(LeagueMembership.league_id.in_(leagues)))
+        await db.execute(delete(League).where(League.id.in_(leagues)))
+        await db.execute(delete(Profile).where(Profile.id.in_(profiles)))
+        await db.commit()
+
+
 @pytest_asyncio.fixture
 async def session() -> AsyncIterator[AsyncSession]:
     async with AsyncSessionLocal() as db:
@@ -85,6 +113,7 @@ async def _profile(db: AsyncSession, name: str) -> Profile:
     )
     db.add(person)
     await db.flush()
+    _COMMITTED["profiles"].append(person.id)
     return person
 
 
@@ -94,6 +123,7 @@ async def _league(db: AsyncSession, owner: Profile, members: list[Profile]) -> L
     )
     db.add(league)
     await db.flush()
+    _COMMITTED["leagues"].append(league.id)
     for person in members:
         db.add(LeagueMembership(league_id=league.id, player_id=person.id))
     await db.flush()
@@ -134,6 +164,7 @@ async def _fixture(db: AsyncSession, gameweek: Gameweek, home: str, away: str) -
     )
     db.add(fixture)
     await db.flush()
+    _COMMITTED["fixtures"].append(fixture.id)
     db.add(GameweekFixture(gameweek_id=gameweek.id, fixture_id=fixture.id))
     await db.flush()
     return fixture
