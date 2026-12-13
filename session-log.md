@@ -10620,3 +10620,34 @@ https://github.com/CraigR973/the-coupon/actions/runs/48878315521 PASS for `b9e5f
 
 **Next:** Wave 1 of the owner's 11 Dec list (items 1, 4 and 6) is complete; the rest of that list
 waits on the owner's answers.
+
+## Batch 265 — The seeded journey waits for the top bar before measuring it
+**Commits:** `8894505` · verified: `scripts/ci-local.sh` PASS in its worktree on the first attempt
+(12 checks; backend 2,152, frontend 1,639, journey 1, zero skips; tree `f4b701de`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/49112660212 PASS for `8894505`
+
+### Key facts for future sessions
+- Closes the header-null race recorded under Batch 264. The owner said go at 10:55 UTC on
+  12 Dec. The journey's Batch 178 inset check now waits for the header and the tab bar to be
+  visible after `setTheme`'s reload, then reads their heights. The expected 112px and 95px are
+  unchanged.
+- Cause, for the record: `setTheme` waits only for `html.<theme>`, which `index.html`'s inline
+  script sets before React mounts, and the authenticated layout (top bar and tab bar) is a lazy
+  route. It failed at `coupon-flow.spec.ts:472` on this Mac on 28 Nov and 2 Dec, and in CI run
+  48873786078 on 11 Dec; every rerun passed.
+- Test-only: 4 lines added to `coupon-flow.spec.ts` (a two-line comment and two waits), none
+  removed, so no oracle approval. The frontend count stays at 1,639. The two-game browser
+  stories were not run: no app code changed.
+- Every other `setTheme` caller already waits on a locator before it reads the page, and the
+  Batch 263 and offline-banner reads come after the header is on screen.
+- Held for the Saturday lock: the go came inside the 08:00–15:00 no-push window, so the push
+  was set for 15:00. The Mac's lid closed at 14:38 UTC and it slept, then powered off, until the
+  charger went on at 12:52 UTC on 13 Dec, so the push went at 13:00 UTC on 13 Dec. A shell timer
+  cannot act while the Mac sleeps. Vercel's rebuild (deployment
+  `the-coupon-production-dkckggyim`, aliased to production) serves Batch 264's bundle unchanged:
+  `index-BgsR73fq.js` and `index-BlsMgY8l.css`.
+- One green run cannot prove a flake gone (3 failures in 14 days). If a null read at this
+  check comes back, the wait did not cover it; look at what mounts the bars.
+- **Close-out safety:** PASS — tooling/docs; pre-push deployed-API drift in sync; no application half changed
+
+**Next:** nothing is queued. The rest of the owner's 11 Dec list waits on their answers.

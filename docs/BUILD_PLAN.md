@@ -2980,7 +2980,7 @@ Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
   tap on the first). Both old "true" checks now run after that tap. No check on money, picks,
   locks or results is removed or loosened.
 
-- [ ] **Batch 265 — The seeded journey waits for the top bar before measuring it** — the
+- [x] **Batch 265 — The seeded journey waits for the top bar before measuring it** ✅ 2026-12-13 — the
   journey's Batch 178 check reads the top bar's and tab bar's heights straight after a theme
   reload. `setTheme` waits only for the theme class, which `index.html` sets before the lazily
   loaded layout mounts, so under load the header can still be missing. It failed so three
