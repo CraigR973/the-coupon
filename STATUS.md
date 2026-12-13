@@ -44,8 +44,8 @@ Checked 2026-10-10 unless a line says otherwise.
 - **Batch 263 is live** (11 Dec, `e432b99`, web-only; Vercel released it at 20:19 UTC, deployment
   `the-coupon-production-iedf35qao`, bundle `index-CYGrpJs7.js`, and the live CSS equals the gated
   build): a Home Screen app on iOS or iPadOS is marked before React mounts, and its top safe area
-  grows by 32px under 1024px, as MCU's measured fix did. **Not yet confirmed on the owner's iPhone**,
-  the only place the blur shows. Drift in sync; no API shipment added.
+  grows by 32px under 1024px, as MCU's measured fix did. **The owner confirmed on their iPhone that
+  the blur is gone** (13 Dec, 15:02 UTC). Drift in sync; no API shipment added.
 - **Batch 262 is live** (11 Dec, `4b59ae6`, web-only; Vercel released it at 19:41 UTC, deployment
   `the-coupon-production-3deqlxhg4`, bundle `index-l0KUgOcX.js`, and the live Home chunk equals the
   gated build): on a two-game league's Home card the whole of each game row opens that week's game,
@@ -336,9 +336,6 @@ Checked 2026-10-10 unless a line says otherwise.
 
 These are not batches; nothing here will happen unless the owner does it or authorises it.
 
-- **Check the installed app's top bar on your iPhone** (Batch 263, live 11 Dec 20:19 UTC): the brand,
-  bell and avatar should look sharp in both themes. If they are still soft, MCU's measurement page
-  is the next step.
 - **The season-calendar backfill**, unblocked since Batch 188 shipped on 2026-10-04.
   Production's `season_calendars` table is empty
   (2026-09-24). `python -m src.backfill_season_calendar --dry-run`, review every move,

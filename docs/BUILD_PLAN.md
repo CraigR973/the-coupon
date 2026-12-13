@@ -2952,7 +2952,8 @@ Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
   marked; a tab and an Android install are not, and a stale mark clears), 1637 → 1639; the
   seeded journey measures the top bar in Chromium at 53px unmarked and 85px marked at 390px,
   and 57px marked at 1280px. No existing test line changes. Only the owner's iPhone can confirm
-  the blur is gone: no simulator reproduces it. Scope boundary: `index.css`'s safe-area
+  the blur is gone: no simulator reproduces it. The owner confirmed it gone on 13 Dec (15:02
+  UTC). Scope boundary: `index.css`'s safe-area
   variables, the new helper, `main.tsx`, the tests and the test count. **Web-only.**
 
 - [x] **Batch 264 — Football's tables start folded** ✅ 2026-12-11 — Football → Tables opened the Premier
