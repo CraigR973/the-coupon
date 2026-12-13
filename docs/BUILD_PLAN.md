@@ -2996,8 +2996,8 @@ Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
   count stays 1639. Every other `setTheme` caller already waits on a locator before it reads
   the page. Scope boundary: that one check. **Web-only**; the app's code is unchanged.
 
-- [ ] **Batch 266 — The "last result" tests delete what they commit, so `main` stays green over
-  Christmas** — found by the 23 Nov date-trap sweep; the owner chose this fix that day
+- [x] **Batch 266 — The "last result" tests delete what they commit, so `main` stays green over
+  Christmas** ✅ 2026-12-13 — found by the 23 Nov date-trap sweep; the owner chose this fix that day
   (decision 4) and said go on 13 Dec. `test_home_last_result` must commit, because the API
   reads through a session of its own, but its docstring said each test rolls back and nothing
   deleted its rows. Its settled rounds, dated 1 and 8 days before today, fall from 24 Dec to

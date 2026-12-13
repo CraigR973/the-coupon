@@ -31,6 +31,11 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 266 is merged** (13 Dec, `ad30d14`, test-only under `apps/api`; **a behaviour-neutral
+  `/ship-prod` is owed**, for the owner to schedule): `test_home_last_result` deletes every row it
+  commits, so its settled rounds no longer lock the Christmas football week and `main` stays
+  green from 24 Dec to 6 Jan. The whole backend suite passed at a pretend 24 Dec, 1 Jan and
+  6 Jan (2,152 each). Pre-push drift in sync.
 - **Batch 265 is merged** (13 Dec, `8894505`, test-only; Vercel redeployed `main` at 13:00 UTC,
   deployment `the-coupon-production-dkckggyim`, with the same bundle `index-BgsR73fq.js`): the
   seeded journey's Batch 178 inset check waits for the top bar and tab bar before measuring
@@ -483,11 +488,10 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** Sat 5 Dec is the first Saturday on Batches 253, 254 and 260: Group opens at 03:00 UTC with
-the first notices that show amounts, the Fantasy reminder is at 08:30, the Group reminder at 11:00,
-and the locks are at 12:00 and 14:30; the first result reads for the 15:00 matches come at 16:45.
-Batch 261 (the first read at 125 minutes, proposed) waits on the owner. Before activating Yer
-Leagues A Joke, stop the silence alarm firing between activation and the first complete card. Before
-24 Dec, on its own fix branch: the test-data leak that turns `main` red from 24 Dec to 6 Jan
-(`.local/date-sweep/README.md`). Confirm a natural payment on the organiser's Payments screen. Batch
-211 stays deferred; the season-calendar backfill remains owner-gated, unblocked since 4 Oct.
+**Next:** a behaviour-neutral `/ship-prod` for Batch 266 (`ad30d14`, test-only under `apps/api`),
+when the owner schedules it; until then close-out refuses web work. The Christmas test-data leak
+is fixed (Batch 266, 13 Dec); the July 2027 season-rollover trap needs a batch before next summer
+(`.local/date-sweep/README.md`). Before activating Yer Leagues A Joke, stop the silence alarm firing
+between activation and the first complete card. Confirm a natural payment on the organiser's
+Payments screen. Batch 211 stays deferred; the season-calendar backfill remains owner-gated,
+unblocked since 4 Oct.

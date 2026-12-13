@@ -10651,3 +10651,36 @@ https://github.com/CraigR973/the-coupon/actions/runs/49112660212 PASS for `88945
 - **Close-out safety:** PASS — tooling/docs; pre-push deployed-API drift in sync; no application half changed
 
 **Next:** nothing is queued. The rest of the owner's 11 Dec list waits on their answers.
+
+## Batch 266 — The "last result" tests delete what they commit, so `main` stays green over Christmas
+**Commits:** `ad30d14` · verified: `scripts/ci-local.sh` PASS in its worktree on the first attempt
+(12 checks; backend 2,152, frontend 1,639, journey 1, zero skips; tree `0f90e205`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/49172842158 PASS for `ad30d14`
+
+### Key facts for future sessions
+- The 23 Nov date-trap sweep's Christmas finding: the owner chose this fix that day (decision 4)
+  and said go on 13 Dec. Reproduced on `4435778` at a pretend 24 Dec: `test_season_calendar`'s
+  `test_a_settled_week_elsewhere_does_not_block_a_future_declaration` and
+  `test_an_unsettled_future_week_is_still_declarable` were refused `EXTRA_WEEK_LOCKED`.
+- Mechanism: `test_home_last_result` commits, because the API reads through its own session, and
+  never deleted its rows. Its settled rounds, dated 1 and 8 days back, fall inside Wed 23 Dec –
+  Tue 29 Dec from 24 Dec to 6 Jan. `_week_has_settled_round` counts every league's legacy rounds
+  in that week, and the two calendar tests declare 23 Dec and 29 Dec.
+- Fix: the module's helpers record every profile, league and fixture they make, and an autouse
+  fixture deletes them after each test (rounds and memberships explicitly; picks and round links
+  by cascade). A scratch probe run after the module counted 18 profiles, 12 leagues and 16
+  rounds left behind on `main`, and none on the fix.
+- Proof at pretend dates (`.local/date-sweep/`, fixed tree): the two modules 35 of 35 at 24 Dec
+  and 6 Jan (2 failed on `main`); the whole backend suite 2,152 of 2,152 at 24 Dec, 1 Jan and
+  6 Jan. 65 tests were added since the 23 Nov sweep, and none of them trips on these dates.
+- Test-only: 32 lines added to `test_home_last_result.py`; the one removed line is the
+  docstring's "each test rolls back". No oracle approval needed; the counts are unchanged.
+- **API-carrying by path:** `check-deploy-drift.sh` counts all of `apps/api`, tests included, so
+  a behaviour-neutral `/ship-prod` is owed. Until it ships, close-out refuses web work.
+- Not in scope: the July 2027 season-rollover trap (10 tests), a batch before next summer.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- A behaviour-neutral `/ship-prod` for `ad30d14`, when the owner schedules it.
+
+**Next:** the owner schedules that `/ship-prod`.
