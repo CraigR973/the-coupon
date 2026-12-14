@@ -6,6 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useGameIntents, useGameNavigation } from "../hooks/useGameIntents";
 import { useGameRoute } from "../hooks/useGameRoute";
 import { useExpiry } from "../hooks/useExpiry";
+import { useShortlist } from "../hooks/useShortlist";
 import type { CountdownParts } from "../hooks/useCountdown";
 import { apiFetch, ApiError, NetworkError } from "../lib/api";
 import { intentKey } from "../lib/gameIntents";
@@ -37,6 +38,7 @@ import { GameIntentStatus } from "../components/GameIntentStatus";
 import { GameHeader, GameRules } from "../components/GameHeader";
 import { Countdown } from "../components/Countdown";
 import { GroupFixtureCard } from "../components/GroupFixtureCard";
+import { ShortlistSwitch, type FixtureView } from "../components/Shortlist";
 import {
   GroupCouponSection,
   GroupStatusCard,
@@ -110,6 +112,12 @@ export function GroupGamePage() {
   // (Batch 245). Batch 259 (owner, 28 Nov 2026): all start folded, as Batch 238 had them,
   // unless the week has only one; a jump chip or Change opens one.
   const [folds, setFolds] = useState<Record<string, boolean>>({});
+  // Batch 267 (owner, 14 Dec 2026): the member's shortlist for this week, kept on this
+  // phone. Fixtures can be starred until the week locks, even before it opens; the list is
+  // forgotten once it locks. A star reserves nothing: another member can still pick it.
+  const shortlistActive = !!game && !expiry && game.entry_state !== "locked";
+  const shortlist = useShortlist(player?.id, target, game?.locks_at, shortlistActive);
+  const [fixtureView, setFixtureView] = useState<FixtureView>("all");
   const fixtures = game?.fixtures;
   const groups = useMemo(() => groupByCompetition(fixtures ?? []), [fixtures]);
   const legs = useMemo(() => groupLegs(fixtures ?? []), [fixtures]);
@@ -241,17 +249,25 @@ export function GroupGamePage() {
         }
       : null;
   const isOpen = (competition: string) => folds[competition] ?? groups.length === 1;
+  const shortlisted = (game?.fixtures ?? []).filter((fixture) =>
+    shortlist.has(fixture.fixture_id),
+  );
+  // The shortlist view needs something on it; clearing or unstarring the last one shows all.
+  const showing: FixtureView =
+    fixtureView === "shortlist" && shortlisted.length > 0 ? "shortlist" : "all";
   // The save's status sits in the card it is about, where the member just tapped; it
   // falls back to the top of the list while that card is folded away or gone.
   const statusInCard =
     !!intent &&
-    groups.some(
-      (group) =>
-        isOpen(group.competition_id) &&
-        group.fixtures.some(
-          (fixture) => fixture.fixture_id === intent.body.fixture_id,
-        ),
-    );
+    (showing === "shortlist"
+      ? shortlisted.some((fixture) => fixture.fixture_id === intent.body.fixture_id)
+      : groups.some(
+          (group) =>
+            isOpen(group.competition_id) &&
+            group.fixtures.some(
+              (fixture) => fixture.fixture_id === intent.body.fixture_id,
+            ),
+        ));
   const choose = (fixture: GroupFixture, market: string, outcome: string) =>
     engine.choose(
       target,
@@ -279,6 +295,30 @@ export function GroupGamePage() {
         : locked
           ? "You did not pick this week."
           : "No pick saved.";
+  const groupCard = (fixture: GroupFixture, competition: string) => (
+    <GroupFixtureCard
+      key={fixture.fixture_id}
+      fixture={fixture}
+      competition={competition}
+      memberId={player?.id}
+      pending={pending && pending.fixture_id === fixture.fixture_id ? pending : null}
+      canChoose={editable}
+      onChoose={(market, outcome) => choose(fixture, market, outcome)}
+      onRemove={remove}
+      star={
+        shortlistActive
+          ? {
+              starred: shortlist.has(fixture.fixture_id),
+              onToggle: () => shortlist.toggle(fixture.fixture_id),
+            }
+          : null
+      }
+    >
+      {statusInCard && intent?.body.fixture_id === fixture.fixture_id && (
+        <GameIntentStatus target={target} slot={0} compact />
+      )}
+    </GroupFixtureCard>
+  );
   const slate = game && (
     <section aria-labelledby="group-fixtures-heading" className="space-y-3">
       <h2
@@ -296,57 +336,65 @@ export function GroupGamePage() {
         </p>
       ) : (
         <div className="flex flex-col gap-4">
-          <CompetitionChips
-            label="Group competitions"
-            chips={groups.map((group) => {
-              const claimed = group.fixtures.filter((fixture) => fixture.claim).length;
-              return {
-                id: group.competition_id,
-                anchor: `group-competition-${group.competition_id}`,
-                name: group.competition,
-                count:
-                  claimed > 0
-                    ? `${claimed}/${group.fixtures.length}`
-                    : `${group.fixtures.length}`,
-              };
-            })}
-            onJump={(id) => setFolds((value) => ({ ...value, [id]: true }))}
-          />
-          {groups.map((group) => (
-            <CompetitionFold
-              key={group.competition_id}
-              group={group}
-              open={isOpen(group.competition_id)}
-              onToggle={() =>
-                setFolds((value) => ({
-                  ...value,
-                  [group.competition_id]: !isOpen(group.competition_id),
-                }))
-              }
-            >
-              {group.fixtures.map((fixture) => (
-                <GroupFixtureCard
-                  key={fixture.fixture_id}
-                  fixture={fixture}
-                  competition={group.competition}
-                  memberId={player?.id}
-                  pending={
-                    pending && pending.fixture_id === fixture.fixture_id
-                      ? pending
-                      : null
+          {shortlistActive && shortlisted.length > 0 && (
+            <ShortlistSwitch
+              count={shortlisted.length}
+              view={showing}
+              onView={setFixtureView}
+              onClear={() => {
+                shortlist.clear();
+                setFixtureView("all");
+              }}
+            />
+          )}
+          {showing === "shortlist" ? (
+            // Batch 267: only the starred fixtures, under plain competition headings, each the
+            // same row, so another member's pick reads "Picked by" and a tap here picks.
+            groupByCompetition(shortlisted).map((group) => (
+              <div
+                key={group.competition_id}
+                className="flex flex-col gap-2"
+                data-testid={`group-shortlist-${group.competition_id}`}
+              >
+                <h3 className="eyebrow text-text-primary">{group.competition}</h3>
+                {group.fixtures.map((fixture) => groupCard(fixture, group.competition))}
+              </div>
+            ))
+          ) : (
+            <>
+              <CompetitionChips
+                label="Group competitions"
+                chips={groups.map((group) => {
+                  const claimed = group.fixtures.filter((fixture) => fixture.claim).length;
+                  return {
+                    id: group.competition_id,
+                    anchor: `group-competition-${group.competition_id}`,
+                    name: group.competition,
+                    count:
+                      claimed > 0
+                        ? `${claimed}/${group.fixtures.length}`
+                        : `${group.fixtures.length}`,
+                  };
+                })}
+                onJump={(id) => setFolds((value) => ({ ...value, [id]: true }))}
+              />
+              {groups.map((group) => (
+                <CompetitionFold
+                  key={group.competition_id}
+                  group={group}
+                  open={isOpen(group.competition_id)}
+                  onToggle={() =>
+                    setFolds((value) => ({
+                      ...value,
+                      [group.competition_id]: !isOpen(group.competition_id),
+                    }))
                   }
-                  canChoose={editable}
-                  onChoose={(market, outcome) => choose(fixture, market, outcome)}
-                  onRemove={remove}
                 >
-                  {statusInCard &&
-                    intent?.body.fixture_id === fixture.fixture_id && (
-                      <GameIntentStatus target={target} slot={0} compact />
-                    )}
-                </GroupFixtureCard>
+                  {group.fixtures.map((fixture) => groupCard(fixture, group.competition))}
+                </CompetitionFold>
               ))}
-            </CompetitionFold>
-          ))}
+            </>
+          )}
         </div>
       )}
     </section>
@@ -404,7 +452,9 @@ export function GroupGamePage() {
               mine
                 ? () => {
                     // Batch 246: Change opens the member's competition and puts them on their
-                    // fixture, where another tap switches the pick.
+                    // fixture, where another tap switches the pick. Batch 267: from every
+                    // fixture, not the shortlist, and to the pick rather than the row's star.
+                    setFixtureView("all");
                     const fixture = game?.fixtures.find((value) => value.fixture_id === mine.fixture_id);
                     if (fixture)
                       setFolds((value) => ({ ...value, [fixture.competition_id]: true }));
@@ -413,9 +463,11 @@ export function GroupGamePage() {
                         `[data-testid="group-card-${mine.fixture_id}"]`,
                       );
                       card?.scrollIntoView?.({ block: "center" });
-                      card?.querySelector<HTMLElement>("button[aria-pressed='true']")?.focus({
-                        preventScroll: true,
-                      });
+                      card
+                        ?.querySelector<HTMLElement>(
+                          "button[aria-pressed='true']:not([data-shortlist-star])",
+                        )
+                        ?.focus({ preventScroll: true });
                     }, 0);
                   }
                 : undefined

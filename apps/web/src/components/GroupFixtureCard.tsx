@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Check, CloudOff, HelpCircle, Loader2 } from "lucide-react";
 import { FixtureHead } from "./FixtureRow";
+import { ShortlistStar, type StarOnCard } from "./Shortlist";
 import { Sheet } from "./ui/sheet";
 import {
   groupResultLabel,
@@ -33,6 +34,11 @@ export interface GroupFixtureCardProps {
   onRemove?: () => void;
   /** The save's status, when it is about this fixture. */
   children?: ReactNode;
+  /**
+   * Batch 267: the row's shortlist star, while the week can still be shortlisted. A fixture
+   * another member has picked keeps its star only while it is starred, to take it off.
+   */
+  star?: StarOnCard | null;
 }
 
 /** The outcome a result button names, short, because the clubs sit above it (Batch 245). */
@@ -56,6 +62,7 @@ export function GroupFixtureCard({
   onChoose,
   onRemove,
   children,
+  star,
 }: GroupFixtureCardProps) {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement | null>(null);
@@ -115,7 +122,21 @@ export function GroupFixtureCard({
       )}
       data-testid={`group-card-${fixture.fixture_id}`}
     >
-      <FixtureHead fixture={fixture} kickoff={kickoff} muted={closed} />
+      {star && (star.starred || !closed) ? (
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <FixtureHead fixture={fixture} kickoff={kickoff} muted={closed} />
+          </div>
+          <ShortlistStar
+            {...star}
+            home={fixture.home}
+            away={fixture.away}
+            fixtureId={fixture.fixture_id}
+          />
+        </div>
+      ) : (
+        <FixtureHead fixture={fixture} kickoff={kickoff} muted={closed} />
+      )}
       <div
         className={cn("mt-2 grid gap-1.5", btts.length > 0 ? "grid-cols-4" : "grid-cols-3")}
       >

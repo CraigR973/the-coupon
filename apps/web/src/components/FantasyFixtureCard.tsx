@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Check, CloudOff, HelpCircle, Loader2 } from "lucide-react";
 import { FixtureHead } from "./FixtureRow";
+import { ShortlistStar, type StarOnCard } from "./Shortlist";
 import { fantasyRunner, fantasyResultLabel } from "../lib/fantasy";
 import type { Selection } from "../lib/fantasySlip";
 import { formatOdds, outcomeLabel } from "../lib/coupon";
@@ -55,6 +56,8 @@ export interface FantasyFixtureCardProps {
   onRemove?: (slot: number) => void;
   /** Batch 251: a moved price to confirm or cancel on this row. */
   moved?: MovedOnCard | null;
+  /** Batch 267: the row's shortlist star, while the week can still be shortlisted. */
+  star?: StarOnCard | null;
 }
 
 /** The outcome a price button names, short, because the clubs sit above it (Batch 245). */
@@ -86,6 +89,7 @@ export function FantasyFixtureCard({
   onChoose,
   onRemove,
   moved,
+  star,
 }: FantasyFixtureCardProps) {
   const prices = [...fixture.quote.prices].sort(
     (a, b) =>
@@ -131,7 +135,21 @@ export function FantasyFixtureCard({
       )}
       data-testid={`fantasy-card-${fixture.fixture_id}`}
     >
-      <FixtureHead fixture={fixture} kickoff={kickoff} muted={!fixture.eligible} />
+      {star ? (
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <FixtureHead fixture={fixture} kickoff={kickoff} muted={!fixture.eligible} />
+          </div>
+          <ShortlistStar
+            {...star}
+            home={fixture.home}
+            away={fixture.away}
+            fixtureId={fixture.fixture_id}
+          />
+        </div>
+      ) : (
+        <FixtureHead fixture={fixture} kickoff={kickoff} muted={!fixture.eligible} />
+      )}
       {prices.length === 0 ? (
         <p className="mt-2 font-sans text-xs text-text-muted">No prices yet.</p>
       ) : (

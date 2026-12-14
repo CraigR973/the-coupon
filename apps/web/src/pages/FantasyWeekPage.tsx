@@ -6,6 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useGameRoute } from "../hooks/useGameRoute";
 import { useGameIntents, useGameNavigation } from "../hooks/useGameIntents";
 import { useExpiry } from "../hooks/useExpiry";
+import { useShortlist } from "../hooks/useShortlist";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import type { CountdownParts } from "../hooks/useCountdown";
 import { apiFetch, ApiError, NetworkError } from "../lib/api";
@@ -52,6 +53,7 @@ import {
   type PendingSwap,
   type SlotQueryState,
 } from "../components/FantasySlip";
+import { ShortlistSwitch, type FixtureView } from "../components/Shortlist";
 import { Sheet } from "../components/ui/sheet";
 import { Button } from "../components/ui/button";
 
@@ -132,6 +134,12 @@ function FantasyWeek({ target }: { target: GameTarget }) {
   const opened = useExpiry(
     game?.opens_at ?? retained?.opens_at ?? "1970-01-01T00:00:00Z",
   );
+  // Batch 267 (owner, 14 Dec 2026): the member's shortlist for this week, kept on this
+  // phone. Fixtures can be starred until the week locks, even before it opens; the list is
+  // forgotten once it locks.
+  const shortlistActive = !!game && !locked && game.entry_state !== "locked";
+  const shortlist = useShortlist(player?.id, target, game?.locks_at, shortlistActive);
+  const [fixtureView, setFixtureView] = useState<FixtureView>("all");
   const results = useQuery({
     queryKey: [...memberKey, "results"],
     queryFn: ({ signal }) =>
@@ -205,6 +213,12 @@ function FantasyWeek({ target }: { target: GameTarget }) {
     return mine > 0 ? `${mine}/${group.fixtures.length}` : `${group.fixtures.length}`;
   };
   const publicCard = retained ?? results.data?.fantasy;
+  const shortlisted = (game?.fixtures ?? []).filter((fixture) =>
+    shortlist.has(fixture.fixture_id),
+  );
+  // The shortlist view needs something on it; clearing or unstarring the last one shows all.
+  const showing: FixtureView =
+    fixtureView === "shortlist" && shortlisted.length > 0 ? "shortlist" : "all";
   const league = leagues.find((value) => value.league_id === target.league_id);
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ["two-games", player?.id] });
@@ -370,6 +384,26 @@ function FantasyWeek({ target }: { target: GameTarget }) {
       ))}
     </div>
   );
+  const fixtureCard = (fixture: FantasyFixture, competition: string) => (
+    <FantasyFixtureCard
+      key={fixture.fixture_id}
+      fixture={fixture}
+      competition={competition}
+      oddsFormat={oddsFormat}
+      {...forCard(fixture)}
+      onChoose={(market, outcome, odds) => choose(fixture, market, outcome, odds)}
+      onRemove={(slot) => removeSlot(slot)}
+      moved={movedFor(fixture)}
+      star={
+        shortlistActive
+          ? {
+              starred: shortlist.has(fixture.fixture_id),
+              onToggle: () => shortlist.toggle(fixture.fixture_id),
+            }
+          : null
+      }
+    />
+  );
   const slate = game && (
     <section
       ref={slateRef}
@@ -387,55 +421,72 @@ function FantasyWeek({ target }: { target: GameTarget }) {
         </p>
       ) : (
         <div className="flex flex-col gap-4">
-          <CompetitionChips
-            label="Fantasy competitions"
-            chips={groups.map((group) => ({
-              id: group.competition_id,
-              anchor: `fantasy-competition-${group.competition_id}`,
-              name: group.competition,
-              count: countLabel(group),
-            }))}
-            onJump={(id) => setOpenSections((value) => ({ ...value, [id]: true }))}
-          />
-          {groups.map((group) => {
-            // Batch 245: a fixture with no prices to tap waits in one row at the end of its
-            // competition, unless the member already holds it.
-            const shownNow = (fixture: FantasyFixture) =>
-              fixture.quote.prices.length > 0 ||
-              views.some((view) => view.pick?.fixture_id === fixture.fixture_id);
-            const card = (fixture: FantasyFixture) => (
-              <FantasyFixtureCard
-                key={fixture.fixture_id}
-                fixture={fixture}
-                competition={group.competition}
-                oddsFormat={oddsFormat}
-                {...forCard(fixture)}
-                onChoose={(market, outcome, odds) => choose(fixture, market, outcome, odds)}
-                onRemove={(slot) => removeSlot(slot)}
-                moved={movedFor(fixture)}
-              />
-            );
-            const unpriced = group.fixtures.filter((fixture) => !shownNow(fixture));
-            return (
-              <CompetitionSection
+          {shortlistActive && shortlisted.length > 0 && (
+            <ShortlistSwitch
+              count={shortlisted.length}
+              view={showing}
+              onView={setFixtureView}
+              onClear={() => {
+                shortlist.clear();
+                setFixtureView("all");
+              }}
+            />
+          )}
+          {showing === "shortlist" ? (
+            // Batch 267: only the starred fixtures, under plain competition headings, each the
+            // same row with its live prices, so a tap here picks exactly as anywhere else.
+            groupByCompetition(shortlisted).map((group) => (
+              <div
                 key={group.competition_id}
-                group={group}
-                open={isOpen(group.competition_id)}
-                onToggle={() =>
-                  setOpenSections((value) => ({
-                    ...value,
-                    [group.competition_id]: !isOpen(group.competition_id),
-                  }))
-                }
-                count={countLabel(group)}
+                className="flex flex-col gap-2"
+                data-testid={`fantasy-shortlist-${group.competition_id}`}
               >
-                {group.fixtures.filter(shownNow).map(card)}
-                {unpriced.length > 0 && (
-                  <UnpricedFold count={unpriced.length}>{unpriced.map(card)}</UnpricedFold>
-                )}
-              </CompetitionSection>
-            );
-          })}
+                <h3 className="eyebrow text-text-primary">{group.competition}</h3>
+                {group.fixtures.map((fixture) => fixtureCard(fixture, group.competition))}
+              </div>
+            ))
+          ) : (
+            <>
+              <CompetitionChips
+                label="Fantasy competitions"
+                chips={groups.map((group) => ({
+                  id: group.competition_id,
+                  anchor: `fantasy-competition-${group.competition_id}`,
+                  name: group.competition,
+                  count: countLabel(group),
+                }))}
+                onJump={(id) => setOpenSections((value) => ({ ...value, [id]: true }))}
+              />
+              {groups.map((group) => {
+                // Batch 245: a fixture with no prices to tap waits in one row at the end of its
+                // competition, unless the member already holds it.
+                const shownNow = (fixture: FantasyFixture) =>
+                  fixture.quote.prices.length > 0 ||
+                  views.some((view) => view.pick?.fixture_id === fixture.fixture_id);
+                const card = (fixture: FantasyFixture) => fixtureCard(fixture, group.competition);
+                const unpriced = group.fixtures.filter((fixture) => !shownNow(fixture));
+                return (
+                  <CompetitionSection
+                    key={group.competition_id}
+                    group={group}
+                    open={isOpen(group.competition_id)}
+                    onToggle={() =>
+                      setOpenSections((value) => ({
+                        ...value,
+                        [group.competition_id]: !isOpen(group.competition_id),
+                      }))
+                    }
+                    count={countLabel(group)}
+                  >
+                    {group.fixtures.filter(shownNow).map(card)}
+                    {unpriced.length > 0 && (
+                      <UnpricedFold count={unpriced.length}>{unpriced.map(card)}</UnpricedFold>
+                    )}
+                  </CompetitionSection>
+                );
+              })}
+            </>
+          )}
         </div>
       )}
       {editable && (

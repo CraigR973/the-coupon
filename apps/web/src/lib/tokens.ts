@@ -1,4 +1,5 @@
 import { forgetLeagueContext } from './leagueRecency';
+import { forgetShortlists } from './shortlist';
 import type { OddsFormat } from './types';
 
 const KEYS = {
@@ -53,6 +54,8 @@ export async function clearTokens(): Promise<void> {
   // and name outlived a logout on a shared browser and pre-selected for whoever signed
   // in next.
   forgetLeagueContext();
+  // Batch 267: a shared phone's next member must not inherit the last one's shortlists.
+  forgetShortlists();
   await clearApiCaches();
 }
 
