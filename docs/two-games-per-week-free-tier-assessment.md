@@ -2,6 +2,14 @@
 
 12 Nov 2026 · source `dfb39fef90dd4a171248c79117d6bdc72d63ce8d`
 
+**5 Dec observation close-out:** the stale 14 Nov task was deleted without
+provider calls; no 14 Nov sample was found in its retained local evidence.
+The [dated audit](two-games-per-week-opening-observation-2026-12-05.md)
+leaves six-choice/full-coverage and daily-quota evidence unverified by this run.
+The current-group models, larger-load refusals and refresh/result-latency caveats
+below are retained as 12 Nov evidence. Later implementation/activation decisions
+in `STATUS.md` are unchanged; this is not a new production acceptance verdict.
+
 **Verdict: use the existing free account as the planning baseline. A paid upgrade
 is not justified by the earlier burst model alone.** Scheduled chunks plus fresh
 quotes on save fit the current 14-membership scenarios below, including a

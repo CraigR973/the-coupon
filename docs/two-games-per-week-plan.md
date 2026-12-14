@@ -1,8 +1,14 @@
 # Draft plan: two games in each football week
 
-**Status:** revised planning draft, 12 Nov 2026, incorporating all eight findings
+**5 Dec observation status:** the 14 Nov one-off is obsolete and has been deleted.
+No opening-time sample was found in its retained evidence, and no provider calls
+were made today. The [dated audit](two-games-per-week-opening-observation-2026-12-05.md)
+records the gap. Later shipment/activation decisions in `STATUS.md` remain in
+effect; the planning status below is historical, not today's implementation state.
+
+**Planning status recorded on 12 Nov:** revised draft incorporating all eight findings
 in `docs/two-games-per-week-plan-review.md`. The review remains the record of the
-earlier draft. No build batch has started and no live league setting has changed.
+earlier draft. At that point no build batch had started or live league setting changed.
 The ten slices below now map to Batches 219–228 in `docs/BUILD_PLAN.md`. The owner has
 resolved all four rule decisions: £1 per member every week regardless of play
 or outcomes, with decisions 2–4 approved. Provider feasibility and its concrete

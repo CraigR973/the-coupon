@@ -4799,6 +4799,42 @@ The pinned IaC plan had 0 additions, the usual 4 changes and 0 deletions, and wa
 Rollback: API `dadb4014` and payments `8c945d02` (both `2a41828`, `032`); no migration, so an image
 rollback is clean. It would bring back the first read at 105 minutes.
 
+
+### 2026-12-09 — `be5ab93`, football data switched off: `FOOTBALL_DATA_PROVIDER=none` (variable change, no migration)
+
+Approved in chat: the owner answered "Yes, switch it off" (9 Dec), after being shown that the
+football-provider alert had pushed 113 times since 2 Dec. No code change. The payments service was
+not touched.
+
+- Why: FotMob has answered the app's league reads with `401` since 3 Dec (the 4 Dec entry above saw
+  it from 14:41 UTC). On 9 Dec it verified 0 of 313 fixtures before lock, and the 06:30 sync carried
+  0 of 21 competitions. Batch 101's alert has a one-hour cooldown and no end to an outage, so from
+  2 Dec 18:55 to 9 Dec 09:04 UTC it pushed the one site admin 113 times, nights included: 66 "Football
+  data source refused" and 47 "Fixtures went unchecked before lock".
+- Before: API `64a4d4a8` healthy on `be5ab93` / `032`. The next locks were Fri 11 Dec 17:30 UTC
+  (legacy) and Sat 12 Dec 12:00 UTC (two-game), so the restart's empty odds-budget counter could not
+  cost a lock.
+- Change: `railway variable set FOOTBALL_DATA_PROVIDER=none` with the production selectors, from
+  09:49 UTC; the CLI returned after about 3.5 minutes. Redeploy
+  `66a1a287-ecf8-4c64-b431-b2b0289a3dc4`, created 09:52:59, `SUCCESS` by 09:54:10; health `200`,
+  `be5ab93`, `032`. PID 1's environment reads `FOOTBALL_DATA_PROVIDER=none` (a one-variable grep over
+  `railway ssh`).
+- After: the boot log is clean; uvicorn's and alembic's stderr is tagged `error` as usual. From boot
+  to 10:05:55 UTC, 12 two-game discovery passes ran with no FotMob request and no `fotmob trouble`
+  line. An hour after the restart, at 10:55 UTC, five working discovery passes had run with no
+  FotMob request, and no `football_provider_degraded` row had been written since 09:04, although
+  the alert's cooldown had expired at 10:04. Before the switch, 5 of the morning's 13 working
+  discovery passes called FotMob, and the alert had fired at 06:30, 08:00 and 09:04.
+- What stops: club form and tables (they keep what was stored before the block), live scores, and the
+  void cross-check before lock, whose fallback is Batch 253's stuck-result alert and Admin → Results.
+  Prices and settlement come from odds-api.io and are unaffected.
+
+Rollback baseline: as with `5e6e522e` on 20 Aug, this config-only redeploy, not `64a4d4a8`, is the
+baseline the next `/ship-prod` must capture. A Railway rollback to `64a4d4a8` or `dadb4014` restores
+`fotmob`, and the hourly pushes with it. `FOOTBALL_DATA_PROVIDER` is in `.railway/railway.ts`'s
+preserved list, so an IaC apply keeps `none`. To turn FotMob back on, set the variable to `fotmob`
+(ADR 0007's 9 Dec amendment).
+
 ### 2026-12-14 — `77f2168`, Batch 266: test-only, shipped behaviour-neutral (no migration)
 
 Approved in chat: the owner answered "Ship now" (13 Dec, 23:27:01 UTC) to the behaviour-neutral

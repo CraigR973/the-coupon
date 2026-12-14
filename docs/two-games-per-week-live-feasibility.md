@@ -2,6 +2,14 @@
 
 11 Nov 2026 · source `dfb39fef90dd4a171248c79117d6bdc72d63ce8d`
 
+**5 Dec observation close-out:** the saved 14 Nov opening-time task is obsolete
+and was deleted. No provider call or retrospective price sample was taken;
+the exact-opening question remains unanswered by this task. See the
+[dated audit](two-games-per-week-opening-observation-2026-12-05.md).
+The findings and proposed gates below retain their 11–12 Nov scope. Later
+owner-approved shipment/activation is recorded in `STATUS.md`; this audit does
+not reverse it or establish current provider coverage, quota or latency.
+
 **12 Nov reassessment:** the [scheduled free-tier assessment](two-games-per-week-free-tier-assessment.md)
 supersedes this report's paid-first recommendation. Retained first-save timings
 and paced simulations support the existing free account as the baseline for the

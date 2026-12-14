@@ -3,7 +3,28 @@
 Status: **accepted, 2026-08-20.** Scoped as Batch 46. Supersedes ADR 0003's choice
 of *provider*. Everything else ADR 0003 decided — the port, the ingestion
 boundary, standings stored as published, and the alias layer — stands unchanged
-and is the reason this is a small decision rather than a rebuild.
+and is the reason this is a small decision rather than a rebuild. Amended on
+2026-12-09: switched off in production after FotMob began refusing the app (below).
+
+## Amendment — 9 Dec 2026: switched off in production
+
+Owner decision, 2026-12-09 (Craig Robinson): "Yes, switch it off".
+
+- FotMob has answered the app's league reads with `401` since 3 Dec 2026: the block this ADR's
+  terms-of-service section anticipated. On 9 Dec it verified 0 of 313 fixtures before lock, and
+  the 06:30 sync carried 0 of 21 competitions.
+- Batch 101's alert has a one-hour cooldown and no end to an outage, so it pushed the site admin
+  113 times from 2 Dec 18:55 to 9 Dec 09:04 UTC, nights included: 66 "Football data source
+  refused" and 47 "Fixtures went unchecked before lock".
+- `FOOTBALL_DATA_PROVIDER` on Railway production changed from `fotmob` to `none` at 09:53 UTC on
+  9 Dec, with no code change. Every job skips football data with no provider, and the void
+  cross-check returns before it can alert, so both pushes stop.
+- What stops with it: club form and tables (they keep what was stored before the block), live
+  scores, and the void cross-check before lock, whose fallback is Batch 253's stuck-result alert
+  and Admin → Results. Prices and settlement come from odds-api.io and are unaffected.
+- Turning it back on is `FOOTBALL_DATA_PROVIDER=fotmob` once FotMob answers again, or another
+  provider. Before any source is switched back on, the alert should fire once per outage
+  rather than hourly.
 
 ## Context
 
