@@ -4799,3 +4799,41 @@ The pinned IaC plan had 0 additions, the usual 4 changes and 0 deletions, and wa
 Rollback: API `dadb4014` and payments `8c945d02` (both `2a41828`, `032`); no migration, so an image
 rollback is clean. It would bring back the first read at 105 minutes.
 
+### 2026-12-14 — `77f2168`, Batch 266: test-only, shipped behaviour-neutral (no migration)
+
+Approved in chat: the owner answered "Ship now" (13 Dec, 23:27:01 UTC) to the behaviour-neutral
+`/ship-prod` that Batch 266 owed by path (it changed only a test under `apps/api`). Source: clean
+`main` at `77f2168def3f8465bc3a6769086553ad1ac06873` (Batch 266's close-out of `ad30d14`), uploaded
+with `--path-as-root` from a clean detached worktree at that commit, because the shared checkout
+holds uncommitted docs. Checks before upload: Quality runs `49172842158` (`ad30d14`) and
+`49174758645` (`77f2168`) green; local gate 12 of 12 on that worktree at the first attempt (2,152
+backend, 1,639 frontend, journey 1, zero skips, tree `19a2c55fa617699f861d5e0fb52cf9efa16d1dd9`),
+confirmed by its stamp guard; migration recovery PASS (no migration, `032`). The pinned IaC plan
+had 0 additions, the usual 4 changes and 0 deletions, and was not destructive.
+
+- IaC applied 23:53 UTC on 13 Dec; it redeployed both `be5ab93` images (API `2f0058e5`, payments
+  `dc2be10c`), both `SUCCESS` by 23:54:48.
+- The API was stamped `77f2168` at 23:54:58; this session then paused at a usage limit, and the
+  upload followed 57 minutes later. Production kept serving `be5ab93` and the running container
+  kept its own stamp, so `/health` never misreported.
+- API `59acec2d-871f-409b-8c49-52dfd9fb4ea1`, uploaded 00:52:06 on 14 Dec: `SUCCESS` by 00:53:34;
+  health `200`, `77f2168`, `032`; readiness `ok`. Boot log: no traceback, no app error, no
+  credential pattern; the scheduler started.
+- Payments `d2f4ccad-0a1b-43d7-8c75-56b7172a3811`, uploaded 00:55:39: `SUCCESS` by 00:57:04; health
+  `200`, `service: payments`, `77f2168`, `032`; readiness `ok`; boot log clean. Drift in sync for
+  both.
+- Manifest unchanged: one replica in `europe-west4-drams3a`, no sleep, IPv6 egress, `ON_FAILURE`
+  with three retries, 300-second readiness timeout, 0.25 vCPU / 500 MB. Every required variable
+  name present on both services, no `MONZO_*` on the API and no API credential on payments;
+  Vercel's `VITE_API_URL` and `VITE_VAPID_PUBLIC_KEY` production-scoped and encrypted.
+- Read-only audit after, inside the API container: `032`, RLS forced on 42 of 42, no
+  anon/authenticated/public table privilege or schema usage. `railway ssh` starts without the app's
+  `LD_LIBRARY_PATH`, so SQLAlchemy's async driver could not load `libstdc++` at first; the audit
+  took that one variable from the app's own process.
+- Web: no deployment needed; `77f2168`'s own deployment (`the-coupon-production-m62x5uew7`, 22:48
+  UTC on 13 Dec) holds the alias and serves bundle `index-BgsR73fq.js` (Batch 264). Smoke: `/` and
+  `/standings` `200` with that asset and 6 of 6 security headers, cache headers as committed; an
+  exact-origin preflight `200` with credentials.
+
+Rollback: API `2f0058e5` and payments `dc2be10c` (both `be5ab93`, `032`); no migration, so an image
+rollback is clean, and it would change no behaviour.

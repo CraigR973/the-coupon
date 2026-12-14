@@ -13,9 +13,9 @@ Checked 2026-10-10 unless a line says otherwise.
 
 | | |
 | --- | --- |
-| API | `api-production-109b1.up.railway.app` serves `be5ab93` (Batch 261: the first result read 125 minutes after kick-off; with Batches 253, 254 and 260 from 2 Dec) at migration `032` (4 Dec) |
-| API deployment | Railway `64a4d4a8-f49b-48cf-a9ae-c3907cd71b1c` succeeded 19:58:25 UTC, one replica, `europe-west4` (4 Dec); rollback `dadb4014` (`2a41828`, Batches 253, 254 and 260) |
-| Payments | `payments-production-0aa1.up.railway.app` serves `be5ab93` at `032`, Railway `11270413-4bd2-498d-9652-3082a5b02dfa` (4 Dec; rollback `8c945d02`, `2a41828`), one replica, `europe-west4`, no access log; **Monzo connected** at 21:32 UTC (owner's account, confidential client, webhook registered); payments count from 21:29 UTC (16 Oct); **2-1 Hibs moved to a new payment link and pot on 25 Nov**: link id `unipaylink_0000BCfe…` and the new Pay URL set at 09:55 UTC by a guarded database write at the owner's request (audited as `league_updated`); its first payment (09:50 UTC) was matched automatically by the 09:59 read, which also learned the new pot; payments through the old link no longer count, and the owner is closing it (25 Nov); before that, all 20 link payments from members were read and matched through the five-minute read in the 24 Oct observation; retained logs also prove a webhook-matched payment, and a 9 Nov probe confirms selective `400 bad_request.app_version_outdated` refusals; the owner's own top-ups into the pot are matched since Batch 216 (the pot's `pot_…` name learned from Monzo's filings), and the first one waits in the queue once; Monzo's approval lapses about 14 Jan 2027 (25 Oct) |
+| API | `api-production-109b1.up.railway.app` serves `77f2168` at migration `032` (14 Dec). It behaves as `be5ab93` did (Batch 261: the first result read 125 minutes after kick-off; with Batches 253, 254 and 260 from 2 Dec), because Batch 266 changed only tests |
+| API deployment | Railway `59acec2d-871f-409b-8c49-52dfd9fb4ea1` succeeded 00:53:34 UTC, one replica, `europe-west4` (14 Dec); rollback `2f0058e5` (`be5ab93`, the same behaviour) |
+| Payments | `payments-production-0aa1.up.railway.app` serves `77f2168` at `032`, Railway `d2f4ccad-0a1b-43d7-8c75-56b7172a3811` (14 Dec; rollback `dc2be10c`, `be5ab93`), one replica, `europe-west4`, no access log; **Monzo connected** at 21:32 UTC (owner's account, confidential client, webhook registered); payments count from 21:29 UTC (16 Oct); **2-1 Hibs moved to a new payment link and pot on 25 Nov**: link id `unipaylink_0000BCfe…` and the new Pay URL set at 09:55 UTC by a guarded database write at the owner's request (audited as `league_updated`); its first payment (09:50 UTC) was matched automatically by the 09:59 read, which also learned the new pot; payments through the old link no longer count, and the owner is closing it (25 Nov); before that, all 20 link payments from members were read and matched through the five-minute read in the 24 Oct observation; retained logs also prove a webhook-matched payment, and a 9 Nov probe confirms selective `400 bad_request.app_version_outdated` refusals; the owner's own top-ups into the pot are matched since Batch 216 (the pot's `pot_…` name learned from Monzo's filings), and the first one waits in the queue once; Monzo's approval lapses about 14 Jan 2027 (25 Oct) |
 | Web | `the-coupon-production.vercel.app` builds every push to `main`; since 21:22 UTC on 11 Dec it serves bundle `index-BgsR73fq.js`, built from `b9e5fdd` (Batch 264); test-only Batch 265 (`8894505`) redeployed it unchanged at 13:00 UTC on 13 Dec (deployment `the-coupon-production-dkckggyim`): Football → Tables starts with every table folded, and a tap opens only that one; a `?competition=` link, such as the way back from a club's season, still opens the division it names; the live Football chunk equals the batch's build (11 Dec). Since 20:19 UTC on 11 Dec (Batch 263), in the app installed on an iPhone or iPad, the top bar sits 32px lower, clear of the blur iOS draws below the status bar (phone layout only). Since 19:41 UTC on 11 Dec (Batch 262) a tap anywhere on a two-game Home row opens that week's game, and each Last result line opens its game. Since 14:37 UTC on 28 Nov (Batch 259) every competition on both game screens starts folded unless the week has only one, and its header, its jump chip or Group's Change opens it. Since 01:04 UTC on 27 Nov the four European leagues sit after the eight named British divisions (Batch 256). On 26 Nov: a moved Fantasy price is confirmed on the row that was tapped ("Price moved: Home is now 3.25", Pick or Cancel; Batch 251, 11:51 UTC), the moved price at 2 dp (Batch 250, 10:59 UTC) and, from Batch 249 (09:49 UTC), plain words on both game screens ("2 of 4 picked", "Waiting on …", "Your pick", "Copy for chat", "Waiting for results") and each Fantasy pick's price at 2 dp. On 25 Nov: Fantasy's picks as one card of six tiles with a slim bar, and Group's status card leading with the member's pick before one coupon card (Batch 246, 23:46 UTC); both games' fixtures as compact rows under sticky competition headers with jump chips (Batch 245, 22:12 UTC; it opened every competition, folded again since Batch 259), the game screens' week bar above the Group | Fantasy switch (Batch 244, 20:05 UTC), Home showing one football week per league, with a countdown, both games as rows, the week's £1 once and one button (Batch 243, 18:34 UTC), labels in the app font, colours that render on won and lost results and the bell in the top bar (Batch 242, 15:25 UTC), a paid week's payment strip on one line (Batch 247, 14:33 UTC) and badges that no longer fade (Batch 248, 14:06 UTC). Both games' fixtures show club form, position and competition names (Batch 235). The API has served the two-game screens to 2-1 Hibs since its activation at 17:08 UTC on 23 Nov. |
 | Database | Supabase `pugujiiojitstkilphrz`, London, owned by `postgres`; RLS forced on 42 of 42 tables, no public-role table or schema grants; the two-game tables hold 2-1 Hibs' rollout, its four games and 12 dues since 17:08 UTC (23 Nov) |
 | League data | 1 live league, 13 active accounts, 7 active push subscriptions (2026-09-24) |
@@ -31,11 +31,12 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
-- **Batch 266 is merged** (13 Dec, `ad30d14`, test-only under `apps/api`; **a behaviour-neutral
-  `/ship-prod` is owed**, for the owner to schedule): `test_home_last_result` deletes every row it
-  commits, so its settled rounds no longer lock the Christmas football week and `main` stays
-  green from 24 Dec to 6 Jan. The whole backend suite passed at a pretend 24 Dec, 1 Jan and
-  6 Jan (2,152 each). Pre-push drift in sync.
+- **Batch 266 is live** (13 Dec, `ad30d14`, test-only under `apps/api`; shipped as `77f2168`, API
+  00:53 UTC and payments 00:57 UTC on 14 Dec, as the owner scheduled: "Ship now", 13 Dec 23:27:01
+  UTC): `test_home_last_result` deletes every row it commits, so its settled rounds no longer lock
+  the Christmas football week and `main` stays green from 24 Dec to 6 Jan. The whole backend suite
+  passed at a pretend 24 Dec, 1 Jan and 6 Jan (2,152 each). Behaviour-neutral: drift in sync for
+  both services; smoke, CORS and the read-only RLS and grants check clean.
 - **Batch 265 is merged** (13 Dec, `8894505`, test-only; Vercel redeployed `main` at 13:00 UTC,
   deployment `the-coupon-production-dkckggyim`, with the same bundle `index-BgsR73fq.js`): the
   seeded journey's Batch 178 inset check waits for the top bar and tab bar before measuring
@@ -488,9 +489,9 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** a behaviour-neutral `/ship-prod` for Batch 266 (`ad30d14`, test-only under `apps/api`),
-when the owner schedules it; until then close-out refuses web work. The Christmas test-data leak
-is fixed (Batch 266, 13 Dec); the July 2027 season-rollover trap needs a batch before next summer
+**Next:** no shipment is owed: both services serve `77f2168`, in sync (14 Dec). The Christmas
+test-data leak is fixed (Batch 266, 13 Dec); the July 2027 season-rollover trap needs a batch
+before next summer
 (`.local/date-sweep/README.md`). Before activating Yer Leagues A Joke, stop the silence alarm firing
 between activation and the first complete card. Confirm a natural payment on the organiser's
 Payments screen. Batch 211 stays deferred; the season-calendar backfill remains owner-gated,
