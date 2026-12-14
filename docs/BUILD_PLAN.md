@@ -1357,7 +1357,9 @@ owner on launch day, 2026-10-17.
   still boots, reads and writes with nothing more.
 
   Scope boundary: the payments service's database access. **Runs after launch; needs an
-  owner credential change.**
+  owner credential change.** Owner decision 7 (14 Dec 2026): late January 2027, midweek,
+  after the owner re-approves Monzo (due about 14 Jan), so a missing grant cannot break that
+  re-approval as the old one lapses.
 
 - [x] **Batch 212 — Members cannot see the prize fund's targets, or who has paid** ✅ 2026-10-17
   — raised on launch day (owner, 2026-10-17). Members see the season pot on the standings
@@ -1696,7 +1698,10 @@ owner on launch day, 2026-10-17.
     are protected.
 
   Not urgent until GitHub announces the 24.04 retirement; the owner schedules it.
-  **Tooling-only.**
+  **Tooling-only.** Checked 14 Dec 2026: Playwright has supported Ubuntu 26.04 since 1.61.0
+  (15 Jun 2026; the repository is locked at 1.60.0, the latest is 1.66.0), and GitHub has
+  announced no retirement of `ubuntu-24.04`, which its policy starts only when a newer image
+  ships. Owner decision 7 (14 Dec 2026): stays deferred.
 
 ### Two games per football week — inactive build, then gated activation
 
@@ -2183,7 +2188,9 @@ needs the owner's approval of the exact lines.
   - Make each independent of other modules' committed rows without loosening either assertion.
 
   Tests: both pass in either order. Any changed test line needs the owner's approval of the
-  exact lines first. **Tooling-only.**
+  exact lines first. **Tooling-only.** Owner decision 7 (14 Dec 2026): first, before any API
+  feature batch, and in the same `/ship-prod` as Batches 268–270; it is under `apps/api`, so
+  the drift check counts it as API-carrying.
 
 ### Home and Games redesign
 
@@ -3016,6 +3023,146 @@ Saturday (Fantasy locks at 12:00, Group at 14:30). Every web batch also runs
   boundary: `test_home_last_result.py`. The July 2027 season-rollover trap stays a separate
   batch before next summer. **API-carrying** by path, though nothing the API runs changes: a
   behaviour-neutral `/ship-prod` is owed after the push, for the owner to schedule.
+
+### The owner's list of 11 Dec 2026: the rest, decided 14 Dec
+
+The list's open items were re-checked against the code on 14 Dec
+(`.local/owner-list-2026-12-14/decisions.md`). **Owner decisions (14 Dec 2026, 17:43:45
+UTC):** "Yes, all eight", in answer to "Do you want to take all eight as recommended?":
+
+1. Draft mode is a shortlist kept on the phone, web-only (Batch 267).
+2. Fantasy picks become visible to every member once the week locks; before the lock they
+   stay hidden. A member page shows every week (Batches 270–272).
+3. Football results by week for the whole season, after a new football source and in its
+   release (Batches 274–275).
+4. The prize fund: the owner sends the Monzo pot balance, then a read-only breakdown of 2-1
+   Hibs' production ledger explains the gap; the owner then chooses a fix. No row until then.
+5. A desk comparison of replacement football sources (public pages and keyless test
+   endpoints, no sign-ups), and the provider alert fixed to push once per outage before any
+   source is switched back on (Batches 269 and 273).
+6. The leftover 5 and 9 Dec docs committed (`7d5948b`).
+7. Batch 241 first; Batch 211 in late January after the Monzo re-approval; Batch 230 stays
+   deferred.
+8. The July 2027 season-rollover trap straight after 241, in the same release (Batch 268).
+
+**Owner go (14 Dec 2026, 21:47:54 UTC):** "Go", in answer to "Go on this plan?".
+
+Order: **267 → 241 → 268 → 269 → 270 → `/ship-prod` → 271 → 272**; then, once the owner has
+chosen and subscribed to a football source, **273 → 274 → `/ship-prod` → switch-on → 275**.
+Web goes first because close-out refuses web work while an API shipment is owed. Every batch
+keeps its own worktree, branch, gate and close-out. No web push between 08:00 and 15:00
+London on a Saturday, and no release near a lock. Every web batch runs
+`scripts/verify-two-game-web.py`. Any changed existing test line needs the owner's approval
+of the exact lines, asked once per batch before its gate.
+
+- [ ] **Batch 267 — A shortlist on the phone for both games** — owner decision 1 (14 Dec).
+  Nothing like a draft exists: every tap saves at once, a Group save takes the whole fixture
+  for the league, and a Fantasy save checks the price there and then.
+
+  - A star on every fixture row of the Fantasy and Group screens adds it to the member's
+    shortlist for that game and week, and a second tap takes it off (a toggle button). On a
+    Group fixture another member has picked, the star shows only while it is starred, so it
+    can be taken off.
+  - Once the shortlist holds a fixture, a switch above the fixtures offers "All fixtures" or
+    "Shortlist · N". The shortlist view lists only the starred fixtures, as the same rows,
+    with their live prices (Fantasy) or "Picked by X" (Group), and a tap there picks exactly
+    as anywhere else. "Clear shortlist" empties it; picks are unaffected.
+  - The list lives in this browser's local storage, per member, league, week and game, with
+    the week's lock time. Nothing is sent to the API. It is not shared between devices;
+    Safari and the installed app keep separate lists.
+  - It is cleared on sign-out (`clearTokens`) and once its week locks; lists past their lock
+    are pruned whenever any list is read. No star or shortlist on a locked week or on
+    retained history.
+
+  Tests: a new helper test (adding, removing, isolation per member, week and game, pruning
+  after the lock, sign-out, damaged storage) and new page cases for both games (star a
+  fixture, the shortlist view with live prices and a pick from it, clear, a claimed Group
+  fixture, a locked week). The test count rises by the new tests and new `.tsx` files. No
+  existing test line changes. Scope boundary: the two game screens, their fixture rows, the
+  new helper, `clearTokens`, their tests and the test count. **Web-only.**
+
+- [ ] **Batch 268 — The July 2027 season-rollover trap** — found by the 23 Nov date-trap sweep
+  (`.local/date-sweep/README.md`); owner decision 8 (14 Dec): straight after 241, in the same
+  release. From 1 Jul 2027, 10 backend tests fail (`test_picks_flow`,
+  `test_two_game_member_history`): their fixed 2026/27 rounds fall out of the current season.
+
+  - First re-run the sweep on the current suite at 1 Jul 2027 and dates either side: 65
+    backend tests were added after the 23 Nov sweep and have never run at a July date.
+  - Make each failing test independent of the real date without loosening any assertion.
+
+  Tests: the sweep passes at every date tried. Any changed test line needs the owner's
+  approval of the exact lines first. Scope boundary: the tests that fail. **API-carrying by
+  path, behaviour-neutral:** it rides the next `/ship-prod`.
+
+- [ ] **Batch 269 — The football data alert pushes once per outage** — owner decision 5 (14
+  Dec) and ADR 0007's 9 Dec amendment: fixed before any source is switched back on. Batch
+  101's alert repeats about hourly for as long as a source is refused (113 pushes from 2 to 9
+  Dec): a one-hour cooldown per audit row, no outage state and no "recovered" message. Its
+  failure count lives in memory, so a redeploy resets it, and only FotMob feeds it.
+
+  - The first "blocked" or "fixtures unchecked before lock" alert opens an outage: one push to
+    the site admins, recorded in the database so a restart does not push again.
+  - Nothing more is pushed while it lasts.
+  - The first successful read afterwards closes it with one "recovered" push.
+  - Any provider feeds the same state, so the next adapter needs no alert of its own.
+    "Unreachable" still never pushes.
+
+  Tests: new cases for one push per outage, none while it lasts, one on recovery, and a
+  restart mid-outage. `test_a_ten_minute_job_does_not_alert_every_ten_minutes` pins the
+  hourly repeat; its changed lines need the owner's approval of the exact lines first. Scope
+  boundary: the provider-health alert. **API-only: `/ship-prod` owed.**
+
+- [ ] **Batch 270 — Fantasy picks open to the league once the week locks, and one member's
+  every week** — owner decision 2 (14 Dec). After the lock, the week's read carries each
+  member's points, result and counts but never their fixtures, which Batch 252's test pins;
+  profiles show settled Fantasy legs one at a time.
+
+  - Once Fantasy locks, the week's member list carries each member's picks: fixture,
+    selection, frozen price, result and points. Before the lock nothing about other members
+    changes.
+  - A new read returns one member's picks in both games for every week of a league, legacy
+    rounds included, newest first, under the same lock rule; for members of that league and
+    site admins only.
+  - Group picks are already public to the league and stay so.
+
+  Tests: new cases for the reveal at the lock and the member read (a non-member is refused,
+  an unlocked week shows no Fantasy picks). The after-lock lines of
+  `test_fantasy_picks_and_totals_of_others_stay_hidden_until_lock` change and need the
+  owner's approval of the exact lines first; its before-lock half stays. Scope boundary: the
+  two reads. **API-only: `/ship-prod` owed.**
+
+  The first `/ship-prod` carries 241, 268, 269 and 270, when the owner schedules it.
+
+- [ ] **Batch 271 — After the lock, the Fantasy week lists every member's picks** — owner
+  decision 2; needs Batch 270 live. "Member weekly totals" becomes a list of members with
+  their weekly points and result; a tap opens their six picks with price and result. Before
+  the lock nothing changes. The owner tells the group before it goes live. Scope boundary:
+  the Fantasy week's member list. **Web-only.**
+
+- [ ] **Batch 272 — A member page with every week** — owner decision 2; needs Batch 270 live.
+  This week first, then every week's Group pick and Fantasy picks, newest first, with 2-1
+  Hibs' legacy weeks from August. Every member's name links to it (the standings, the Group
+  coupon, the Fantasy member list, Home's Last result), and the profile's "How each week
+  went" opens it instead of the legacy Season list. Scope boundary: the new page and the
+  links to it. **Web-only.**
+
+- [ ] **Batch 273 — The new football data source** — owner decision 5; after the source
+  comparison, the owner's choice and subscription, and the key sealed in Railway by the
+  owner. An adapter behind `FootballDataProvider` for the chosen source (possibly two
+  batches), feeding Batch 269's outage state, and a `FOOTBALL_DATA_PROVIDER` value for it.
+  Tested against recorded replies, never live calls. Scope boundary: the adapter and its
+  setting. **API-only: `/ship-prod` owed;** production switches to it only on the owner's go
+  after the release.
+
+- [ ] **Batch 274 — Football results by week, in the API** — owner decision 3: after the new
+  source, in its release. `GET /api/v1/football/results` returns the 3 newest days with
+  finished matches, at most 14 days and 400 rows, which cannot reach a season. A new read
+  returns one football week (Monday to Sunday, labelled by its Saturday) and the season's
+  weeks that have results. Scope boundary: the new read. **API-only: `/ship-prod` owed.**
+
+- [ ] **Batch 275 — Football → Results steps through the season by week** — owner decision
+  3; needs Batch 274 live. The Results tab opens on the latest week with results, with ‹ ›
+  through every week of the season. Scope boundary: the Results tab. **Web-only.**
 
 ## Verification
 
