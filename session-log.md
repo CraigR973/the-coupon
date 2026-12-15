@@ -10717,3 +10717,38 @@ https://github.com/CraigR973/the-coupon/actions/runs/49424119571 PASS for `51aa1
 - None: web-only, nothing owed.
 
 **Next:** Batch 241, the two order-dependent backend tests, once the owner approves its exact test lines.
+
+## Batch 241 — Two backend tests pass in any order, not only before the two-game modules
+**Commits:** `d541f7a` · verified: `scripts/ci-local.sh` PASS in its worktree on the first attempt
+(12 checks; backend 2,152, frontend 1,654, journey 1, zero skips; tree `b530e83a`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/49544437212 PASS for `d541f7a`
+
+### Key facts for future sessions
+- Found in Batch 237 (24 Nov); owner decision 7 (14 Dec) put it first in the API wave. The owner
+  approved the exact 20 lines on 15 Dec ("Approve all 20"); the approval page and diff are in
+  `.local/batch-241/`. Its table split the lines +8 −1 (health) and +4 −2 (Fantasy); the diff is
+  +7 −1 and +5 −2, with the same 20 lines.
+- Health: `test_the_deployment_wide_read_is_the_newest_round_there_is` took the newest round of any
+  format, but the read counts legacy rounds only (two-game weeks join it only with two games
+  enabled, which the module never does). Its expected value is now the newest legacy round.
+- Capacity: `test_two_large_cards_persist_queue_and_report_six_hour_coverage_failure[sizes1]`
+  counted 725 quotes, not 528. `test_two_game_fantasy`'s `additional_week(..., another_league=True)`
+  left three enabled `another-…` leagues (first weeks 21 and 28 Nov) holding the same windows, so
+  the worker priced the first case's 197 fixtures again. The count now reads only the test's own
+  events (ids start `<source>-`), and the Fantasy fixture's teardown switches off and soft-deletes
+  every league its first player created, not only the main one.
+- Proof (scratch runs): before, both failed when run after the 15 two-game modules; after, both
+  pass after them and alone, the 15 modules still pass, and no league is left enabled. With only
+  the two test changes and the leak still in place, the capacity test passes too.
+- Test-only: 17 lines added and 3 removed, 6 of them comments; no `assert`, `def test_` or expected
+  value removed, so no oracle approval; the counts are unchanged.
+- **API-carrying by path:** a behaviour-neutral `/ship-prod` is owed; it rides Release 1 with
+  268–270. Vercel redeployed `main` at 12:53 UTC (`the-coupon-production-pkzjtakbv`) with the same
+  bundle `index-Dnw74JaL.js`.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- Release 1's `/ship-prod` (241, 268, 269 and 270), when the owner schedules it.
+
+**Next:** Batch 268, the July 2027 season-rollover trap: re-run the date sweep, then put the exact
+test lines to the owner.

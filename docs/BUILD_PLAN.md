@@ -2178,7 +2178,7 @@ needs the owner's approval of the exact lines.
   Scope boundary: the dues job's locking. It touches the money path, so the owner decides
   before the build. **API-only: `/ship-prod` owed after close-out.**
 
-- [ ] **Batch 241 — Two backend tests pass only when they run before the two-game modules**
+- [x] **Batch 241 — Two backend tests pass only when they run before the two-game modules** ✅ 2026-12-15
   — found in Batch 237 (24 Nov 2026). Run after the two-game test modules, both of these fail,
   identically on `main`, and both pass in the gate's alphabetical order:
   `test_discovery_health.py::test_the_deployment_wide_read_is_the_newest_round_there_is` (its
