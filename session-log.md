@@ -10752,3 +10752,46 @@ https://github.com/CraigR973/the-coupon/actions/runs/49544437212 PASS for `d541f
 
 **Next:** Batch 268, the July 2027 season-rollover trap: re-run the date sweep, then put the exact
 test lines to the owner.
+
+## Batch 268 — The backend suite passes after the season turns on 1 Jul 2027
+**Commits:** `ce72918` · verified: `scripts/ci-local.sh` PASS in its worktree on the first attempt
+(12 checks; backend 2,152, frontend 1,654, journey 1, zero skips; tree `a9283127`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/49590735968 PASS for `ce72918`
+
+### Key facts for future sessions
+- Found by the 23 Nov date-trap sweep; owner decision 8 (14 Dec) put it straight after 241, in
+  the same release. The owner approved the exact 49 lines on 15 Dec at 16:08 UTC ("Approve all
+  49"); the approval page, the diff and the proof are in `.local/batch-268/`.
+- The re-run sweep on 15 Dec (the whole backend suite, Python's and Postgres's clocks moved):
+  30 Jun 2027 passes; 11 tests fail at 1 Jul and 10 at 15 Jul and 1 Sep. That is 12 tests, not the
+  23 Nov sweep's 10: two Home tests added since (`test_home_last_result`) fail only in the first
+  days of July, one in the sweep at 1 Jul and one only in a spot check of the fix at 3 Jul.
+- Causes: five `test_picks_flow` tests put their rounds on the canned Saturday (1 Aug 2026) and
+  read results, a profile or Home's summary, which cover only the season being played; five
+  `test_two_game_member_history` runs are tied to the two-game week (21 Nov 2026); Home's
+  `_settled_day` keeps a settled round inside the season, so in early July it dates it up to 9 Jul,
+  after the round the tests put six days ahead (1–2 Jul) or on it (3 Jul,
+  `uq_gameweeks_league_starts_on`).
+- Fixes: four picks tests use `same_weekday_in_current_season`, and the results read names
+  `season=SAMPLE_SLATE_SEASON`; an autouse fixture in the two-game history module pins
+  `scoring.current_season` to `season_for(WEEK)`; Home's two tests date their settled round with a
+  new `_yesterday()`, because they read which round is current and the last result, neither
+  limited to a season.
+- Proof (scratch runs, each on a fresh Postgres): the whole suite 2,152 of 2,152 at 30 Jun, 1 Jul,
+  3 Jul and 1 Sep 2027; the three files 103 of 103 at 2, 9 and 15 Jul 2027 and 1 Jul 2028.
+- Two scratch errors were not date traps: two parallel lanes sharing one source folder collided in
+  `test_migration_recovery_gate` (it writes a runbook into the tree; each lane now gets its own
+  copy), and two test leagues once drew the same random join code (`uq_leagues_join_code`, at
+  30 Jun; passed on the rerun; roughly one run in several hundred, at any date).
+- Test-only: 41 lines added and 8 removed; no `assert`, `def test_` or expected value removed, so
+  no oracle approval; the counts are unchanged.
+- **API-carrying by path:** it rides Release 1's `/ship-prod` with 241, 269 and 270. Vercel
+  redeployed `main` at 16:34 UTC (`the-coupon-production-5t0v0xiq7`) with the same bundle
+  `index-Dnw74JaL.js`.
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push
+
+### Follow-ups
+- Release 1's `/ship-prod` (241, 268, 269 and 270), when the owner schedules it.
+
+**Next:** Batch 269, the football data alert pushes once per outage: its two changed assertions
+go to the owner first.

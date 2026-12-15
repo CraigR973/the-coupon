@@ -3081,7 +3081,8 @@ of the exact lines, asked once per batch before its gate.
   existing test line changes. Scope boundary: the two game screens, their fixture rows, the
   new helper, `clearTokens`, their tests and the test count. **Web-only.**
 
-- [ ] **Batch 268 — The July 2027 season-rollover trap** — found by the 23 Nov date-trap sweep
+- [x] **Batch 268 — The July 2027 season-rollover trap** ✅ 2026-12-15 — found by the 23 Nov
+  date-trap sweep
   (`.local/date-sweep/README.md`); owner decision 8 (14 Dec): straight after 241, in the same
   release. From 1 Jul 2027, 10 backend tests fail (`test_picks_flow`,
   `test_two_game_member_history`): their fixed 2026/27 rounds fall out of the current season.
