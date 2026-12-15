@@ -714,12 +714,15 @@ class FotMobProvider(FootballDataProvider):
         try:
             response = await self._client.get(path, params=params)
         except httpx.HTTPError as exc:
-            fotmob_health.request_failed(status=None, reason=f"{path} unreachable: {exc}")
+            fotmob_health.request_failed(
+                status=None, reason=f"{path} unreachable: {exc}", endpoint=path
+            )
             raise FootballDataAPIError(f"fotmob {path} unreachable: {exc}") from exc
         if response.status_code >= 400:
             fotmob_health.request_failed(
                 status=response.status_code,
                 reason=f"{path} returned {response.status_code}.",
+                endpoint=path,
             )
             raise FootballDataAPIError(f"fotmob {path} returned {response.status_code}")
         try:
@@ -727,17 +730,20 @@ class FotMobProvider(FootballDataProvider):
         except ValueError as exc:
             # A 200 that is not JSON is the shape changing under us — the interface is
             # undocumented and has moved before. Counted as a failure, not shrugged off.
-            fotmob_health.request_failed(status=None, reason=f"{path} returned non-JSON.")
+            fotmob_health.request_failed(
+                status=None, reason=f"{path} returned non-JSON.", endpoint=path
+            )
             raise FootballDataAPIError(f"fotmob {path} returned non-JSON") from exc
         if not isinstance(body, dict):
             fotmob_health.request_failed(
                 status=None,
                 reason=f"{path} returned {type(body).__name__}, not an object.",
+                endpoint=path,
             )
             raise FootballDataAPIError(
                 f"fotmob {path} returned {type(body).__name__}, not an object"
             )
-        fotmob_health.request_succeeded()
+        fotmob_health.request_succeeded(endpoint=path)
         return body
 
 

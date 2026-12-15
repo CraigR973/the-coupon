@@ -59,10 +59,12 @@ from src.services.gameweek import (
 )
 from src.services.live_scores import poll_live_scores
 from src.services.notification_triggers import (
+    OutageAfterRecovery,
     announce_round_settled,
     deliver_prepared_fanout,
     notify_backup_failed,
     notify_discovery_silence,
+    notify_football_provider_recovered,
     notify_football_provider_trouble,
     notify_picks_open,
     record_prepared_fanout,
@@ -294,29 +296,44 @@ async def report_football_provider_health() -> bool:
     whichever job finishes first reports and the rest find nothing — one alert per
     episode rather than one per job.
 
+    Batch 269: it also collects what worked, which is what ends an outage. Returns whether
+    a push or a row went out: an outage opened or ended, or an unreachable row written.
+
     Swallows its own errors, like every other job here. An alert that fails to send must
     not turn a sweep that worked into a failed run; the ``log.warning`` in
     :meth:`FotMobHealth._raise_alert` has already recorded what happened either way.
     """
     alert = fotmob_health.take_alert()
-    if alert is None:
+    recovery = fotmob_health.take_recovery()
+    if alert is None and recovery is None:
         return False
     try:
         async with AsyncSessionLocal() as session:
-            raised = await notify_football_provider_trouble(session, alert)
+            raised = alert is not None and await notify_football_provider_trouble(session, alert)
+            after = (
+                await notify_football_provider_recovered(session, recovery)
+                if recovery is not None
+                else None
+            )
             await session.commit()
-        if raised:
+        if after is not None and after is not OutageAfterRecovery.still_open:
+            fotmob_health.mark_clear()
+        if alert is not None and raised:
             log.error(
-                "football provider degraded — admins alerted",
+                "football provider degraded — admins alerted"
+                if alert.loud
+                else "football provider degraded — recorded without a push",
                 trouble=str(alert.trouble),
                 detail=alert.detail,
             )
-        else:
+        elif alert is not None:
             log.warning(
-                "football provider still degraded — inside the alert cooldown",
+                "football provider still degraded — already reported",
                 trouble=str(alert.trouble),
             )
-        return raised
+        if after is OutageAfterRecovery.closed:
+            log.warning("football provider recovered — admins told")
+        return raised or after is OutageAfterRecovery.closed
     except Exception:
         log.exception("football provider alert failed")
         return False

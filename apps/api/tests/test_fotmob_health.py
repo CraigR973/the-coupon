@@ -13,8 +13,11 @@ Saturday and reads like all the others. So roughly half of what follows asserts 
 from __future__ import annotations
 
 import os
+import uuid
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -35,13 +38,18 @@ from src.services.fotmob import FotMobProvider
 from src.services.fotmob_health import (
     BLOCK_STATUSES,
     CONSECUTIVE_FAILURES_BEFORE_ALERT,
+    FotMobAlert,
     FotMobHealth,
+    FotMobRecovery,
     FotMobTrouble,
     fotmob_health,
 )
 from src.services.notification_triggers import (
-    FOOTBALL_PROVIDER_ALERT_COOLDOWN,
+    OUTAGE_KEY,
+    OutageAfterRecovery,
+    notify_football_provider_recovered,
     notify_football_provider_trouble,
+    open_football_outage,
 )
 from src.services.odds_provider import Slate
 from src.services.slate_verification import verify_slate
@@ -345,7 +353,7 @@ async def test_a_ten_minute_job_does_not_alert_every_ten_minutes(
 ) -> None:
     """A blocked source answers every request the same way, all afternoon.
 
-    Without the cooldown the first bad Saturday is a hundred identical pushes, which is
+    Without an outage the first bad Saturday is a hundred identical pushes, which is
     how an alert stops being read at all.
     """
     await _clear_degraded(session)
@@ -364,17 +372,13 @@ async def test_a_ten_minute_job_does_not_alert_every_ten_minutes(
     rows = await _degraded_rows(session)
     assert len(rows) == 1, "the second alert must not have written a second row"
 
-    # ...and the silence ends when the cooldown does.
-    rows[0].timestamp = (
-        datetime.now(UTC).replace(tzinfo=None)
-        - FOOTBALL_PROVIDER_ALERT_COOLDOWN
-        - timedelta(minutes=1)
-    )
+    # ...and it is still silent after Batch 101's hour: an outage pushes once (Batch 269).
+    rows[0].timestamp = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=1, minutes=1)
     await session.commit()
-    assert await notify_football_provider_trouble(session, second) is True
+    assert await notify_football_provider_trouble(session, second) is False
     await session.commit()
 
-    assert len(await _degraded_rows(session)) == 2
+    assert len(await _degraded_rows(session)) == 1
 
     await _clear_degraded(session)
 
@@ -453,3 +457,351 @@ async def test_a_live_scores_run_with_no_provider_still_reports() -> None:
         assert await run_live_scores() is True
 
     assert notify.await_count == 1
+
+
+# ── One push per outage, and one when it ends (Batch 269) ──────────────────────
+#
+# Batch 101's hour-long cooldown pushed 113 times from 2 to 9 Dec 2026, for one outage.
+
+LEAGUES = "/api/data/leagues"
+CATALOGUE = "/api/data/allLeagues"
+
+REFUSED = FotMobAlert(
+    trouble=FotMobTrouble.blocked,
+    detail=f"FotMob answered 401. {LEAGUES} returned 401.",
+    endpoint=LEAGUES,
+)
+UNCHECKED = FotMobAlert(
+    trouble=FotMobTrouble.blind_cross_check,
+    detail="None of the 313 fixtures on the card could be checked.",
+)
+UNREACHABLE = FotMobAlert(trouble=FotMobTrouble.unreachable, detail="5 consecutive failures")
+
+
+def _answered(*reads: tuple[str, str | None], checked: bool = False) -> FotMobRecovery:
+    return FotMobRecovery(answered=frozenset(reads), cross_check_verified=checked)
+
+
+def test_a_refusal_ends_only_when_what_refused_answers() -> None:
+    """A source that refuses one path and serves another is still refusing.
+
+    Closing on the other path would reopen on the next refusal: a push each way, every run.
+    """
+
+    def ends(recovery: FotMobRecovery) -> bool:
+        return recovery.ends(FotMobTrouble.blocked, source="FotMob", endpoint=LEAGUES)
+
+    assert ends(_answered(("FotMob", CATALOGUE))) is False
+    assert ends(_answered(("FotMob", CATALOGUE), checked=True)) is False
+    assert ends(_answered(("FotMob", LEAGUES))) is True
+    assert (
+        ends(_answered(("TheSportsDB", "/lookuptable.php"))) is True
+    ), "another source answering is the football data back"
+
+
+def test_an_unchecked_card_ends_only_on_a_verified_cross_check() -> None:
+    """A source can answer 200 and carry none of the card, so a working read is not enough."""
+    read = _answered(("FotMob", LEAGUES))
+    checked = _answered(("FotMob", LEAGUES), checked=True)
+
+    assert read.ends(FotMobTrouble.blind_cross_check, source=None, endpoint=None) is False
+    assert checked.ends(FotMobTrouble.blind_cross_check, source=None, endpoint=None) is True
+
+
+def test_a_refusal_names_the_outage_over_the_unchecked_card_it_causes() -> None:
+    """9 Dec 2026: the block left 0 of 313 fixtures checked. The block is the news."""
+    health = _health()
+    health.request_failed(status=401, reason=f"{LEAGUES} returned 401.", endpoint=LEAGUES)
+    health.cross_check_saw_nothing(starts_on=SATURDAY, fixtures=313)
+
+    alert = health.take_alert()
+    assert alert is not None and alert.trouble is FotMobTrouble.blocked
+    assert alert.source == "FotMob" and alert.endpoint == LEAGUES
+
+
+def test_a_window_that_refused_and_answered_has_not_recovered() -> None:
+    """A run in which the source refused and answered is still an outage."""
+    health = _health()
+    health.request_succeeded(endpoint=CATALOGUE)
+    health.request_failed(status=401, reason=f"{LEAGUES} returned 401.", endpoint=LEAGUES)
+    health.request_succeeded(endpoint=LEAGUES)
+
+    assert health.take_alert() is not None
+    assert health.take_recovery() is None
+
+    health.request_succeeded(endpoint=LEAGUES)
+    assert health.take_recovery() == _answered(("FotMob", LEAGUES))
+    assert health.take_recovery() is None, "collecting clears it"
+
+
+def test_a_process_that_knows_nothing_is_open_stops_asking() -> None:
+    """A fresh process asks once, because it may have started mid-outage; then not again."""
+    health = _health()
+    health.request_succeeded(endpoint=LEAGUES)
+    assert health.take_recovery() is not None
+
+    health.mark_clear()
+    health.request_succeeded(endpoint=LEAGUES)
+    assert health.take_recovery() is None
+
+    health.cross_check_saw_nothing(starts_on=SATURDAY, fixtures=3)
+    health.take_alert()
+    health.take_recovery()
+    health.request_succeeded(endpoint=LEAGUES)
+    assert health.take_recovery() is not None, "something loud means asking again"
+
+
+async def test_the_adapter_names_the_endpoint_it_read() -> None:
+    """A refusal ends when the endpoint that refused answers, so the adapter says which."""
+    refusing = _provider(lambda request: httpx.Response(401, json={"error": "unauthorised"}))
+    try:
+        with pytest.raises(FootballDataAPIError):
+            await refusing.fetch_table(NL_NORTH, 2026)
+    finally:
+        await refusing.close()
+    alert = fotmob_health.take_alert()
+    assert alert is not None and alert.endpoint == LEAGUES
+    assert fotmob_health.take_recovery() is None
+
+    answering = _provider(lambda request: httpx.Response(200, json={}))
+    try:
+        await answering.fetch_table(NL_NORTH, 2026)
+    finally:
+        await answering.close()
+    assert fotmob_health.take_recovery() == _answered(("FotMob", LEAGUES))
+
+
+async def test_a_checked_fixture_is_what_ends_an_unchecked_card() -> None:
+    """One fixture checked is a working cross-check; none is not."""
+    checkable = slate_fixture("Rangers", "St Mirren", event_id="1")
+    unknown = slate_fixture("Ballymena", "Glenavon", event_id="2", competition=("ni-1", "NI - 1"))
+
+    await verify_slate(
+        Slate(starts_on=SATURDAY, fixtures=[checkable, unknown]),
+        StubFootball({PREMIERSHIP[0]: [state("Rangers", "St Mirren")]}),
+    )
+    assert fotmob_health.take_recovery() == _answered(checked=True)
+
+    await verify_slate(
+        Slate(starts_on=SATURDAY, fixtures=[unknown]),
+        StubFootball({PREMIERSHIP[0]: [state("Rangers", "St Mirren")]}),
+    )
+    assert fotmob_health.take_recovery() is None
+
+
+@dataclass
+class _Outages:
+    session: AsyncSession
+    #: ``send_notification``, once per site admin per push.
+    send: AsyncMock
+
+    def pushed(self) -> list[tuple[str, str]]:
+        return [(call.args[2], call.args[3]) for call in self.send.await_args_list]
+
+
+@pytest_asyncio.fixture
+async def outages() -> AsyncIterator[_Outages]:
+    """One site admin, the pushes they get, and no football rows before or after."""
+    admin = SimpleNamespace(id=uuid.uuid4(), timezone="Europe/London")
+    async with AsyncSessionLocal() as session:
+        await _clear_degraded(session)
+        with (
+            patch(
+                "src.services.notification_triggers._admin_players",
+                new=AsyncMock(return_value=[admin]),
+            ),
+            patch(
+                "src.services.notification_triggers.send_notification",
+                new=AsyncMock(return_value=1),
+            ) as send,
+        ):
+            try:
+                yield _Outages(session=session, send=send)
+            finally:
+                await session.rollback()
+                await _clear_degraded(session)
+
+
+@_needs_db
+async def test_an_outage_pushes_once_and_once_more_when_it_ends(outages: _Outages) -> None:
+    """Two pushes for a week of refusals and unchecked cards, not 113."""
+    session = outages.session
+    assert await notify_football_provider_trouble(session, REFUSED) is True
+    await session.commit()
+    for alert in (REFUSED, UNCHECKED, REFUSED):
+        assert await notify_football_provider_trouble(session, alert) is False
+        await session.commit()
+
+    (opened,) = await _degraded_rows(session)
+    opened.timestamp -= timedelta(days=6, hours=14)
+    await session.commit()
+    assert await notify_football_provider_trouble(session, REFUSED) is False
+    await session.commit()
+
+    back = _answered(("FotMob", LEAGUES))
+    assert await notify_football_provider_recovered(session, back) is OutageAfterRecovery.closed
+    await session.commit()
+    assert await notify_football_provider_recovered(session, back) is (
+        OutageAfterRecovery.none_open
+    )
+    await session.commit()
+
+    assert outages.pushed() == [
+        ("Football data source refused", REFUSED.detail),
+        ("Football data is back", "FotMob answers again, after 6 days 14 hours."),
+    ]
+    rows = await _degraded_rows(session)
+    assert sorted(row.changes[OUTAGE_KEY] for row in rows if row.changes) == [
+        "closed",
+        "opened",
+    ]
+    assert await open_football_outage(session) is None
+
+
+@_needs_db
+async def test_the_next_refusal_after_the_end_is_a_new_outage(outages: _Outages) -> None:
+    """Ended means ended: the next refusal is news again."""
+    session = outages.session
+    assert await notify_football_provider_trouble(session, REFUSED) is True
+    await session.commit()
+    back = _answered(("FotMob", LEAGUES))
+    assert await notify_football_provider_recovered(session, back) is OutageAfterRecovery.closed
+    await session.commit()
+    assert await notify_football_provider_trouble(session, REFUSED) is True
+    await session.commit()
+
+    assert [title for title, _ in outages.pushed()] == [
+        "Football data source refused",
+        "Football data is back",
+        "Football data source refused",
+    ]
+
+
+@_needs_db
+async def test_another_path_answering_does_not_end_a_refusal(outages: _Outages) -> None:
+    """FotMob's catalogue answering while its league reads are refused is no recovery."""
+    session = outages.session
+    assert await notify_football_provider_trouble(session, REFUSED) is True
+    await session.commit()
+
+    catalogue = _answered(("FotMob", CATALOGUE))
+    assert await notify_football_provider_recovered(session, catalogue) is (
+        OutageAfterRecovery.still_open
+    )
+    await session.commit()
+
+    assert len(outages.pushed()) == 1
+    outage = await open_football_outage(session)
+    assert outage is not None and outage.endpoint == LEAGUES
+
+
+@_needs_db
+async def test_another_source_answering_ends_a_refusal(outages: _Outages) -> None:
+    """The next adapter needs no alert of its own: its first read ends FotMob's outage."""
+    session = outages.session
+    assert await notify_football_provider_trouble(session, REFUSED) is True
+    await session.commit()
+
+    other = _answered(("TheSportsDB", "/lookuptable.php"))
+    assert await notify_football_provider_recovered(session, other) is OutageAfterRecovery.closed
+    await session.commit()
+
+    title, body = outages.pushed()[-1]
+    assert title == "Football data is back"
+    assert body.startswith("TheSportsDB is answering, ") and body.endswith(" after FotMob refused.")
+
+
+@_needs_db
+async def test_an_unchecked_card_ends_on_a_checked_one_not_a_read(outages: _Outages) -> None:
+    """A source that answers but carries none of the card has not recovered."""
+    session = outages.session
+    assert await notify_football_provider_trouble(session, UNCHECKED) is True
+    await session.commit()
+
+    read = _answered(("FotMob", LEAGUES))
+    assert await notify_football_provider_recovered(session, read) is (
+        OutageAfterRecovery.still_open
+    )
+    await session.commit()
+    checked = _answered(("FotMob", LEAGUES), checked=True)
+    assert await notify_football_provider_recovered(session, checked) is (
+        OutageAfterRecovery.closed
+    )
+    await session.commit()
+
+    assert outages.pushed() == [
+        ("Fixtures went unchecked before lock", UNCHECKED.detail),
+        ("Football data is back", "Fixtures are being checked before lock again, after 1 minute."),
+    ]
+
+
+@_needs_db
+async def test_unreachable_never_pushes_and_opens_no_outage(outages: _Outages) -> None:
+    """Sustained failure is a row for Monday, not a push, and the next refusal still pushes."""
+    session = outages.session
+    assert await notify_football_provider_trouble(session, UNREACHABLE) is True
+    await session.commit()
+    assert await notify_football_provider_trouble(session, UNREACHABLE) is False
+    await session.commit()
+
+    assert outages.pushed() == []
+    assert await open_football_outage(session) is None
+    assert await notify_football_provider_trouble(session, REFUSED) is True
+    await session.commit()
+    assert len(outages.pushed()) == 1
+
+
+@_needs_db
+async def test_rows_from_before_outages_hold_none_open(outages: _Outages) -> None:
+    """Production keeps Batch 101's 113 rows. They must not silence the first real outage."""
+    session = outages.session
+    session.add(
+        AuditLog(
+            actor_id=None,
+            actor_type=ActorType.system,
+            action_type=ActionType.football_provider_degraded,
+            target_table="",
+            target_id=None,
+            changes={"trouble": "blocked", "detail": "FotMob answered 401."},
+        )
+    )
+    await session.commit()
+
+    assert await open_football_outage(session) is None
+    assert await notify_football_provider_trouble(session, REFUSED) is True
+    await session.commit()
+    assert len(outages.pushed()) == 1
+
+
+@_needs_db
+async def test_a_restart_mid_outage_neither_pushes_again_nor_misses_the_end(
+    outages: _Outages,
+) -> None:
+    """The outage lives in the database, so a redeploy is just another process reading it."""
+    fotmob_health.request_failed(status=401, reason=f"{LEAGUES} returned 401.", endpoint=LEAGUES)
+    assert await report_football_provider_health() is True
+
+    fotmob_health.reset()  # the redeploy
+    fotmob_health.request_failed(status=401, reason=f"{LEAGUES} returned 401.", endpoint=LEAGUES)
+    assert await report_football_provider_health() is False
+
+    fotmob_health.reset()  # and the next one
+    fotmob_health.request_succeeded(endpoint=LEAGUES)
+    assert await report_football_provider_health() is True
+
+    assert [title for title, _ in outages.pushed()] == [
+        "Football data source refused",
+        "Football data is back",
+    ]
+
+
+@_needs_db
+async def test_a_healthy_process_asks_the_database_once(outages: _Outages) -> None:
+    """The ten-minute job must not pay for a session on every healthy run."""
+    fotmob_health.request_succeeded(endpoint=LEAGUES)
+    assert await report_football_provider_health() is False
+
+    fotmob_health.request_succeeded(endpoint=LEAGUES)
+    with patch("src.scheduler.AsyncSessionLocal", side_effect=AssertionError("opened a session")):
+        assert await report_football_provider_health() is False
+    assert outages.pushed() == []

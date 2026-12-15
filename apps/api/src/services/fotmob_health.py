@@ -36,10 +36,25 @@ however healthy the individual requests looked.
 re-accumulates within one sweep, because a block answers every request and a dead source
 fails every one. Batch 99 moved counters to Postgres where a reset *hands something back*
 — attempts an attacker would otherwise have spent. Here a reset costs at most one sweep's
-worth of delay before the same alert fires again. What is durable is the alert itself:
-:data:`~src.models.notification.ActionType.football_provider_degraded` rows are the
-record, and the cooldown that stops a ten-minute job pushing every ten minutes reads
-them, not this.
+worth of delay before the same alert is raised again. What is durable is the outage:
+:data:`~src.models.notification.ActionType.football_provider_degraded` rows open and
+close it, and they are what stops a ten-minute job pushing every ten minutes, not this.
+
+**One push per outage, and one when it ends.** Batch 269. Batch 101 silenced a repeat for
+an hour at a time, so a source that stayed refused pushed every hour: 113 times from 2 to
+9 Dec 2026. Now the first loud alert opens an outage and nothing more is pushed until a
+read shows it is over, which pushes once more. What ends it depends on what opened it:
+
+* **A refusal ends when what refused answers**: the same endpoint, or any read from
+  another source, because then the product has its football data again. A source that
+  refuses one path and serves another is still refusing; closing on the other path would
+  reopen on the next refusal, a push each way, every run.
+* **An unchecked card ends when a cross-check verifies a fixture.** A source can answer
+  ``200`` and carry none of the card, so a working read is not enough.
+* **Nothing ends in a window that was also loud.** A run in which the source refused and
+  answered is still an outage.
+
+Every adapter reports here under its own name, so the next one needs no alert of its own.
 """
 
 from __future__ import annotations
@@ -61,6 +76,10 @@ BLOCK_STATUSES = frozenset({401, 403, 451})
 #: run; nothing short of five in a row without a single success does.
 CONSECUTIVE_FAILURES_BEFORE_ALERT = 5
 
+#: Who answered or refused when an adapter does not say. FotMob is the one Batch 101
+#: instrumented; any other adapter names itself.
+DEFAULT_SOURCE = "FotMob"
+
 
 class FotMobTrouble(StrEnum):
     """What kind of trouble, because the answer changes what the owner should do."""
@@ -73,16 +92,29 @@ class FotMobTrouble(StrEnum):
     blind_cross_check = "blind_cross_check"
 
 
+#: Which trouble names an outage when more than one is pending: the cause before the
+#: symptom. A refused source also leaves the cross-check with nothing to check (9 Dec 2026:
+#: 0 of 313 fixtures), and the refusal is the one the owner has to act on.
+_SEVERITY = {
+    FotMobTrouble.unreachable: 0,
+    FotMobTrouble.blind_cross_check: 1,
+    FotMobTrouble.blocked: 2,
+}
+
+
 @dataclass(frozen=True)
 class FotMobAlert:
     """One thing worth telling somebody, with enough detail to act on it."""
 
     trouble: FotMobTrouble
     detail: str
+    #: Who refused, and on which endpoint: a refusal ends when that endpoint answers.
+    source: str = DEFAULT_SOURCE
+    endpoint: str | None = None
 
     @property
     def loud(self) -> bool:
-        """Whether this reaches an admin's phone on the short cooldown.
+        """Whether this opens an outage, which pushes to the site admins once.
 
         A block is the decision the owner asked to be told about, and a blind cross-check
         is a card that may be carrying fixtures nobody checked. Sustained unreachability
@@ -99,43 +131,96 @@ class FotMobAlert:
         }[self.trouble]
 
 
-class FotMobHealth:
-    """Consecutive-failure state for one process, and the alert it has decided to raise.
+@dataclass(frozen=True)
+class FotMobRecovery:
+    """What worked since the last collection, in a window with nothing loud. Batch 269."""
 
-    Not a metric — it answers exactly one question, "should somebody be told", and holds
-    the answer until a caller with a database session comes to collect it.
+    #: ``(source, endpoint)`` for every read that answered.
+    answered: frozenset[tuple[str, str | None]]
+    #: Whether a cross-check verified at least one fixture.
+    cross_check_verified: bool
+
+    def ends(self, trouble: FotMobTrouble, *, source: str | None, endpoint: str | None) -> bool:
+        """Whether this ends an outage that ``trouble`` from ``source``'s ``endpoint`` opened.
+
+        A refusal ends when that endpoint answers, or when another source does. One
+        recorded without an endpoint ends on any read from its source. An unchecked card
+        ends only on a cross-check that verified something.
+        """
+        if trouble is FotMobTrouble.blind_cross_check:
+            return self.cross_check_verified
+        return any(
+            answered_source != source or endpoint is None or answered_endpoint == endpoint
+            for answered_source, answered_endpoint in self.answered
+        )
+
+
+class FotMobHealth:
+    """Consecutive-failure state for one process, and what it has to report.
+
+    Not a metric — it answers two questions, "should somebody be told" and "is it over",
+    and holds the answers until a caller with a database session comes to collect them.
     """
 
     def __init__(self) -> None:
         self._consecutive_failures = 0
         self._pending: FotMobAlert | None = None
+        self._answered: set[tuple[str, str | None]] = set()
+        self._cross_check_verified = False
+        self._loud_since_collected = False
+        self._known_clear = False
 
     def reset(self) -> None:
         """Forget everything. What a restart does, and what tests need between them."""
         self._consecutive_failures = 0
         self._pending = None
+        self._answered = set()
+        self._cross_check_verified = False
+        self._loud_since_collected = False
+        self._known_clear = False
 
     @property
     def consecutive_failures(self) -> int:
         return self._consecutive_failures
 
-    def request_succeeded(self) -> None:
+    def request_succeeded(
+        self, *, source: str = DEFAULT_SOURCE, endpoint: str | None = None
+    ) -> None:
         self._consecutive_failures = 0
+        self._answered.add((source, endpoint))
 
-    def request_failed(self, *, status: int | None, reason: str) -> None:
+    def request_failed(
+        self,
+        *,
+        status: int | None,
+        reason: str,
+        source: str = DEFAULT_SOURCE,
+        endpoint: str | None = None,
+    ) -> None:
         """Record one failed call. Raises nothing — the caller is already raising."""
         if status in BLOCK_STATUSES:
             self._consecutive_failures = 0
             self._raise_alert(
-                FotMobTrouble.blocked,
-                f"FotMob answered {status}. {reason}",
+                FotMobAlert(
+                    trouble=FotMobTrouble.blocked,
+                    detail=f"{source} answered {status}. {reason}",
+                    source=source,
+                    endpoint=endpoint,
+                )
             )
             return
         self._consecutive_failures += 1
         if self._consecutive_failures >= CONSECUTIVE_FAILURES_BEFORE_ALERT:
             self._raise_alert(
-                FotMobTrouble.unreachable,
-                f"{self._consecutive_failures} consecutive failures, most recently: {reason}",
+                FotMobAlert(
+                    trouble=FotMobTrouble.unreachable,
+                    detail=(
+                        f"{self._consecutive_failures} consecutive failures, "
+                        f"most recently: {reason}"
+                    ),
+                    source=source,
+                    endpoint=endpoint,
+                )
             )
 
     def cross_check_saw_nothing(self, *, starts_on: date, fixtures: int) -> None:
@@ -147,28 +232,75 @@ class FotMobHealth:
         unverified without a single failed request.
         """
         self._raise_alert(
-            FotMobTrouble.blind_cross_check,
-            f"None of the {fixtures} fixtures on the {starts_on} card could be checked "
-            "against the football data source, so the void cross-check had no opinion "
-            "on any of them.",
+            FotMobAlert(
+                trouble=FotMobTrouble.blind_cross_check,
+                detail=(
+                    f"None of the {fixtures} fixtures on the {starts_on} card could be "
+                    "checked against the football data source, so the void cross-check "
+                    "had no opinion on any of them."
+                ),
+            )
         )
 
-    def _raise_alert(self, trouble: FotMobTrouble, detail: str) -> None:
+    def cross_check_verified(self) -> None:
+        """A non-empty slate with at least one fixture checked. Batch 269.
+
+        Called by :func:`~src.services.slate_verification.verify_slate` and nowhere else.
+        It is the only thing that ends an unchecked-card outage.
+        """
+        self._cross_check_verified = True
+
+    def _raise_alert(self, candidate: FotMobAlert) -> None:
         """Keep the more serious of what is already pending and what has just happened.
 
         A collector may not arrive for ten minutes, and in that time a block should not be
-        overwritten by a run of ordinary failures that followed it.
+        overwritten by a run of ordinary failures that followed it, nor by the unchecked
+        card it caused.
         """
-        candidate = FotMobAlert(trouble=trouble, detail=detail)
-        if self._pending is not None and self._pending.loud and not candidate.loud:
+        if candidate.loud:
+            self._loud_since_collected = True
+            self._known_clear = False
+        pending = self._pending
+        if pending is not None and _SEVERITY[pending.trouble] > _SEVERITY[candidate.trouble]:
             return
-        log.warning("fotmob trouble", trouble=str(trouble), detail=detail)
+        log.warning(
+            "fotmob trouble",
+            trouble=str(candidate.trouble),
+            source=candidate.source,
+            detail=candidate.detail,
+        )
         self._pending = candidate
 
     def take_alert(self) -> FotMobAlert | None:
         """The pending alert, cleared. Collected once, by whoever has a session."""
         alert, self._pending = self._pending, None
         return alert
+
+    def take_recovery(self) -> FotMobRecovery | None:
+        """What worked since the last collection, if it could end an outage. Batch 269.
+
+        ``None`` when nothing worked, when something loud happened in the same window (a
+        source that refused and answered is still refusing), and when this process already
+        knows no outage is open, so a healthy run opens no session. Collecting clears it.
+        """
+        answered = frozenset(self._answered)
+        verified = self._cross_check_verified
+        loud = self._loud_since_collected
+        self._answered = set()
+        self._cross_check_verified = False
+        self._loud_since_collected = False
+        if loud or self._known_clear or not (answered or verified):
+            return None
+        return FotMobRecovery(answered=answered, cross_check_verified=verified)
+
+    def mark_clear(self) -> None:
+        """A collection found no outage open. Batch 269.
+
+        Working reads stop costing a session until something loud happens. A restart
+        forgets this, which is what lets the first read after one end an outage that an
+        earlier process opened.
+        """
+        self._known_clear = True
 
 
 #: One per process, alongside ``football_session``'s single client. Reset by

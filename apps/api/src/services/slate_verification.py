@@ -181,6 +181,10 @@ async def verify_slate(slate: Slate, football: FootballDataProvider | None) -> t
         fotmob_health.cross_check_saw_nothing(
             starts_on=slate.starts_on, fixtures=len(slate.fixtures)
         )
+    else:
+        # Batch 269. The only thing that ends a "fixtures went unchecked" outage: a source
+        # answering is not the same as a card it could check.
+        fotmob_health.cross_check_verified()
 
     if not voided:
         return slate, 0

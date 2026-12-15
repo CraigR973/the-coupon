@@ -12,10 +12,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from enum import StrEnum
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import structlog
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.fixture import Fixture
@@ -27,7 +28,7 @@ from src.models.profile import Profile, UserRole
 from src.rate_limit import consume_durable_limit
 from src.services.discovery_health import DiscoveryHealth
 from src.services.dues import format_pence, owed_to_pick
-from src.services.fotmob_health import FotMobAlert
+from src.services.fotmob_health import FotMobAlert, FotMobRecovery, FotMobTrouble
 from src.services.gameweek import (
     NotificationTarget,
     RoundProgress,
@@ -109,39 +110,132 @@ async def notify_member_joined(
         )
 
 
-#: How long one football-provider alert silences the next. A blocked source answers every
-#: request the same way and the live-scores job runs every ten minutes, so without this the
-#: first bad Saturday is a hundred identical pushes. The loud cases get the shorter window
-#: because they are the ones where being told again an hour later is still useful.
-FOOTBALL_PROVIDER_ALERT_COOLDOWN = timedelta(hours=1)
+#: How long one "unreachable" row silences the next. Unreachable never pushes and opens no
+#: outage: it is a real signal but not one that needs somebody's Saturday afternoon, so it
+#: leaves a row at most every six hours for whoever looks on Monday.
 FOOTBALL_PROVIDER_QUIET_COOLDOWN = timedelta(hours=6)
+
+#: The ``changes`` key that makes a ``football_provider_degraded`` row part of an outage's
+#: record, ``"opened"`` or ``"closed"``. Batch 269. Rows written before it carry no such
+#: key, so they neither open an outage nor close one.
+OUTAGE_KEY = "outage"
+
+#: Serialises opening and closing an outage. Railway runs one replica, but two containers
+#: overlap during a redeploy and both run the scheduler, and without this both could read
+#: "no outage" and both push. Arbitrary constant, unique among this app's advisory locks.
+_OUTAGE_LOCK_KEY = 930269
+
+
+@dataclass(frozen=True)
+class FootballOutage:
+    """The outage still open: what opened it, and when. Batch 269."""
+
+    trouble: FotMobTrouble
+    source: str | None
+    endpoint: str | None
+    opened_at: datetime
+
+
+class OutageAfterRecovery(StrEnum):
+    """What a recovery left behind, so its caller knows whether to keep checking."""
+
+    #: It ended the open outage, and the site admins were told.
+    closed = "closed"
+    #: There was no outage to end.
+    none_open = "none_open"
+    #: An outage is open and this did not end it.
+    still_open = "still_open"
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def _how_long(span: timedelta) -> str:
+    """``2 days 14 hours``, ``3 hours 5 minutes``, ``1 minute``: the largest two units."""
+
+    def unit(count: int, name: str) -> str:
+        return f"{count} {name}" if count == 1 else f"{count} {name}s"
+
+    minutes = max(1, int(span.total_seconds() // 60))
+    days, minutes = divmod(minutes, 24 * 60)
+    hours, minutes = divmod(minutes, 60)
+    if days:
+        return unit(days, "day") + (f" {unit(hours, 'hour')}" if hours else "")
+    if hours:
+        return unit(hours, "hour") + (f" {unit(minutes, 'minute')}" if minutes else "")
+    return unit(minutes, "minute")
+
+
+async def _lock_football_outages(session: AsyncSession) -> None:
+    await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _OUTAGE_LOCK_KEY})
+
+
+async def open_football_outage(session: AsyncSession) -> FootballOutage | None:
+    """The outage still open, if any: whatever the newest opening or closing row says."""
+    row = (
+        await session.execute(
+            select(AuditLog.changes, AuditLog.timestamp)
+            .where(
+                AuditLog.action_type == ActionType.football_provider_degraded,
+                AuditLog.changes[OUTAGE_KEY].astext.in_(("opened", "closed")),
+            )
+            .order_by(AuditLog.timestamp.desc())
+            .limit(1)
+        )
+    ).one_or_none()
+    changes = (row.changes if row is not None else None) or {}
+    if row is None or changes.get(OUTAGE_KEY) != "opened":
+        return None
+    return FootballOutage(
+        trouble=FotMobTrouble(changes["trouble"]),
+        source=changes.get("source"),
+        endpoint=changes.get("endpoint"),
+        opened_at=row.timestamp,
+    )
 
 
 async def notify_football_provider_trouble(session: AsyncSession, alert: FotMobAlert) -> bool:
-    """Record that the football data source has bitten, and tell the admins. Batch 101.
+    """Record that the football data source has bitten, and tell the admins once. Batch 101.
 
-    Returns whether anything was written — ``False`` means an identical-enough alert is
-    still inside its cooldown, which is the normal answer during an outage rather than a
-    failure. The caller logs either way; this decides only whether to make a noise.
+    Returns whether anything was written. ``False`` is the normal answer during an outage
+    rather than a failure: a loud alert while one is open adds nothing, however long it
+    lasts (Batch 269), and an unreachable one inside its quiet cooldown adds nothing. The
+    caller logs either way; this decides only whether to make a noise.
 
-    The row goes down *with* the push and not instead of it. The push is what reaches a
-    person on the day; the row is what is still there on Monday when somebody asks how
-    long this has been happening, and it is what the cooldown above reads — so the
-    silence survives a redeploy, which an in-process timer would not.
+    A loud alert opens an outage: one row and one push to the site admins. The row goes
+    down *with* the push and not instead of it. The push is what reaches a person on the
+    day; the row is what is still there on Monday when somebody asks how long this has
+    been happening, and it is what keeps the next alert quiet, so the silence survives a
+    redeploy, which an in-process flag would not.
     """
-    cooldown = FOOTBALL_PROVIDER_ALERT_COOLDOWN if alert.loud else FOOTBALL_PROVIDER_QUIET_COOLDOWN
-    since = datetime.now(UTC).replace(tzinfo=None) - cooldown
-    recent = await session.execute(
-        select(AuditLog.id)
-        .where(
-            AuditLog.action_type == ActionType.football_provider_degraded,
-            AuditLog.timestamp >= since,
+    if not alert.loud:
+        since = _utc_now() - FOOTBALL_PROVIDER_QUIET_COOLDOWN
+        recent = await session.execute(
+            select(AuditLog.id)
+            .where(
+                AuditLog.action_type == ActionType.football_provider_degraded,
+                AuditLog.timestamp >= since,
+            )
+            .limit(1)
         )
-        .limit(1)
-    )
-    if recent.scalar_one_or_none() is not None:
-        return False
+        if recent.scalar_one_or_none() is not None:
+            return False
+        session.add(
+            AuditLog(
+                actor_id=None,
+                actor_type=ActorType.system,
+                action_type=ActionType.football_provider_degraded,
+                target_table="",
+                target_id=None,
+                changes={"trouble": str(alert.trouble), "detail": alert.detail},
+            )
+        )
+        return True
 
+    await _lock_football_outages(session)
+    if await open_football_outage(session) is not None:
+        return False
     session.add(
         AuditLog(
             actor_id=None,
@@ -149,19 +243,86 @@ async def notify_football_provider_trouble(session: AsyncSession, alert: FotMobA
             action_type=ActionType.football_provider_degraded,
             target_table="",
             target_id=None,
-            changes={"trouble": str(alert.trouble), "detail": alert.detail},
+            changes={
+                "trouble": str(alert.trouble),
+                "detail": alert.detail,
+                "source": alert.source,
+                "endpoint": alert.endpoint,
+                OUTAGE_KEY: "opened",
+            },
+            # Read after the lock, not the transaction's start: the newest row decides
+            # whether an outage is open, so a row must not be dated before one it follows.
+            timestamp=_utc_now(),
         )
     )
-    if alert.loud:
-        for admin in await _admin_players(session):
-            await send_notification(
-                session,
-                admin.id,
-                alert.title,
-                alert.detail,
-                timezone_name=admin.timezone,
-            )
+    for admin in await _admin_players(session):
+        await send_notification(
+            session,
+            admin.id,
+            alert.title,
+            alert.detail,
+            timezone_name=admin.timezone,
+        )
     return True
+
+
+def _back_detail(outage: FootballOutage, recovery: FotMobRecovery, span: timedelta) -> str:
+    how_long = _how_long(span)
+    if outage.trouble is FotMobTrouble.blind_cross_check:
+        return f"Fixtures are being checked before lock again, after {how_long}."
+    refused = outage.source or "The football data source"
+    others = sorted({source for source, _ in recovery.answered if source != outage.source})
+    itself = any(
+        source == outage.source and (outage.endpoint is None or endpoint == outage.endpoint)
+        for source, endpoint in recovery.answered
+    )
+    if others and not itself:
+        return f"{others[0]} is answering, {how_long} after {refused} refused."
+    return f"{refused} answers again, after {how_long}."
+
+
+async def notify_football_provider_recovered(
+    session: AsyncSession, recovery: FotMobRecovery
+) -> OutageAfterRecovery:
+    """End the open outage if this is the read that ends it, and tell the admins. Batch 269.
+
+    One row and one push, "Football data is back", saying how long it was out. What counts
+    as the end is :meth:`FotMobRecovery.ends`: the endpoint that refused answering, or
+    another source, or a cross-check that verified a fixture after an unchecked card.
+    """
+    await _lock_football_outages(session)
+    outage = await open_football_outage(session)
+    if outage is None:
+        return OutageAfterRecovery.none_open
+    if not recovery.ends(outage.trouble, source=outage.source, endpoint=outage.endpoint):
+        return OutageAfterRecovery.still_open
+    now = _utc_now()
+    detail = _back_detail(outage, recovery, now - outage.opened_at)
+    session.add(
+        AuditLog(
+            actor_id=None,
+            actor_type=ActorType.system,
+            action_type=ActionType.football_provider_degraded,
+            target_table="",
+            target_id=None,
+            changes={
+                "trouble": str(outage.trouble),
+                "detail": detail,
+                "opened_at": outage.opened_at.isoformat(),
+                OUTAGE_KEY: "closed",
+            },
+            timestamp=now,
+        )
+    )
+    for admin in await _admin_players(session):
+        await send_notification(
+            session,
+            admin.id,
+            "Football data is back",
+            detail,
+            timezone_name=admin.timezone,
+        )
+    return OutageAfterRecovery.closed
 
 
 #: How often the discovery-silence alarm may reach a phone while the condition holds.
