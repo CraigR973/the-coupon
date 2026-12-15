@@ -214,7 +214,13 @@ async def test_the_deployment_wide_read_is_the_newest_round_there_is(
         locks_at=datetime(2026, 9, 5, 13, 30),
         created_at=datetime(2026, 9, 4, 20, 21),
     )
-    newest = (await session.execute(select(func.max(Gameweek.created_at)))).scalar_one_or_none()
+    # The read counts legacy rounds (two-game weeks join it only with two games enabled,
+    # which this module never does), so the oracle is the newest legacy round there is.
+    newest = (
+        await session.execute(
+            select(func.max(Gameweek.created_at)).where(Gameweek.format == "legacy")
+        )
+    ).scalar_one_or_none()
     assert newest is not None
     # The gate's database holds every other suite's rows, and some of them are stamped
     # "now". Read from an instant after the newest one there is, so the arithmetic is a

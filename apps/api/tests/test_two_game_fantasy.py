@@ -222,14 +222,17 @@ async def fantasy(db_engine, monkeypatch):
     finally:
         await source.close()
         async with sessions() as db, db.begin():
+            # Every league players[0] created: this one and any additional_week(...,
+            # another_league=True) adds, which would otherwise stay enabled for later modules.
+            mine = select(League.id).where(League.created_by == players[0].id)
             await db.execute(
                 update(TwoGameRollout)
-                .where(TwoGameRollout.league_id == league.id)
+                .where(TwoGameRollout.league_id.in_(mine))
                 .values(enabled=False)
             )
             await db.execute(
                 update(League)
-                .where(League.id == league.id)
+                .where(League.created_by == players[0].id)
                 .values(deleted_at=datetime(2026, 12, 20))
             )
             await db.execute(

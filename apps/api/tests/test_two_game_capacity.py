@@ -173,6 +173,11 @@ async def test_two_large_cards_persist_queue_and_report_six_hour_coverage_failur
                 select(ProviderSnapshot).where(
                     ProviderSnapshot.key.like("quote:v1:%"),
                     ProviderSnapshot.payload["provider"].astext == source.source,
+                    # Only this test's own events: the worker prices every enabled league's
+                    # cards, and another module's league can hold these same windows.
+                    ProviderSnapshot.payload["odds"]["provider_event_id"].astext.like(
+                        f"{source.source}-%"
+                    ),
                 )
             )
         )
