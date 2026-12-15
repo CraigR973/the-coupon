@@ -3146,10 +3146,14 @@ of the exact lines, asked once per batch before its gate.
   went" opens it instead of the legacy Season list. Scope boundary: the new page and the
   links to it. **Web-only.**
 
-- [ ] **Batch 273 — The new football data source** — owner decision 5; after the source
-  comparison, the owner's choice and subscription, and the key sealed in Railway by the
-  owner. An adapter behind `FootballDataProvider` for the chosen source (possibly two
-  batches), feeding Batch 269's outage state, and a `FOOTBALL_DATA_PROVIDER` value for it.
+- [ ] **Batch 273 — The new football data source** — owner decision 5: **TheSportsDB**, the
+  Single Developer plan at $9 a month (the owner's choice, 15 Dec; the comparison is in
+  `.local/owner-list-2026-12-14/football-sources.md`). Built and tested before the
+  subscription; the owner subscribes and seals the key in Railway before the live check and
+  the switch-on. An adapter behind `FootballDataProvider` for TheSportsDB (possibly two
+  batches): tables, results, live scores, the postponement cross-check and season matches,
+  with club-name matching, feeding Batch 269's outage state, and a `FOOTBALL_DATA_PROVIDER`
+  value for it.
   Tested against recorded replies, never live calls. Scope boundary: the adapter and its
   setting. **API-only: `/ship-prod` owed;** production switches to it only on the owner's go
   after the release.

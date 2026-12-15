@@ -385,7 +385,8 @@ These are not batches; nothing here will happen unless the owner does it or auth
 
 Batches **267–275** come from the owner's decisions of 14 Dec (`docs/BUILD_PLAN.md`). 267, the
 phone shortlist, is live (14 Dec). Next: 241, then 268–270 and one `/ship-prod`; then 271–272 on
-the web; then 273–274 (a replacement football source), a `/ship-prod`, the switch-on and 275.
+the web; then 273–274 (TheSportsDB, the owner's choice of 15 Dec, subscribed before the live
+check), a `/ship-prod`, the switch-on and 275.
 211 waits for late January, after Monzo's re-approval; 230 stays deferred.
 
 Batches **237–241** are the first two-game week's fixes (owner, 24 Nov: all of 237, 238, 234,
