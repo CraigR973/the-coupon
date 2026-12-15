@@ -10795,3 +10795,23 @@ https://github.com/CraigR973/the-coupon/actions/runs/49590735968 PASS for `ce729
 
 **Next:** Batch 269, the football data alert pushes once per outage: its two changed assertions
 go to the owner first.
+
+## Gate maintenance — Batch 269 oracle approval
+**Commit:** `d781178` · owner-approved 15 Dec 2026 ("Approve all", 18:17:09 UTC) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/49613418764 failed as expected at the
+old-trusted-guard comparison (the commit changes `scripts/assert-quality-guardrails.sh`), as
+the approval commits for Batches 175, 235, 238, 243, 244, 245, 249, 259 and 264 did
+
+### Key facts for future sessions
+- Batch 269 may remove only the two oracle lines fingerprinted in the guard, both in
+  `test_a_ten_minute_job_does_not_alert_every_ten_minutes` in `test_fotmob_health.py`: the
+  hourly repeat's second push (`is True`) and its second audit row (`== 2`). They become
+  `is False` and `== 1`, because an outage now pushes once. Every other removed oracle stays
+  blocked.
+- The owner saw every changed line of that test (9 removed and 5 added, plus one import line
+  removed) on the approval page before this commit; the row quotes them.
+- Main's guard replayed on the 269 worktree: PASS, "owner-approved exact oracle replacements
+  applied".
+- No application code, API contract, database schema or production data changed.
+
+**Next:** Batch 269 from this attestation state.
