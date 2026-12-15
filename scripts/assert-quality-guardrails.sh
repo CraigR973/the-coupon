@@ -244,6 +244,11 @@ EOF
 apps/web/src/test/FootballPage.test.tsx|it('opens the first competition and leaves every other one collapsed', async () => {
 EOF
       ;;
+    269) cat <<'EOF'
+apps/api/tests/test_fotmob_health.py|assert await notify_football_provider_trouble(session, second) is True
+apps/api/tests/test_fotmob_health.py|assert len(await _degraded_rows(session)) == 2
+EOF
+      ;;
   esac
 }
 
@@ -271,6 +276,7 @@ approved_oracle_paths() {
     249) echo "apps/web/src/test/GroupCouponLayout.test.tsx apps/web/src/test/GroupRefreshFailure.test.tsx apps/web/src/test/FantasyPickSlip.test.tsx apps/web/src/test/FantasyWeekPage.test.tsx apps/web/e2e/two-game-group.spec.ts apps/web/e2e/two-game-fantasy.spec.ts" ;;
     259) echo "apps/web/src/test/FantasyPickSlip.test.tsx apps/web/src/test/GroupCouponLayout.test.tsx" ;;
     264) echo "apps/web/src/test/FootballPage.test.tsx" ;;
+    269) echo "apps/api/tests/test_fotmob_health.py" ;;
   esac
 }
 

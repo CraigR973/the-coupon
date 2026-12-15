@@ -3113,6 +3113,19 @@ of the exact lines, asked once per batch before its gate.
   hourly repeat; its changed lines need the owner's approval of the exact lines first. Scope
   boundary: the provider-health alert. **API-only: `/ship-prod` owed.**
 
+  **Oracle changes approved (owner, 15 Dec 2026, 18:17:09 UTC):** this batch may change only
+  these lines, sent to the owner in chat and approved ("Approve all"). In
+  `apps/api/tests/test_fotmob_health.py`,
+  `test_a_ten_minute_job_does_not_alert_every_ten_minutes` pinned Batch 101's hourly repeat:
+  after its row is backdated by an hour and a minute,
+  `assert await notify_football_provider_trouble(session, second) is True` becomes `is False`
+  and `assert len(await _degraded_rows(session)) == 2` becomes `== 1`: an outage pushes once,
+  not hourly. Its docstring's "the cooldown" becomes "an outage", its comment says why, the
+  five-line backdate becomes one line with `timedelta(hours=1, minutes=1)` in place of the
+  removed `FOOTBALL_PROVIDER_ALERT_COOLDOWN`, and that constant's import gives way to the new
+  tests' names. Everything else in the file is added: 16 new tests and their imports. No check
+  on money, picks, locks or results is removed or loosened.
+
 - [ ] **Batch 270 — Fantasy picks open to the league once the week locks, and one member's
   every week** — owner decision 2 (14 Dec). After the lock, the week's read carries each
   member's points, result and counts but never their fixtures, which Batch 252's test pins;
