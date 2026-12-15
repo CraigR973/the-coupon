@@ -11,6 +11,8 @@ from src.models.gameweek import Gameweek, GameweekFixture, GameweekStatus
 from src.models.league_membership import LeagueMembership
 from src.models.pick import Pick, PickMarket, PickOutcome, PickStatus
 from src.models.two_game import FantasyPick, MembershipInterval, TwoGame, TwoGameRollout
+from src.services import scoring
+from src.services.football_provider import season_for
 from src.services.scoring import standings
 from src.services.two_game_storage import london_utc
 from src.services.weekly_fees import bill_all
@@ -22,6 +24,14 @@ result_store = stores.result_store
 db_engine = stores.db_engine
 fantasy = entries.fantasy
 WEEK = entries.WEEK
+
+
+@pytest.fixture(autouse=True)
+def week_season_is_being_played(monkeypatch):
+    # Every round here is pinned to WEEK (21 Nov 2026), and the standings and profile
+    # read the season being played. From 1 July 2027 that is the next season, where
+    # all of this history reads as nought, so it is pinned to WEEK's season instead.
+    monkeypatch.setattr(scoring, "current_season", lambda: season_for(WEEK))
 
 
 async def legacy_round(f, weeks_ago):

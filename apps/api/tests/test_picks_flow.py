@@ -1126,7 +1126,13 @@ async def test_results_lists_only_settled_gameweeks_with_winner_and_outcome(
         await scoring.settle_gameweek(session, gameweek, settlements)
         await session.commit()
 
-    results = (await client.get(f"/api/v1/leagues/{slug}/results", headers=_auth(alice))).json()
+    results = (
+        await client.get(
+            f"/api/v1/leagues/{slug}/results",
+            params={"season": SAMPLE_SLATE_SEASON},
+            headers=_auth(alice),
+        )
+    ).json()
 
     assert [row["gameweek_id"] for row in results] == [str(older.id)]
     assert str(newer.id) not in {row["gameweek_id"] for row in results}
@@ -1171,7 +1177,7 @@ async def test_a_fifty_leg_price_survives_every_coupon_summary(
         )
         gameweek = Gameweek(
             league_id=league.id,
-            starts_on=SAMPLE_SATURDAY,
+            starts_on=same_weekday_in_current_season(SAMPLE_SATURDAY),
             number=1,
             status=GameweekStatus.settled,
             locks_at_utc=_now() - timedelta(hours=2),
@@ -1473,7 +1479,9 @@ async def test_profile_reports_this_leagues_record_and_settled_history(
     client, fake = client_and_fake
     async with AsyncSessionLocal() as session:
         (alice, bob), league = await _seed_league(session, ["alice", "bob"])
-        gameweek = await _open_sample_gameweek(session, fake, league)
+        gameweek = await _open_sample_gameweek(
+            session, fake, league, starts_on=same_weekday_in_current_season(SAMPLE_SATURDAY)
+        )
         fixtures = await _fixture_ids(session, gameweek.id)
     epl, sl2 = fixtures[SAMPLE_EPL_EVENT_ID], fixtures[SAMPLE_SL2_EVENT_ID]
     slug = league.slug
@@ -2096,10 +2104,14 @@ async def test_cross_league_summary_totals_points_and_breaks_them_down(
     client, fake = client_and_fake
     async with AsyncSessionLocal() as session:
         (alice, bob, carol), first = await _seed_league(session, ["alice", "bob", "carol"])
-        first_gw = await _open_sample_gameweek(session, fake, first)
+        first_gw = await _open_sample_gameweek(
+            session, fake, first, starts_on=same_weekday_in_current_season(SAMPLE_SATURDAY)
+        )
         first_fixtures = await _fixture_ids(session, first_gw.id)
         second = await _also_in(session, "Second", [alice, bob, carol])
-        second_gw = await _open_sample_gameweek(session, fake, second)
+        second_gw = await _open_sample_gameweek(
+            session, fake, second, starts_on=same_weekday_in_current_season(SAMPLE_SATURDAY)
+        )
         second_fixtures = await _fixture_ids(session, second_gw.id)
 
     # Alice wins in both leagues; the same fixture is claimable in each because
@@ -2149,7 +2161,9 @@ async def test_the_summary_averages_no_rank_across_leagues_of_different_sizes(
     client, fake = client_and_fake
     async with AsyncSessionLocal() as session:
         (alice, bob, carol), big = await _seed_league(session, ["alice", "bob", "carol"])
-        gameweek = await _open_sample_gameweek(session, fake, big)
+        gameweek = await _open_sample_gameweek(
+            session, fake, big, starts_on=same_weekday_in_current_season(SAMPLE_SATURDAY)
+        )
         fixtures = await _fixture_ids(session, gameweek.id)
         tiny = await _also_in(session, "Tiny", [alice, bob])
     epl = fixtures[SAMPLE_EPL_EVENT_ID]

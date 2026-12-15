@@ -55,6 +55,15 @@ def _settled_day(days_ago: int) -> date:
     return season_anchor(days_of_room=9) - timedelta(days=days_ago)
 
 
+def _yesterday() -> date:
+    """A settled round's date for the tests that read which round is current, not a figure.
+
+    `_settled_day` keeps a round inside the season, so in the first days of July it dates it
+    after today: past, or onto, the round those tests put six days ahead.
+    """
+    return date.today() - timedelta(days=1)
+
+
 def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
@@ -222,7 +231,7 @@ async def test_settled_week_survives_a_league_that_announces_no_opening(
     settled = await _round(
         session,
         league,
-        starts_on=_settled_day(1),
+        starts_on=_yesterday(),
         status=GameweekStatus.settled,
         locks_at=_now() - timedelta(days=1, hours=2),
         number=4,
@@ -352,7 +361,7 @@ async def test_the_next_opening_is_carried_while_the_current_round_is_settled(
     settled = await _round(
         session,
         league,
-        starts_on=_settled_day(1),
+        starts_on=_yesterday(),
         status=GameweekStatus.settled,
         locks_at=_now() - timedelta(days=2),
     )
