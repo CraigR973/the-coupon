@@ -3095,11 +3095,11 @@ of the exact lines, asked once per batch before its gate.
   approval of the exact lines first. Scope boundary: the tests that fail. **API-carrying by
   path, behaviour-neutral:** it rides the next `/ship-prod`.
 
-- [ ] **Batch 269 — The football data alert pushes once per outage** — owner decision 5 (14
-  Dec) and ADR 0007's 9 Dec amendment: fixed before any source is switched back on. Batch
-  101's alert repeats about hourly for as long as a source is refused (113 pushes from 2 to 9
-  Dec): a one-hour cooldown per audit row, no outage state and no "recovered" message. Its
-  failure count lives in memory, so a redeploy resets it, and only FotMob feeds it.
+- [x] **Batch 269 — The football data alert pushes once per outage** ✅ 2026-12-15 — owner
+  decision 5 (14 Dec) and ADR 0007's 9 Dec amendment: fixed before any source is switched back
+  on. Batch 101's alert repeats about hourly for as long as a source is refused (113 pushes
+  from 2 to 9 Dec): a one-hour cooldown per audit row, no outage state and no "recovered"
+  message. Its failure count lives in memory, so a redeploy resets it, and only FotMob feeds it.
 
   - The first "blocked" or "fixtures unchecked before lock" alert opens an outage: one push to
     the site admins, recorded in the database so a restart does not push again.

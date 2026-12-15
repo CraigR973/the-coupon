@@ -10815,3 +10815,47 @@ the approval commits for Batches 175, 235, 238, 243, 244, 245, 249, 259 and 264 
 - No application code, API contract, database schema or production data changed.
 
 **Next:** Batch 269 from this attestation state.
+
+## Batch 269 — The football data alert pushes once per outage
+**Commits:** `d781178` (approval), `a5bf8d3` (attestation), `f1347ee` · verified:
+`scripts/ci-local.sh` PASS in its worktree on its second start (no check failed: the first run was killed mid-pytest by a pause)
+(12 checks; backend 2,168, frontend 1,654, journey 1, zero skips; tree `7eed6bace5a11c6da297f206b0f44e98d4b8bcf4`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/49649830222 PASS for `f1347ee`
+
+### Key facts for future sessions
+- Owner decision 5 (14 Dec) and ADR 0007's 9 Dec amendment: fixed before any source is switched
+  back on. Batch 101's alert repeated about hourly while FotMob refused (113 pushes, 2–9 Dec).
+- An outage is a pair of `football_provider_degraded` audit rows, `changes.outage` "opened" then
+  "closed", with the source, endpoint and trouble: no table and no migration, so Release 1 can
+  roll back. The 113 old rows carry no `outage` key and do not count, so the first loud alert
+  after Release 1 pushes.
+- The first loud alert (a refusal, or fixtures unchecked before lock) opens one and pushes once;
+  nothing more is pushed while it lasts; "Football data is back" closes it with how long it was
+  out. A refusal names the outage over the unchecked card it causes. "Unreachable" keeps its
+  6-hour quiet row and never pushes.
+- What ends it, refined from the row's "first successful read": a refusal ends when the endpoint
+  that refused answers or another source answers; an unchecked card ends only when a cross-check
+  verifies a fixture; a run that was also loud ends nothing. FotMob served its league list while
+  refusing league data, so ending on any read would push twice every run. The owner saw this in
+  chat before approving.
+- A Postgres advisory lock (930269) keeps two containers overlapping in a redeploy from both
+  pushing. A healthy process reads the database once after it starts, then not again until
+  something goes wrong.
+- Every source reports under its own name and endpoint, so Batch 273's TheSportsDB adapter
+  needs no alert of its own.
+- The admin Dashboard's "Recent activity" lists the "back" row as "football provider degraded"
+  too: a label of its own needs a new database value. Cosmetic, site admins only.
+- Tests: 16 new (2,152 → 2,168). One existing test changed two assertions with the owner's
+  approval of the exact lines (15 Dec, 18:17 UTC, "Approve all"); the page and the diff are in
+  `.local/batch-269/`.
+- Production stays on `FOOTBALL_DATA_PROVIDER=none`, so nothing pushes until a source is
+  switched on.
+- **API-only:** it rides Release 1's `/ship-prod` with 241, 268 and 270.
+- Vercel redeployed `main` from `f1347ee` at 21:19 UTC on 15 Dec as `the-coupon-production-bisf6py7z`, with the same bundle `index-Dnw74JaL.js`.
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push
+
+### Follow-ups
+- Release 1's `/ship-prod` (241, 268, 269 and 270), when the owner schedules it.
+
+**Next:** Batch 270, Fantasy picks open to the league once the week locks, and one member's every
+week: a design brief to the owner first, and Batch 252's pinned lines need the owner's approval.
