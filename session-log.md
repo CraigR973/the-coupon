@@ -10684,3 +10684,36 @@ https://github.com/CraigR973/the-coupon/actions/runs/49172842158 PASS for `ad30d
 - A behaviour-neutral `/ship-prod` for `ad30d14`, when the owner schedules it.
 
 **Next:** the owner schedules that `/ship-prod`.
+
+## Batch 267 — A shortlist on the phone for both games
+**Commits:** `51aa1f6` · verified: `scripts/ci-local.sh` PASS in its worktree on the first attempt
+(12 checks; backend 2,152, frontend 1,654, journey 1, zero skips; tree `11e64094`); the two-game
+browser journeys (`scripts/verify-two-game-web.py`) 30 of 30 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/49424119571 PASS for `51aa1f6`
+
+### Key facts for future sessions
+- Owner decision 1 (14 Dec): option A, a shortlist kept in the phone's browser. Nothing reaches
+  the API, so lists never sync between devices (Safari and the installed app keep separate ones)
+  and a star reserves nothing; another member can still take a starred Group fixture.
+- Storage: `coupon_shortlist.<playerId>` holds `{lists: {"<league>/<week>/<kind>": {locks_at,
+  fixtures}}}`. A list goes when its `locks_at` passes (dropped on read) or when the screen sees
+  its week locked; damaged JSON reads as empty; at most 200 fixtures a list and 24 lists;
+  `clearTokens` removes every member's lists at sign-out.
+- The star is a toggle at each row's right (`data-shortlist-star`, `aria-pressed`, label
+  "Shortlist <home> v <away>", 32px with an invisible 44px tap layer). A Group fixture another
+  member holds keeps its star only while starred. Group's Change returns to "All fixtures" and
+  focuses the pick, never the star (`button[aria-pressed='true']:not([data-shortlist-star])`); a
+  mutation check that undoes that selector fails the new Group case.
+- The shortlist view lists the starred fixtures under plain competition headings as the same rows
+  (live prices, "Picked by …"), with no folds or chips; an emptied shortlist falls back to every
+  fixture, and each visit starts on "All fixtures".
+- Tests: 12 new cases (7 storage, 2 Fantasy, 3 Group) plus one viewport case for each of the 3
+  new `.tsx` files, 1,639 → 1,654; no existing test line changed. Release confirmed: deployment
+  `the-coupon-production-lrp7n2x8k` at 23:55 UTC, and the live Fantasy, Group and shared shortlist
+  chunks equal the gated build.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- None: web-only, nothing owed.
+
+**Next:** Batch 241, the two order-dependent backend tests, once the owner approves its exact test lines.

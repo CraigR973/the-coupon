@@ -3055,7 +3055,7 @@ London on a Saturday, and no release near a lock. Every web batch runs
 `scripts/verify-two-game-web.py`. Any changed existing test line needs the owner's approval
 of the exact lines, asked once per batch before its gate.
 
-- [ ] **Batch 267 — A shortlist on the phone for both games** — owner decision 1 (14 Dec).
+- [x] **Batch 267 — A shortlist on the phone for both games** ✅ 2026-12-15 — owner decision 1 (14 Dec).
   Nothing like a draft exists: every tap saves at once, a Group save takes the whole fixture
   for the league, and a Fantasy save checks the price there and then.
 
