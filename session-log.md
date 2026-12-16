@@ -10859,3 +10859,25 @@ https://github.com/CraigR973/the-coupon/actions/runs/49649830222 PASS for `f1347
 
 **Next:** Batch 270, Fantasy picks open to the league once the week locks, and one member's every
 week: a design brief to the owner first, and Batch 252's pinned lines need the owner's approval.
+
+## Gate maintenance — Batch 270 oracle approval
+**Commit:** `9ec89ea` · owner-approved 16 Dec 2026 ("Approve all", 09:00:33 UTC) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/49759364622 failed as expected at the
+old-trusted-guard comparison (the commit changes `scripts/assert-quality-guardrails.sh`), as
+the approval commits for Batches 175, 235, 238, 243, 244, 245, 249, 259, 264 and 269 did
+
+### Key facts for future sessions
+- Batch 270 may remove only the two oracle lines fingerprinted in the guard, both in the
+  after-lock half of `test_fantasy_picks_and_totals_of_others_stay_hidden_until_lock` in
+  `test_two_game_reads.py`: every member row has exactly the totals keys, and Alice's fixture
+  never appears in the member list. They become "the week's results read also has `picks`,
+  Home does not" and "her fixture appears on the results read, never on Home". Every other
+  removed oracle stays blocked.
+- The owner saw every changed line of that test (4 removed and 5 added) on the approval page
+  before this commit; the row quotes them. In the same reply the owner kept Home's card at
+  totals only, a change from the design brief: only the week's results read names picks.
+- Main's guard replayed on the 270 worktree: PASS, "owner-approved exact oracle replacements
+  applied".
+- No application code, API contract, database schema or production data changed.
+
+**Next:** Batch 270 from this attestation state.
