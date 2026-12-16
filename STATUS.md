@@ -13,10 +13,10 @@ Checked 2026-10-10 unless a line says otherwise.
 
 | | |
 | --- | --- |
-| API | `api-production-109b1.up.railway.app` serves `77f2168` at migration `032` (14 Dec). It behaves as `be5ab93` did (Batch 261: the first result read 125 minutes after kick-off; with Batches 253, 254 and 260 from 2 Dec), because Batch 266 changed only tests |
-| API deployment | Railway `59acec2d-871f-409b-8c49-52dfd9fb4ea1` succeeded 00:53:34 UTC, one replica, `europe-west4` (14 Dec); rollback `2f0058e5` (`be5ab93`, the same behaviour). Any rollback to an older deployment also restores `fotmob`, so set it back to `none` afterwards (9 Dec) |
-| Payments | `payments-production-0aa1.up.railway.app` serves `77f2168` at `032`, Railway `d2f4ccad-0a1b-43d7-8c75-56b7172a3811` (14 Dec; rollback `dc2be10c`, `be5ab93`), one replica, `europe-west4`, no access log; **Monzo connected** at 21:32 UTC (owner's account, confidential client, webhook registered); payments count from 21:29 UTC (16 Oct); **2-1 Hibs moved to a new payment link and pot on 25 Nov**: link id `unipaylink_0000BCfe…` and the new Pay URL set at 09:55 UTC by a guarded database write at the owner's request (audited as `league_updated`); its first payment (09:50 UTC) was matched automatically by the 09:59 read, which also learned the new pot; payments through the old link no longer count, and the owner is closing it (25 Nov); before that, all 20 link payments from members were read and matched through the five-minute read in the 24 Oct observation; retained logs also prove a webhook-matched payment, and a 9 Nov probe confirms selective `400 bad_request.app_version_outdated` refusals; the owner's own top-ups into the pot are matched since Batch 216 (the pot's `pot_…` name learned from Monzo's filings), and the first one waits in the queue once; Monzo's approval lapses about 14 Jan 2027 (25 Oct) |
-| Web | `the-coupon-production.vercel.app` builds every push to `main`; since 23:55 UTC on 14 Dec it serves bundle `index-Dnw74JaL.js`, built from `51aa1f6` (Batch 267, deployment `the-coupon-production-lrp7n2x8k`, redeployed unchanged since, most recently from `6ab7f49` at 09:29 UTC on 16 Dec as `the-coupon-production-oq98a1nbc`; its Fantasy, Group and shared shortlist chunks equal the gated build): a star on each fixture row of both game screens keeps a shortlist on that phone, shown with "Shortlist · N" and forgotten when the week locks or at sign-out. Since 21:22 UTC on 11 Dec (Batch 264) Football → Tables starts with every table folded, and a tap opens only that one; a `?competition=` link, such as the way back from a club's season, still opens the division it names; the live Football chunk equals the batch's build (11 Dec). Since 20:19 UTC on 11 Dec (Batch 263), in the app installed on an iPhone or iPad, the top bar sits 32px lower, clear of the blur iOS draws below the status bar (phone layout only). Since 19:41 UTC on 11 Dec (Batch 262) a tap anywhere on a two-game Home row opens that week's game, and each Last result line opens its game. Since 14:37 UTC on 28 Nov (Batch 259) every competition on both game screens starts folded unless the week has only one, and its header, its jump chip or Group's Change opens it. Since 01:04 UTC on 27 Nov the four European leagues sit after the eight named British divisions (Batch 256). On 26 Nov: a moved Fantasy price is confirmed on the row that was tapped ("Price moved: Home is now 3.25", Pick or Cancel; Batch 251, 11:51 UTC), the moved price at 2 dp (Batch 250, 10:59 UTC) and, from Batch 249 (09:49 UTC), plain words on both game screens ("2 of 4 picked", "Waiting on …", "Your pick", "Copy for chat", "Waiting for results") and each Fantasy pick's price at 2 dp. On 25 Nov: Fantasy's picks as one card of six tiles with a slim bar, and Group's status card leading with the member's pick before one coupon card (Batch 246, 23:46 UTC); both games' fixtures as compact rows under sticky competition headers with jump chips (Batch 245, 22:12 UTC; it opened every competition, folded again since Batch 259), the game screens' week bar above the Group | Fantasy switch (Batch 244, 20:05 UTC), Home showing one football week per league, with a countdown, both games as rows, the week's £1 once and one button (Batch 243, 18:34 UTC), labels in the app font, colours that render on won and lost results and the bell in the top bar (Batch 242, 15:25 UTC), a paid week's payment strip on one line (Batch 247, 14:33 UTC) and badges that no longer fade (Batch 248, 14:06 UTC). Both games' fixtures show club form, position and competition names (Batch 235). The API has served the two-game screens to 2-1 Hibs since its activation at 17:08 UTC on 23 Nov. |
+| API | `api-production-109b1.up.railway.app` serves `7b564ac` at migration `032` (Release 1, 16 Dec): Batch 269's football data alert, which pushes once per outage, and Batch 270's Fantasy picks from the lock and one member's every week, on top of Batch 261's first result read 125 minutes after kick-off (with Batches 253, 254 and 260 from 2 Dec); 241 and 268 changed only tests |
+| API deployment | Railway `b1a18624-1ce8-42dc-8120-f40e25e500e3` succeeded 15:09:38 UTC, one replica, `europe-west4` (16 Dec); rollback `741c4644` (`77f2168`, without 269 and 270; no migration between). Any rollback to a deployment from before 9 Dec also restores `fotmob`, so set it back to `none` afterwards (9 Dec) |
+| Payments | `payments-production-0aa1.up.railway.app` serves `7b564ac` at `032`, Railway `006b3a53-f832-489c-911f-5c151d1fb7bb` (16 Dec; rollback `348f8fa7`, `77f2168`), one replica, `europe-west4`, no access log; **Monzo connected** at 21:32 UTC (owner's account, confidential client, webhook registered); payments count from 21:29 UTC (16 Oct); **2-1 Hibs moved to a new payment link and pot on 25 Nov**: link id `unipaylink_0000BCfe…` and the new Pay URL set at 09:55 UTC by a guarded database write at the owner's request (audited as `league_updated`); its first payment (09:50 UTC) was matched automatically by the 09:59 read, which also learned the new pot; payments through the old link no longer count, and the owner is closing it (25 Nov); before that, all 20 link payments from members were read and matched through the five-minute read in the 24 Oct observation; retained logs also prove a webhook-matched payment, and a 9 Nov probe confirms selective `400 bad_request.app_version_outdated` refusals; the owner's own top-ups into the pot are matched since Batch 216 (the pot's `pot_…` name learned from Monzo's filings), and the first one waits in the queue once; Monzo's approval lapses about 14 Jan 2027 (25 Oct) |
+| Web | `the-coupon-production.vercel.app` builds every push to `main`; since 23:55 UTC on 14 Dec it serves bundle `index-Dnw74JaL.js`, built from `51aa1f6` (Batch 267, deployment `the-coupon-production-lrp7n2x8k`, redeployed unchanged since, most recently from `7b564ac` at 14:35 UTC on 16 Dec as `the-coupon-production-lei6w1oyt`; its Fantasy, Group and shared shortlist chunks equal the gated build): a star on each fixture row of both game screens keeps a shortlist on that phone, shown with "Shortlist · N" and forgotten when the week locks or at sign-out. Since 21:22 UTC on 11 Dec (Batch 264) Football → Tables starts with every table folded, and a tap opens only that one; a `?competition=` link, such as the way back from a club's season, still opens the division it names; the live Football chunk equals the batch's build (11 Dec). Since 20:19 UTC on 11 Dec (Batch 263), in the app installed on an iPhone or iPad, the top bar sits 32px lower, clear of the blur iOS draws below the status bar (phone layout only). Since 19:41 UTC on 11 Dec (Batch 262) a tap anywhere on a two-game Home row opens that week's game, and each Last result line opens its game. Since 14:37 UTC on 28 Nov (Batch 259) every competition on both game screens starts folded unless the week has only one, and its header, its jump chip or Group's Change opens it. Since 01:04 UTC on 27 Nov the four European leagues sit after the eight named British divisions (Batch 256). On 26 Nov: a moved Fantasy price is confirmed on the row that was tapped ("Price moved: Home is now 3.25", Pick or Cancel; Batch 251, 11:51 UTC), the moved price at 2 dp (Batch 250, 10:59 UTC) and, from Batch 249 (09:49 UTC), plain words on both game screens ("2 of 4 picked", "Waiting on …", "Your pick", "Copy for chat", "Waiting for results") and each Fantasy pick's price at 2 dp. On 25 Nov: Fantasy's picks as one card of six tiles with a slim bar, and Group's status card leading with the member's pick before one coupon card (Batch 246, 23:46 UTC); both games' fixtures as compact rows under sticky competition headers with jump chips (Batch 245, 22:12 UTC; it opened every competition, folded again since Batch 259), the game screens' week bar above the Group | Fantasy switch (Batch 244, 20:05 UTC), Home showing one football week per league, with a countdown, both games as rows, the week's £1 once and one button (Batch 243, 18:34 UTC), labels in the app font, colours that render on won and lost results and the bell in the top bar (Batch 242, 15:25 UTC), a paid week's payment strip on one line (Batch 247, 14:33 UTC) and badges that no longer fade (Batch 248, 14:06 UTC). Both games' fixtures show club form, position and competition names (Batch 235). The API has served the two-game screens to 2-1 Hibs since its activation at 17:08 UTC on 23 Nov. |
 | Database | Supabase `pugujiiojitstkilphrz`, London, owned by `postgres`; RLS forced on 42 of 42 tables, no public-role table or schema grants; the two-game tables hold 2-1 Hibs' rollout, its four games and 12 dues since 17:08 UTC (23 Nov) |
 | League data | 1 live league, 13 active accounts, 7 active push subscriptions (2026-09-24) |
 | Odds | `odds-api.io` priced by **Betfair Sportsbook** since 10:36 UTC on 31 Oct (ADR 0002's 31 Oct amendment). Bet365 has been paid-only since 26 Oct, 19:00 UTC, and a free key gets a 403. Free key: 100 requests/hour and 500/day for the whole deployment. On the 31 Oct card it priced 78 of 85 fixtures, none in the Highland League (31 Oct). The owner chose to keep it rather than pay £49/mo for Bet365 (31 Oct). The 07:05 warm pass asks the provider nothing: the 50-request pick reserve withholds it because 06:05 discovery's requests are still inside the rolling hour, so it only reports prices left in memory (22 and 23 Nov) |
@@ -31,34 +31,41 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
-- **Batch 270 is merged** (16 Dec, `6ab7f49`, API-only): from the Fantasy lock, the week's
+- **Release 1 is live** (16 Dec, `7b564ac`, no migration; API 15:09 UTC and payments 15:11
+  UTC, as the owner scheduled: "ship now", 16 Dec 14:37:55 UTC): Batches 241, 268, 269 and
+  270 in one `/ship-prod`. Gate 12 of 12 on `main` at the first attempt; health, readiness,
+  drift, smoke, CORS and the read-only RLS and grants check clean. The week's results read
+  names Fantasy picks from the lock (on screen with 271), the member read answers, and the
+  football data alert will push once per outage when a source is switched back on. No
+  `/ship-prod` is owed.
+- **Batch 270 is live** (16 Dec, `6ab7f49`, API-only): from the Fantasy lock, the week's
   results read names each member's picks (fixture, selection, the price taken, result and
   points); Home and league history keep the totals only, as the owner chose (16 Dec). A new
   read, `GET /api/v1/leagues/{league_id}/players/{player_id}/weeks`, returns one member's
   picks in both games for every week of a season, newest first, under the same lock rule,
   for members and site admins. No migration. The owner approved the two changed assertions
-  (16 Dec). Nothing shows on screen until Batches 271 and 272. It rides Release 1's
-  `/ship-prod` with 241, 268 and 269.
-- **Batch 269 is merged** (15 Dec, `f1347ee`, API-only): the football data alert pushes once
+  (16 Dec). Nothing shows on screen until Batches 271 and 272. Shipped in Release 1
+  (16 Dec).
+- **Batch 269 is live** (15 Dec, `f1347ee`, API-only): the football data alert pushes once
   per outage. The first refusal, or a card left unchecked before lock, opens an outage with
   one push to the site admins; nothing more is pushed while it lasts, and one "Football data
   is back" push closes it. The outage is kept in the audit log, so a redeploy neither pushes
   again nor forgets it; no migration. The owner approved the two changed assertions (15 Dec).
   Production stays on `FOOTBALL_DATA_PROVIDER=none`, so nothing pushes until a source is
-  switched on. It rides Release 1's `/ship-prod` with 241, 268 and 270.
-- **Batch 268 is merged** (15 Dec, `ce72918`, test-only under `apps/api`; Vercel redeployed
+  switched on. Shipped in Release 1 (16 Dec).
+- **Batch 268 is live** (15 Dec, `ce72918`, test-only under `apps/api`; Vercel redeployed
   `main` at 16:34 UTC as `the-coupon-production-5t0v0xiq7` with the same bundle
   `index-Dnw74JaL.js`): the backend suite passes after the season turns on 1 Jul 2027. Twelve
   tests put their rounds in 2026/27, or just ahead of today, and read screens that cover only
   the season being played; they now date their rounds inside it, name 2026/27, or pin it. The
-  owner approved the exact 49 lines (15 Dec). It rides Release 1's `/ship-prod` with 241, 269
-  and 270.
-- **Batch 241 is merged** (15 Dec, `d541f7a`, test-only under `apps/api`; Vercel redeployed `main`
+  owner approved the exact 49 lines (15 Dec). Shipped, behaviour-neutral, in Release 1
+  (16 Dec).
+- **Batch 241 is live** (15 Dec, `d541f7a`, test-only under `apps/api`; Vercel redeployed `main`
   at 12:53 UTC with the same bundle `index-Dnw74JaL.js`): the discovery-health and capacity tests
   pass in any order. The health test's expected value is the newest legacy round, which is what
   the read counts; the capacity test counts only its own quotes; the Fantasy tests switch off every
-  league they create. The owner approved the exact 20 lines (15 Dec). **A behaviour-neutral
-  `/ship-prod` is owed** for both services; it rides Release 1 with 268–270.
+  league they create. The owner approved the exact 20 lines (15 Dec). Shipped,
+  behaviour-neutral, in Release 1 (16 Dec).
 - **Batch 267 is live** (14 Dec, `51aa1f6`, web-only; Vercel released it at 23:55 UTC, deployment
   `the-coupon-production-lrp7n2x8k`, bundle `index-Dnw74JaL.js`, and the live page chunks equal the
   gated build): a star on every fixture row of both game screens puts the fixture on a shortlist kept
@@ -412,9 +419,8 @@ These are not batches; nothing here will happen unless the owner does it or auth
 ## Open batches
 
 Batches **267–275** come from the owner's decisions of 14 Dec (`docs/BUILD_PLAN.md`). 267, the
-phone shortlist, is live (14 Dec); 241, 268 and 269 are merged (15 Dec), 270 on 16 Dec.
-Next: one `/ship-prod`;
-then 271–272 on the web; then 273–274 (TheSportsDB, the owner's choice of 15 Dec, subscribed before the live
+phone shortlist, is live (14 Dec); 241, 268, 269 and 270 are live (Release 1, 16 Dec).
+Next: 271–272 on the web; then 273–274 (TheSportsDB, the owner's choice of 15 Dec, subscribed before the live
 check), a `/ship-prod`, the switch-on and 275.
 211 waits for late January, after Monzo's re-approval; 230 stays deferred.
 
@@ -530,11 +536,9 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** Release 1's `/ship-prod`, when the owner schedules it. It is owed since Batch 241
-(`d541f7a`; 268's `ce72918`, test-only, 269's `f1347ee`, the alert, and 270's `6ab7f49`,
-picks after the lock and the member read, too): both services still serve `77f2168`, and
-close-out refuses web work until it ships. Then Batch 271, the Fantasy week lists every
-member's picks after the lock (the owner tells the group first). Before activating Yer Leagues A Joke, stop the silence alarm firing
+**Next:** Batch 271, the Fantasy week lists every member's picks after the lock: the owner
+tells the group first. Release 1 is live (16 Dec, `7b564ac`), so no `/ship-prod` is owed and
+web work may close out. Before activating Yer Leagues A Joke, stop the silence alarm firing
 between activation and the first complete card. Confirm a natural payment on the organiser's
 Payments screen. Batch 211 stays deferred; the season-calendar backfill remains owner-gated,
 unblocked since 4 Oct.

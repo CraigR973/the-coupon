@@ -4873,3 +4873,41 @@ had 0 additions, the usual 4 changes and 0 deletions, and was not destructive.
 
 Rollback: API `2f0058e5` and payments `dc2be10c` (both `be5ab93`, `032`); no migration, so an image
 rollback is clean, and it would change no behaviour.
+
+### 2026-12-16 — `7b564ac`, Release 1: Batches 241, 268, 269 and 270 (no migration)
+
+Approved in chat: the owner answered "ship now" (16 Dec, 14:37:55 UTC) to Release 1, the one
+`/ship-prod` that Batches 241 and 268 (test-only), 269 (the football data alert pushes once per
+outage) and 270 (Fantasy picks open at the lock, and one member's every week) owed. Source: clean
+`main` at `7b564ac66c10f1c66e9219feb27f4f845a7d116e` (Batch 270's close-out of `6ab7f49`), uploaded
+from the shared checkout, which was clean. Checks before upload: Quality runs `49764335322`
+(`6ab7f49`) and `49821362687` (`7b564ac`) green; local gate 12 of 12 on `main` at the first attempt
+(2,172 backend, 1,654 frontend, journey 1, zero skips, tree
+`4a45238dd60ee757e40db893f37fb0cf823398a0`), confirmed by its stamp guard; migration recovery PASS
+(no migration, `032`). The pinned IaC plan had 0 additions, the usual 4 changes and 0 deletions,
+and was not destructive.
+
+- IaC applied 15:05:54 UTC; it redeployed both `77f2168` images (API `741c4644`, payments
+  `348f8fa7`), both `SUCCESS` by 15:07:35.
+- API stamped `7b564ac` at 15:07:52. API `b1a18624-1ce8-42dc-8120-f40e25e500e3`, uploaded 15:08:04:
+  `SUCCESS` by 15:09:38; health `200`, `7b564ac`, `032`; readiness `ok`. Boot log: no traceback, no
+  app error, no credential pattern; the scheduler started.
+- Payments stamped at 15:09:59. Payments `006b3a53-f832-489c-911f-5c151d1fb7bb`, uploaded 15:10:11:
+  `SUCCESS` by 15:11:25; health `200`, `service: payments`, `7b564ac`, `032`; readiness `ok`; boot
+  log clean. Drift in sync for both.
+- API manifest unchanged: one replica in `europe-west4-drams3a`, no sleep, IPv6 egress,
+  `ON_FAILURE` with three retries, 300-second readiness timeout, 0.25 vCPU / 500 MB. Every required
+  variable name present on both services, no `MONZO_*` on the API and no API credential on
+  payments; Vercel's `VITE_API_URL` and `VITE_VAPID_PUBLIC_KEY` production-scoped and encrypted.
+- Read-only audit after, inside the API container: `032`, RLS forced on 42 of 42, no
+  anon/authenticated/public table privilege or schema usage.
+- Batch 270's member read answers `401` without sign-in, where an unknown route answers `404`.
+- Web: no deployment needed; `7b564ac`'s own deployment (`the-coupon-production-lei6w1oyt`, 14:35
+  UTC) holds the alias and serves bundle `index-Dnw74JaL.js` (Batch 267). Smoke: `/` and
+  `/standings` `200` with that asset and 6 of 6 security headers; an exact-origin preflight `200`
+  with credentials.
+
+Rollback: API `741c4644-d821-4de3-980e-c304d28b9d41` and payments
+`348f8fa7-0177-4d04-a6ed-c8c26640ca0e` (both `77f2168`, `032`, taken after 9 Dec, so football data
+stays `none`); no migration, so an image rollback is clean. It would undo 269's once-per-outage
+alert and 270's reads.
