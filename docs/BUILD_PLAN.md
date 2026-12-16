@@ -3147,6 +3147,21 @@ of the exact lines, asked once per batch before its gate.
 
   The first `/ship-prod` carries 241, 268, 269 and 270, when the owner schedules it.
 
+  **Oracle changes approved (owner, 16 Dec 2026, 09:00:33 UTC):** this batch may change only
+  these lines, sent to the owner in chat and approved ("Approve all"). In
+  `apps/api/tests/test_two_game_reads.py`,
+  `test_fantasy_picks_and_totals_of_others_stay_hidden_until_lock` keeps its before-lock
+  half. After the lock, its loop names which read reveals the picks
+  (`for card, revealed in ((week_card, {"picks"}), (home_card, set())):`), and
+  `assert all(set(member) == summary for member in card["members"])` becomes
+  `... == summary | revealed ...`: the week's results read adds `picks`, Home does not.
+  `assert alices_fixture not in json.dumps(card["members"])` becomes
+  `assert (alices_fixture in json.dumps(card["members"])) is bool(revealed)`: Alice's
+  fixture appears on the results read and still never on Home. Its docstring's last line
+  says so. Everything else in the file is added: 4 new tests, their helpers and 5 import
+  lines. No check on money, picks before the lock, settlement or results is removed or
+  loosened.
+
 - [ ] **Batch 271 — After the lock, the Fantasy week lists every member's picks** — owner
   decision 2; needs Batch 270 live. "Member weekly totals" becomes a list of members with
   their weekly points and result; a tap opens their six picks with price and result. Before

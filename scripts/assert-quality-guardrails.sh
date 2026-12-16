@@ -249,6 +249,11 @@ apps/api/tests/test_fotmob_health.py|assert await notify_football_provider_troub
 apps/api/tests/test_fotmob_health.py|assert len(await _degraded_rows(session)) == 2
 EOF
       ;;
+    270) cat <<'EOF'
+apps/api/tests/test_two_game_reads.py|assert all(set(member) == summary for member in card["members"])
+apps/api/tests/test_two_game_reads.py|assert alices_fixture not in json.dumps(card["members"])
+EOF
+      ;;
   esac
 }
 
@@ -277,6 +282,7 @@ approved_oracle_paths() {
     259) echo "apps/web/src/test/FantasyPickSlip.test.tsx apps/web/src/test/GroupCouponLayout.test.tsx" ;;
     264) echo "apps/web/src/test/FootballPage.test.tsx" ;;
     269) echo "apps/api/tests/test_fotmob_health.py" ;;
+    270) echo "apps/api/tests/test_two_game_reads.py" ;;
   esac
 }
 
