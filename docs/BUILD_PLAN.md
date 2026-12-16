@@ -3126,10 +3126,10 @@ of the exact lines, asked once per batch before its gate.
   tests' names. Everything else in the file is added: 16 new tests and their imports. No check
   on money, picks, locks or results is removed or loosened.
 
-- [ ] **Batch 270 — Fantasy picks open to the league once the week locks, and one member's
-  every week** — owner decision 2 (14 Dec). After the lock, the week's read carries each
-  member's points, result and counts but never their fixtures, which Batch 252's test pins;
-  profiles show settled Fantasy legs one at a time.
+- [x] **Batch 270 — Fantasy picks open to the league once the week locks, and one member's
+  every week** ✅ 2026-12-16 — owner decision 2 (14 Dec). After the lock, the week's read carries
+  each member's points, result and counts but never their fixtures, which Batch 252's test
+  pins; profiles show settled Fantasy legs one at a time.
 
   - Once Fantasy locks, the week's member list carries each member's picks: fixture,
     selection, frozen price, result and points. Before the lock nothing about other members

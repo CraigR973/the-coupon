@@ -10881,3 +10881,42 @@ the approval commits for Batches 175, 235, 238, 243, 244, 245, 249, 259, 264 and
 - No application code, API contract, database schema or production data changed.
 
 **Next:** Batch 270 from this attestation state.
+
+## Batch 270 — Fantasy picks open to the league once the week locks, and one member's every week
+**Commits:** `9ec89ea` (approval), `44f77a7` (attestation), `6ab7f49` · verified:
+`scripts/ci-local.sh` PASS in its worktree on the first attempt (09:06–09:28 UTC, 16 Dec)
+(12 checks; backend 2,172, frontend 1,654, journey 1, zero skips; tree `35a6dc70`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/49764335322 PASS for `6ab7f49`
+
+### Key facts for future sessions
+- Owner decision 2 (14 Dec): from the Fantasy lock, everyone's picks are open to the league.
+  From `locks_at` the week's results read adds `picks` to each member's row: slot, fixture,
+  teams, kick-off, competition, market, outcome, runner, the price taken (`price`, as stored:
+  Fantasy to 4 places, legacy to 2), result and points. No operation id, quote time, provider
+  or bookmaker.
+- Home and the league's history keep the totals only. The design brief put the picks on Home
+  too, but Home carries up to five past weeks per league (about 120 KB more per load) and the
+  Fantasy week screen reads the results read, so the owner kept Home as it was (16 Dec).
+- The member read, `GET /api/v1/leagues/{league_id}/players/{player_id}/weeks?season=`, sits
+  with the other game reads (league id, not slug) and shares their snapshot transaction and
+  clock. One season at a time, newest first; a week appears once a legacy round's picks open
+  or either game opens. Another member's Fantasy picks and totals are null (`revealed` false)
+  until that week's lock; Group picks show at once, as the Group screen shows them.
+- Members and site admins may read it; a site admin gets no early look at Fantasy picks.
+  Anyone else, or an unknown league, gets `404 NOT_FOUND`; a target who is not a current
+  member gets `404 NOT_IN_LEAGUE`, "Player is not in this league".
+- Today's web reads member rows by named field, so `picks` cannot break the live Fantasy
+  screen before 271 ships. The API contract doc names both changes.
+- Tests: 4 new (2,168 → 2,172). The after-lock half of Batch 252's hidden-until-lock test
+  changed two assertions with the owner's approval of the exact lines (16 Dec, 09:00 UTC,
+  "Approve all"); the page and the diff are in `.local/batch-270/`.
+- **API-only:** it rides Release 1's `/ship-prod` with 241, 268 and 269.
+- Vercel redeployed `main` from `6ab7f49` at 09:29 UTC on 16 Dec as `the-coupon-production-oq98a1nbc`, with the same bundle `index-Dnw74JaL.js`.
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push
+
+### Follow-ups
+- Release 1's `/ship-prod` (241, 268, 269 and 270), when the owner schedules it.
+- Batch 271, the Fantasy week lists every member's picks after the lock: the owner tells the
+  group first, and it needs Release 1 live.
+
+**Next:** Release 1's `/ship-prod` when the owner schedules it, then Batch 271.
