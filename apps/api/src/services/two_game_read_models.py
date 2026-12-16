@@ -110,3 +110,90 @@ class WeekResults(BaseModel):
     group: GroupCard | None = None
     fantasy: FantasyCard | None = None
     legacy: dict[str, Any] | None = None
+
+
+class MemberPick(BaseModel):
+    """One pick as the league may see it. Batch 270.
+
+    The fixture it is on, the selection, the price taken, its result and its points: no
+    operation ids, quote times, provider or bookmaker. The Group game is never priced or
+    scored, so a Group pick carries neither; only a Fantasy pick has a slot.
+    """
+
+    fixture_id: uuid.UUID
+    home: str
+    away: str
+    competition: str
+    kickoff_at: UtcDatetime
+    market: str
+    outcome: str
+    runner_name: str
+    price: str | None
+    result: str
+    points: int | None
+    slot: int | None = None
+
+
+class FantasyTotals(BaseModel):
+    """One member's Fantasy week, as the week's member list counts it."""
+
+    entered: bool
+    slots_filled: int
+    entry_result: str
+    weekly_points: int
+    pending: int
+    won: int
+    lost: int
+    void: int
+
+
+class MemberLegacyWeek(BaseModel):
+    status: str
+    locks_at: UtcDatetime
+    pick: MemberPick | None
+
+
+class MemberGroupWeek(BaseModel):
+    game_id: uuid.UUID
+    destination: str
+    status: str
+    locks_at: UtcDatetime
+    pick: MemberPick | None
+    #: The group coupon's result, as the Group card shows it.
+    result: str
+    final: bool
+
+
+class MemberFantasyWeek(BaseModel):
+    game_id: uuid.UUID
+    destination: str
+    status: str
+    locks_at: UtcDatetime
+    #: Whether the reader may see this member's picks: they are the member, or the week
+    #: has locked. ``picks`` and ``totals`` are null when it is false.
+    revealed: bool
+    picks: list[MemberPick] | None
+    totals: FantasyTotals | None
+    final: bool
+
+
+class MemberWeek(BaseModel):
+    week_id: uuid.UUID
+    week_label: date
+    week_number: str
+    format: Literal["legacy", "two_game"]
+    destination: str
+    legacy: MemberLegacyWeek | None = None
+    group: MemberGroupWeek | None = None
+    fantasy: MemberFantasyWeek | None = None
+
+
+class MemberWeeks(BaseModel):
+    """One member's picks in both games for every week of a season, newest first."""
+
+    league_id: uuid.UUID
+    player_id: uuid.UUID
+    display_name: str
+    season: int
+    server_now: UtcDatetime
+    weeks: list[MemberWeek]

@@ -105,6 +105,7 @@ two-game card. Insufficient horizon/coverage blocks activation, not payment.
 | `GET /leagues/{league_id}/games` | `200 {games, legacy_rounds, next_cursor}` | All actionable/current games plus addressed history |
 | `GET /me/games` | `200 {leagues}` | Batched home summary for all memberships |
 | `GET /leagues/{league_id}/weeks/{week_id}/results` | `200 WeekResults` | Format-discriminated historical result |
+| `GET /leagues/{league_id}/players/{player_id}/weeks` | `200 MemberWeeks` | One member's picks in both games, every week of a season (Batch 270) |
 
 Existing legacy routes and links retain their responses and behaviour for legacy
 weeks. A legacy read targeting a new week explicitly returns `409
@@ -481,7 +482,28 @@ The route never falls back to another league/week. New parent sentinels and
 billing-only parents never become fake legacy rounds or games. Legacy cards
 keep their original fee policy, frozen pick, clock and exact slug/`gw` link.
 
-All three reads own one repeatable-read, read-only transaction; the query count
+From a Fantasy game's lock (Batch 270), the results read's `fantasy.members` rows
+add `picks`, in slot order: `slot`, `fixture_id`, `home`, `away`, `competition`,
+`kickoff_at`, `market`, `outcome`, `runner_name`, `price` (the price taken, as
+stored), `result` and `points`. Before the lock a row has no `picks` and the list
+holds only the caller. No operation id, quote time, provider or bookmaker is
+exposed. Home and league history keep the totals only.
+
+`GET /api/v1/leagues/{league_id}/players/{player_id}/weeks?season=2026` (Batch 270)
+returns `MemberWeeks`: `league_id`, `player_id`, `display_name`, `season`,
+`server_now` and `weeks`, newest first, for the current season by default. A week
+appears once a legacy round's picks open or either game opens. Each week carries
+`week_id`, `week_label`, `week_number`, `format`, `destination` and either `legacy`
+(`status`, `locks_at`, `pick`) or `group` (`game_id`, `destination`, `status`,
+`locks_at`, `pick`, the group coupon's `result`, `final`) and `fantasy` (`game_id`,
+`destination`, `status`, `locks_at`, `revealed`, `picks`, `totals`, `final`). Picks
+take the shape above; a group pick carries no price or points. Another member's
+Fantasy `picks` and `totals` are null, with `revealed` false, until that game's
+lock; the member always sees their own. Members of the league and site admins may
+read it under that one lock rule. Anyone else, or an unknown league, gets `404
+NOT_FOUND`; a target who is not a current member gets `404 NOT_IN_LEAGUE`.
+
+All three reads, and the member read, own one repeatable-read, read-only transaction; the query count
 is bounded across leagues/cards. They acquire no provider and create no fee,
 operation, quote, calendar work or provider attempt. The API scheduler reuses
 the same loaded projection inside its existing payment-claim transaction without

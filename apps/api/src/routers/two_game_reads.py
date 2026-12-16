@@ -7,9 +7,11 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from src.config import settings
 from src.database import AsyncSessionLocal
+from src.models.profile import UserRole
 from src.rate_limit import limiter, per_user_key
 from src.routers.two_game_protocol import GameRoute, GameUser
-from src.services.two_game_read_models import HomeGames, LeagueGames, WeekResults
+from src.services.two_game_member_weeks import NOT_IN_LEAGUE
+from src.services.two_game_read_models import HomeGames, LeagueGames, MemberWeeks, WeekResults
 from src.services.two_game_reads import GameReadRefused, GameReads
 
 router = APIRouter(prefix="/api/v1", tags=["games"], route_class=GameRoute)
@@ -24,7 +26,9 @@ def refuse(error: GameReadRefused) -> HTTPException:
         status_code=error.status,
         detail=dict(
             code=error.code,
-            message="No accessible game target"
+            message="Player is not in this league"
+            if error.code == NOT_IN_LEAGUE
+            else "No accessible game target"
             if error.status == 404
             else "Check the requested history page",
         ),
@@ -68,5 +72,31 @@ async def week_results(
 ) -> WeekResults:
     try:
         return await game_reads().results(user.id, league_id, week_id)
+    except GameReadRefused as error:
+        raise refuse(error) from error
+
+
+@router.get("/leagues/{league_id}/players/{player_id}/weeks", response_model=MemberWeeks)
+@limiter.limit("120/minute", key_func=per_user_key)
+async def member_weeks(
+    request: Request,
+    league_id: uuid.UUID,
+    player_id: uuid.UUID,
+    user: GameUser,
+    season: Annotated[int | None, Query(ge=1, le=9998)] = None,
+) -> MemberWeeks:
+    """One member's picks in both games, every week of a season, newest first (Batch 270).
+
+    For members of the league and site admins. Another member's Fantasy picks stay hidden
+    until that week's Fantasy lock, here as on the week's member list.
+    """
+    try:
+        return await game_reads().member_weeks(
+            user.id,
+            league_id,
+            player_id,
+            viewer_is_admin=user.role == UserRole.admin,
+            season=season,
+        )
     except GameReadRefused as error:
         raise refuse(error) from error

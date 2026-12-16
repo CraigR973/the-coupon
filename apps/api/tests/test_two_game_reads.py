@@ -6,12 +6,17 @@ import base64
 import json
 import uuid
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
 from src.config import settings
+from src.models.gameweek import Gameweek, GameweekFixture, GameweekStatus
+from src.models.league_membership import LeagueMembership
+from src.models.pick import Pick, PickMarket, PickOutcome, PickStatus
+from src.models.profile import Profile, UserRole
 from src.models.two_game import GameOperation, ProviderAttempt, ProviderWork, WeeklyFeeObligation
 from src.routers import two_game_reads as routes
 from src.services.two_game_reads import GameReads
@@ -127,7 +132,8 @@ async def test_fantasy_picks_and_totals_of_others_stay_hidden_until_lock(games):
 
     Before lock, every read a member can make (the addressed game, each slot, Home and the
     week's results) carries only their own picks and summary. From lock, the cards name every
-    member's totals and counts, and still never another member's selection.
+    member's totals and counts; the week's results read also names their picks (Batch 270),
+    and Home still never does.
     """
     f = games
     alice, bob = (str(player.id) for player in f.players[:2])
@@ -178,12 +184,12 @@ async def test_fantasy_picks_and_totals_of_others_stay_hidden_until_lock(games):
         "lost",
         "void",
     }
-    for card in (week_card, home_card):
+    for card, revealed in ((week_card, {"picks"}), (home_card, set())):
         by_id = {member["player_id"]: member for member in card["members"]}
         assert {alice, bob} <= set(by_id)
         assert by_id[alice]["entered"] is True and by_id[alice]["slots_filled"] == 1
-        assert all(set(member) == summary for member in card["members"])
-        assert alices_fixture not in json.dumps(card["members"])
+        assert all(set(member) == summary | revealed for member in card["members"])
+        assert (alices_fixture in json.dumps(card["members"])) is bool(revealed)
         assert picked(card["slots"]) == {bobs_fixture}
     assert picked(addressed["slots"]) == picked(slots) == {bobs_fixture}
 
@@ -848,3 +854,241 @@ async def test_inactive_hides_new_form_links_but_retains_earned_season_points(
     else:
         assert view["games"] == []
         assert all(form["format"] == "legacy" for form in view["weekly_form"])
+
+
+#: Every key of a pick the league may see (Batch 270): no operation id, quote time,
+#: provider or bookmaker.
+MEMBER_PICK_KEYS = {
+    "fixture_id",
+    "home",
+    "away",
+    "competition",
+    "kickoff_at",
+    "market",
+    "outcome",
+    "runner_name",
+    "price",
+    "result",
+    "points",
+    "slot",
+}
+
+
+def member_weeks_path(f, player=0, season=None):
+    path = f"/api/v1/leagues/{f.league.id}/players/{f.players[player].id}/weeks"
+    return path if season is None else f"{path}?season={season}"
+
+
+async def member_weeks(f, *, reader, player=0, season=None):
+    response = await f.request("GET", path=member_weeks_path(f, player, season), player=reader)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def site_admin(f):
+    """A site admin who is not in the league, as the next index into ``f.players``."""
+    async with f.sessions() as db, db.begin():
+        admin = Profile(display_name=f"Admin {uuid.uuid4().hex}", pin_hash="x", role=UserRole.admin)
+        db.add(admin)
+    f.players.append(admin)
+    return len(f.players) - 1
+
+
+async def legacy_round(f, weeks_ago):
+    """A settled legacy round with Alice's won pick, ``weeks_ago`` before WEEK."""
+    label = WEEK - timedelta(weeks=weeks_ago)
+    async with f.sessions() as db, db.begin():
+        old = Gameweek(
+            league_id=f.league.id,
+            starts_on=label,
+            status=GameweekStatus.settled,
+            locks_at_utc=london_utc(label, 14, 30),
+        )
+        db.add(old)
+        await db.flush()
+        db.add(GameweekFixture(gameweek_id=old.id, fixture_id=f.fixtures[0].id))
+        await db.flush()
+        db.add(
+            Pick(
+                league_id=f.league.id,
+                gameweek_id=old.id,
+                fixture_id=f.fixtures[0].id,
+                player_id=f.players[0].id,
+                market=PickMarket.MATCH_ODDS,
+                outcome=PickOutcome.HOME,
+                runner_name="Legacy Home",
+                odds_at_pick=Decimal("2.00"),
+                status=PickStatus.won,
+                points_awarded=20,
+            )
+        )
+    return str(old.id)
+
+
+@pytest.mark.asyncio
+async def test_the_weeks_member_list_names_every_members_picks_from_the_lock(games):
+    """Owner decision 2 (14 Dec 2026): from the Fantasy lock, everyone's picks are open.
+
+    The week's results read names each member's picks on their row: the fixture, the
+    selection, the price taken, its result and its points. Before the lock nothing about
+    another member changes, and Home carries the totals only.
+    """
+    f = games
+    alice, bob = (str(player.id) for player in f.players[:2])
+    for player, slot, fixture in [(0, 1, 0), (0, 2, 2), (1, 1, 1)]:
+        saved = await f.save(slot, f.body(fixture), player=player)
+        assert saved.status_code == 200, saved.text
+    own = (await f.request("GET", slot=1, player=0)).json()["pick"]
+    results = f"/api/v1/leagues/{f.league.id}/weeks/{f.parent.id}/results"
+
+    async def members():
+        response = await f.request("GET", path=results, player=1)
+        assert response.status_code == 200, response.text
+        return {row["player_id"]: row for row in response.json()["fantasy"]["members"]}
+
+    f.source.clock.now = london_utc(WEEK, 12) - timedelta(minutes=1)
+    before = await members()
+    assert list(before) == [bob] and "picks" not in before[bob]
+    assert str(f.fixtures[0].id) not in json.dumps(before)
+    for moment in (london_utc(WEEK, 12), london_utc(WEEK, 12, 1)):
+        f.source.clock.now = moment
+        rows = await members()
+        assert [pick["slot"] for pick in rows[alice]["picks"]] == [1, 2]
+        assert rows[alice]["picks"][0] == {
+            "fixture_id": str(f.fixtures[0].id),
+            "home": "Home 0",
+            "away": "Away 0",
+            "competition": "Synthetic",
+            "kickoff_at": london_utc(WEEK, 15).isoformat() + "Z",
+            "market": "MATCH_ODDS",
+            "outcome": "HOME",
+            "runner_name": own["runner_name"],
+            "price": own["frozen_odds"],
+            "result": "pending",
+            "points": 0,
+            "slot": 1,
+        }
+        assert [pick["fixture_id"] for pick in rows[bob]["picks"]] == [str(f.fixtures[1].id)]
+    view = await home(f)
+    cards = [card for card in view["games"] if card["game_kind"] == "fantasy"]
+    assert cards and all("picks" not in member for card in cards for member in card["members"])
+
+
+@pytest.mark.asyncio
+async def test_one_members_weeks_hide_their_fantasy_picks_until_the_lock(games):
+    """The read of one member's every week keeps the week's lock rule (Batch 270).
+
+    The member sees their own picks at any time. Another member, and a site admin, sees
+    their Group pick at once, as the Group screen shows it, and their Fantasy picks and
+    totals only from that week's Fantasy lock.
+    """
+    f = games
+    admin = await site_admin(f)
+    for slot, fixture in [(1, 0), (2, 2)]:
+        saved = await f.save(slot, f.body(fixture), player=0)
+        assert saved.status_code == 200, saved.text
+    claim = f.body(3)
+    claim.pop("odds")
+    group_path = f"/api/v1/leagues/{f.league.id}/weeks/{f.parent.id}/games/group/pick"
+    saved = await f.request("PUT", path=group_path, body=claim)
+    assert saved.status_code == 200, saved.text
+    fantasy_fixtures = [str(f.fixtures[0].id), str(f.fixtures[2].id)]
+
+    def only_week(view):
+        assert [week["week_id"] for week in view["weeks"]] == [str(f.parent.id)]
+        return view["weeks"][0]
+
+    f.source.clock.now = london_utc(WEEK, 12) - timedelta(minutes=1)
+    own = only_week(await member_weeks(f, reader=0))
+    assert own["fantasy"]["revealed"] is True
+    assert [pick["fixture_id"] for pick in own["fantasy"]["picks"]] == fantasy_fixtures
+    assert own["fantasy"]["totals"]["slots_filled"] == 2
+    for reader in (1, admin):
+        view = await member_weeks(f, reader=reader)
+        week = only_week(view)
+        assert week["fantasy"]["revealed"] is False
+        assert week["fantasy"]["picks"] is None and week["fantasy"]["totals"] is None
+        assert not set(fantasy_fixtures) & set(json.dumps(view).split('"'))
+        assert week["group"]["pick"]["fixture_id"] == str(f.fixtures[3].id)
+        assert week["group"]["pick"]["price"] is None and week["group"]["result"] == "pending"
+    for moment in (london_utc(WEEK, 12), london_utc(WEEK, 12, 1)):
+        f.source.clock.now = moment
+        for reader in (1, admin):
+            week = only_week(await member_weeks(f, reader=reader))
+            assert week["fantasy"]["revealed"] is True
+            picks = week["fantasy"]["picks"]
+            assert [pick["fixture_id"] for pick in picks] == fantasy_fixtures
+            assert all(set(pick) == MEMBER_PICK_KEYS for pick in picks)
+            assert week["fantasy"]["totals"]["entered"] is True
+
+
+@pytest.mark.asyncio
+async def test_one_members_weeks_are_for_the_league_and_site_admins_only(games):
+    f = games
+    admin = await site_admin(f)
+    for reader in (1, admin):
+        allowed = await f.request("GET", path=member_weeks_path(f), player=reader)
+        assert allowed.status_code == 200, allowed.text
+    stranger = await f.request("GET", path=member_weeks_path(f), player=3)
+    assert stranger.status_code == 404 and stranger.json()["detail"]["code"] == "NOT_FOUND"
+    for path in [
+        member_weeks_path(f, player=3),
+        f"/api/v1/leagues/{f.league.id}/players/{uuid.uuid4()}/weeks",
+    ]:
+        absent = await f.request("GET", path=path, player=1)
+        assert absent.status_code == 404
+        assert absent.json()["detail"] == {
+            "code": "NOT_IN_LEAGUE",
+            "message": "Player is not in this league",
+        }
+    unknown = await f.request(
+        "GET", path=f"/api/v1/leagues/{uuid.uuid4()}/players/{f.players[0].id}/weeks", player=admin
+    )
+    assert unknown.status_code == 404 and unknown.json()["detail"]["code"] == "NOT_FOUND"
+    async with f.sessions() as db, db.begin():
+        membership = await db.scalar(
+            select(LeagueMembership).where(
+                LeagueMembership.league_id == f.league.id,
+                LeagueMembership.player_id == f.players[2].id,
+            )
+        )
+        membership.deleted_at = f.source.clock.now
+    left = await f.request("GET", path=member_weeks_path(f, player=2), player=1)
+    assert left.status_code == 404 and left.json()["detail"]["code"] == "NOT_IN_LEAGUE"
+    gone = await f.request("GET", path=member_weeks_path(f), player=2)
+    assert gone.status_code == 404 and gone.json()["detail"]["code"] == "NOT_FOUND"
+
+
+@pytest.mark.asyncio
+async def test_one_members_weeks_run_newest_first_with_legacy_rounds_one_season_at_a_time(games):
+    f = games
+    october = await legacy_round(f, weeks_ago=4)
+    april = await legacy_round(f, weeks_ago=30)
+    f.source.clock.now = london_utc(WEEK, 12, 1)
+    view = await member_weeks(f, reader=1)
+    assert view["season"] == 2026 and view["display_name"] == f.players[0].display_name
+    assert [week["week_id"] for week in view["weeks"]] == [str(f.parent.id), october]
+    current, legacy = view["weeks"]
+    assert current["format"] == "two_game" and current["legacy"] is None
+    assert current["group"]["pick"] is None and current["group"]["result"] == "no_coupon"
+    assert current["fantasy"]["picks"] == [] and current["fantasy"]["totals"]["entered"] is False
+    assert legacy["format"] == "legacy" and legacy["group"] is legacy["fantasy"] is None
+    assert legacy["destination"] == f"/leagues/{f.league.slug}/predictions?gw={october}#coupon"
+    assert legacy["legacy"]["status"] == "settled"
+    assert legacy["legacy"]["pick"] == {
+        "fixture_id": str(f.fixtures[0].id),
+        "home": "Home 0",
+        "away": "Away 0",
+        "competition": "Synthetic",
+        "kickoff_at": london_utc(WEEK, 15).isoformat() + "Z",
+        "market": "MATCH_ODDS",
+        "outcome": "HOME",
+        "runner_name": "Legacy Home",
+        "price": "2.00",
+        "result": "won",
+        "points": 20,
+        "slot": None,
+    }
+    earlier = await member_weeks(f, reader=1, season=2025)
+    assert earlier["season"] == 2025
+    assert [week["week_id"] for week in earlier["weeks"]] == [april]

@@ -19,6 +19,7 @@ from typing import Any
 from sqlalchemy import Integer, and_, cast, exists, func, literal, or_, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from src.models.fixture import Fixture
 from src.models.gameweek import Gameweek, GameweekStatus
 from src.models.league import League
 from src.models.league_membership import LeagueMembership
@@ -37,7 +38,7 @@ from src.models.two_game import (
 )
 from src.services.dues import MemberLedger
 from src.services.provider_budget import naive_utc, utc_now
-from src.services.two_game_read_models import HomeGames, LeagueGames, WeekResults
+from src.services.two_game_read_models import HomeGames, LeagueGames, MemberWeeks, WeekResults
 from src.services.two_game_storage import LONDON
 from src.services.weekly_fees import billing_label
 
@@ -98,6 +99,8 @@ class ReadData:
     recorded_fees: dict[uuid.UUID, int] = field(default_factory=dict)
     calendar: dict[uuid.UUID, ProviderWork] = field(default_factory=dict)
     snapshots: dict[str, ProviderSnapshot] = field(default_factory=dict)
+    #: The fixtures behind every Fantasy pick of a locked game, for the week's results read.
+    fixtures: dict[uuid.UUID, Fixture] = field(default_factory=dict)
 
 
 async def load_read_data(
@@ -430,6 +433,18 @@ async def load_read_data(
     return data
 
 
+async def load_revealed_fixtures(db: AsyncSession, data: ReadData) -> None:
+    """The fixtures every member's Fantasy picks are on, once their game has locked."""
+    locked = {
+        game.id for game in data.games if game.kind == "fantasy" and data.now >= game.locks_at
+    }
+    wanted = {pick.fixture_id for pick in data.fantasy if pick.game_id in locked}
+    if wanted:
+        data.fixtures = {
+            row.id: row for row in await db.scalars(select(Fixture).where(Fixture.id.in_(wanted)))
+        }
+
+
 def pick_payload(pick: GroupPick | FantasyPick | Pick) -> dict[str, Any]:
     payload: dict[str, Any] = dict(
         id=str(pick.id),
@@ -542,12 +557,19 @@ def game_state(data: ReadData, game: TwoGame) -> str:
 
 
 async def project_read_data(
-    db: AsyncSession, data: ReadData, *, include_stats: bool = True
+    db: AsyncSession, data: ReadData, *, include_stats: bool = True, reveal_picks: bool = False
 ) -> HomeGames:
+    """Cards for every loaded game; ``reveal_picks`` is the week's results read (Batch 270).
+
+    From a Fantasy game's lock, that read names each member's picks on their row of the
+    member list. Home and the league's history keep the totals only: Home carries up to
+    five past weeks per league, and nothing there shows the picks.
+    """
     from src.display_name import public_name
     from src.services.gameweek import pick_refusal
     from src.services.scoring import standings_by_league
     from src.services.season_calendar import labels_for_gameweeks
+    from src.services.two_game_member_weeks import member_pick
     from src.services.two_game_read_history import legacy_fee, weekly_forms
     from src.services.two_game_read_models import FantasyCard, GroupCard, LegacyRoundCard
     from src.services.two_game_results import fantasy_outcome, group_outcome
@@ -555,6 +577,8 @@ async def project_read_data(
 
     if not data.leagues:
         return HomeGames(leagues=[])
+    if reveal_picks:
+        await load_revealed_fixtures(db, data)
     stats = (
         await standings_by_league(db, list(data.leagues), with_form=False, season=data.season)
         if include_stats
@@ -674,17 +698,28 @@ async def project_read_data(
                 fantasy_picks = [pick for pick in data.fantasy if pick.game_id == game.id]
                 mine = [pick for pick in fantasy_picks if pick.player_id == data.player_id]
                 own_result = fantasy_outcome(mine)
-                summaries = [
-                    dict(
+                reveal = reveal_picks and data.now >= game.locks_at
+                summaries = []
+                for player in sorted(members, key=str):
+                    if data.now < game.locks_at and player != data.player_id:
+                        continue
+                    theirs = sorted(
+                        (pick for pick in fantasy_picks if pick.player_id == player),
+                        key=lambda pick: pick.slot,
+                    )
+                    summary: dict[str, Any] = dict(
                         player_id=str(player),
                         display_name=names.get(player, "Former member"),
-                        **fantasy_outcome(
-                            [pick for pick in fantasy_picks if pick.player_id == player]
-                        ),
+                        **fantasy_outcome(theirs),
                     )
-                    for player in sorted(members, key=str)
-                    if data.now >= game.locks_at or player == data.player_id
-                ]
+                    if reveal:
+                        summary["picks"] = [
+                            member_pick(pick, data.fixtures[pick.fixture_id]).model_dump(
+                                mode="json"
+                            )
+                            for pick in theirs
+                        ]
+                    summaries.append(summary)
                 snapshot = data.snapshots.get(f"game-result:v1:{game.id}")
                 cards.append(
                     FantasyCard(
@@ -838,7 +873,7 @@ class GameReads:
                     format="legacy",
                     legacy=coupon.model_dump(mode="json"),
                 )
-            projected = await project_read_data(db, data, include_stats=False)
+            projected = await project_read_data(db, data, include_stats=False, reveal_picks=True)
             cards = projected.leagues[0].games
             return WeekResults(
                 league_id=league_id,
@@ -847,4 +882,29 @@ class GameReads:
                 format="two_game",
                 group=next((card for card in cards if isinstance(card, GroupCard)), None),
                 fantasy=next((card for card in cards if isinstance(card, FantasyCard)), None),
+            )
+
+    async def member_weeks(
+        self,
+        viewer_id: uuid.UUID,
+        league_id: uuid.UUID,
+        player_id: uuid.UUID,
+        *,
+        viewer_is_admin: bool,
+        season: int | None = None,
+    ) -> MemberWeeks:
+        """One member's picks in both games, every week of a season. Batch 270."""
+        from src.services.two_game_member_weeks import load_member_weeks
+
+        async with self.sessions() as db, db.begin():
+            await db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+            return await load_member_weeks(
+                db,
+                viewer_id=viewer_id,
+                viewer_is_admin=viewer_is_admin,
+                league_id=league_id,
+                player_id=player_id,
+                now=naive_utc(self.clock()),
+                season=season,
+                two_games_enabled=self.two_games_enabled,
             )
