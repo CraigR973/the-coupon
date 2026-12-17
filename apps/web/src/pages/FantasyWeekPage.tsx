@@ -26,8 +26,9 @@ import {
   type GameTarget,
   type GameEntry,
   type FantasyGame,
-  type GameCard,
   type FantasyFixture,
+  type FantasyResultsCard,
+  type FantasyResultsPick,
 } from "../lib/twoGameTypes";
 import type { OddsFormat } from "../lib/types";
 import { formatOdds } from "../lib/coupon";
@@ -115,7 +116,7 @@ function FantasyWeek({ target }: { target: GameTarget }) {
         };
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 404) throw error;
-        const history = await apiFetch<{ fantasy: GameCard | null }>(
+        const history = await apiFetch<{ fantasy: FantasyResultsCard | null }>(
           `/api/v1/leagues/${target.league_id}/weeks/${target.week_id}/results`,
           { signal },
         );
@@ -143,7 +144,7 @@ function FantasyWeek({ target }: { target: GameTarget }) {
   const results = useQuery({
     queryKey: [...memberKey, "results"],
     queryFn: ({ signal }) =>
-      apiFetch<{ fantasy: GameCard | null }>(
+      apiFetch<{ fantasy: FantasyResultsCard | null }>(
         `/api/v1/leagues/${target.league_id}/weeks/${target.week_id}/results`,
         { signal },
       ),
@@ -642,12 +643,29 @@ function FantasyWeek({ target }: { target: GameTarget }) {
           className="space-y-1 rounded-lg border border-border bg-surface p-4"
         >
           <h2 className="font-sans text-lg font-semibold">Member weekly totals</h2>
-          {publicCard.members.map((member) => (
-            <p key={member.player_id} className="font-sans text-sm">
-              {member.display_name}: {member.weekly_points} points ·{" "}
-              {fantasyResultLabel(member.entry_result)}
-            </p>
-          ))}
+          <ul className="space-y-1">
+            {publicCard.members.map((member) => {
+              const total = `${member.display_name}: ${member.weekly_points} points · ${fantasyResultLabel(member.entry_result)}`;
+              return (
+                <li key={member.player_id} className="font-sans text-sm">
+                  {locked && member.picks ? (
+                    <details className="group rounded-lg border border-border">
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2 font-medium hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:shadow-glow [&::-webkit-details-marker]:hidden">
+                        <span className="min-w-0 break-words">{total}</span>
+                        <ChevronDown
+                          className="h-4 w-4 shrink-0 text-text-muted group-open:rotate-180"
+                          aria-hidden
+                        />
+                      </summary>
+                      <MemberPicks picks={member.picks} />
+                    </details>
+                  ) : (
+                    <p>{total}</p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
           {publicCard.result.final && (
             <p className="font-sans text-sm font-medium">
               {publicCard.winner_ids?.length
@@ -705,6 +723,32 @@ function FantasyWeek({ target }: { target: GameTarget }) {
         />
       )}
     </div>
+  );
+}
+
+function MemberPicks({ picks }: { picks: FantasyResultsPick[] }) {
+  if (picks.length === 0) {
+    return <p className="border-t border-border px-3 py-2 text-text-secondary">No picks this week.</p>;
+  }
+  return (
+    <ul aria-label="Picks" className="divide-y divide-border border-t border-border">
+      {picks.map((pick) => (
+        <li key={pick.slot} className="space-y-0.5 break-words px-3 py-2">
+          <p className="font-medium text-text-primary">{pick.home} v {pick.away}</p>
+          <p className="text-text-secondary">
+            {pick.runner_name} ·{" "}
+            <span className="font-mono tabular-nums">{formatOdds(Number(pick.price))}</span>
+          </p>
+          <p className={cn(
+            "text-xs",
+            pick.result === "won" ? "text-success" :
+              pick.result === "lost" ? "text-error" : "text-text-muted",
+          )}>
+            {fantasyResultLabel(pick.result)}
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }
 

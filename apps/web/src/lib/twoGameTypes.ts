@@ -85,15 +85,34 @@ export interface GameCard extends GameTarget {
     won?: number;
     slots_filled?: number;
   };
-  members?: {
-    player_id: string;
-    display_name: string;
-    weekly_points: number;
-    entry_result: string;
-  }[];
+  members?: GameCardMember[];
   winner_ids?: string[];
   my_entry?: GameEntry;
   slots?: GameEntry[];
+}
+interface GameCardMember {
+  player_id: string;
+  display_name: string;
+  weekly_points: number;
+  entry_result: string;
+}
+export interface FantasyResultsPick {
+  slot: number;
+  fixture_id: string;
+  home: string;
+  away: string;
+  competition: string;
+  kickoff_at: string;
+  market: PickMarket;
+  outcome: PickOutcome;
+  runner_name: string;
+  price: string;
+  result: PickStatus;
+  points: number;
+}
+/** The week results read adds picks in slot order from the Fantasy lock. */
+export interface FantasyResultsCard extends GameCard {
+  members?: (GameCardMember & { picks?: FantasyResultsPick[] })[];
 }
 export interface LegacyGameCard {
   format: "legacy";
