@@ -10920,3 +10920,31 @@ https://github.com/CraigR973/the-coupon/actions/runs/49764335322 PASS for `6ab7f
   group first, and it needs Release 1 live.
 
 **Next:** Release 1's `/ship-prod` when the owner schedules it, then Batch 271.
+
+## Batch 271 — After the lock, the Fantasy week lists every member's picks
+**Commit:** `a198aa6` · verified: full local gate 12 of 12 (2,172 backend, 1,658 frontend,
+1 seeded journey, zero skips), two-game browser suite 30 of 30, and iPhone-sized before/after
+lock check · CI: https://github.com/CraigR973/the-coupon/actions/runs/50066987190 PASS for
+`a198aa6cfcd89286f16d45015578b5edddbcefaa`
+
+### Key facts for future sessions
+
+- Member rows on a locked Fantasy week read the picks from the week's results endpoint.
+  A tap opens that member's fixtures, selections, saved decimal prices at 2 dp and results
+  in slot order. An empty array opens to “No picks this week.” Retained locked weeks use
+  the same list.
+- Added 3 frontend tests and 1 generated viewport check (1,654 → 1,658) in one new test
+  file. The initial focused runs needed the authenticated test provider, a fee fixture
+  field and a corrected phone screenshot locator. The first full run's backend and
+  journey PostgreSQL checks failed at startup with the inherited locale. A fresh full
+  run with `en_US.UTF-8` passed every check.
+- The owner confirmed the group had been told on Thu 17 Dec before the web push. Vercel
+  deployment `the-coupon-production-g02lyjvfs` was ready at 13:45 UTC, and the production
+  alias served `index-Cmmpuqxx.js` with the new `FantasyWeekPage-C2NfD3XZ.js` route chunk.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+
+- Batch 272, a member page with every week.
+
+**Next:** Batch 272.

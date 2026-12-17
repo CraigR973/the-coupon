@@ -3162,7 +3162,7 @@ of the exact lines, asked once per batch before its gate.
   lines. No check on money, picks before the lock, settlement or results is removed or
   loosened.
 
-- [ ] **Batch 271 — After the lock, the Fantasy week lists every member's picks** — owner
+- [x] **Batch 271 — After the lock, the Fantasy week lists every member's picks** ✅ 2026-12-17 — owner
   decision 2; needs Batch 270 live. "Member weekly totals" becomes a list of members with
   their weekly points and result; a tap opens their six picks with price and result. Before
   the lock nothing changes. The owner tells the group before it goes live. Scope boundary:
