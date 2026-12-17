@@ -173,10 +173,10 @@ describe('PlayerProfilePage', () => {
 
   // ── Batch 30: the record's links stay inside the league it is viewed through ──
 
-  it('sends "How each week went" to this league\'s results', async () => {
+  it('sends "How each week went" to the member’s history in this league', async () => {
     stubFetch(PROFILE);
     renderPage();
     const link = await screen.findByRole('link', { name: /how each week went/i });
-    expect(link.getAttribute('href')).toBe('/leagues/the-coupon/predictions/results');
+    expect(link.getAttribute('href')).toBe('/leagues/the-coupon/players/p2/weeks');
   });
 });

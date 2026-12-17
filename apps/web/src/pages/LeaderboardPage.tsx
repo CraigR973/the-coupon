@@ -22,6 +22,7 @@ import { cn } from '../lib/utils';
 import { formatPence, isLeagueMoney } from '../lib/money';
 import { MoneyCard } from '../components/MoneyCard';
 import { keys } from '@/lib/queryKeys';
+import { memberWeeksPath } from '../lib/leagues';
 
 export function LeaderboardPage() {
   const { slug } = useRouteLeague();
@@ -255,7 +256,7 @@ export function LeaderboardPage() {
               return (
                 <li key={s.player_id} data-testid={`standing-${s.rank}`}>
                   <Link
-                    to={`/leagues/${slug}/players/${s.player_id}`}
+                    to={memberWeeksPath({ slug }, s.player_id, season)}
                     className={cn(
                       'relative grid h-[52px] grid-cols-[1.5rem_minmax(0,1fr)_4rem] items-center gap-2 overflow-hidden rounded-lg border px-2 transition-colors press-down focus-visible:outline-hidden focus-visible:shadow-glow lg:grid-cols-[2rem_minmax(0,1fr)_4rem_4rem_6rem_5rem] lg:px-3',
                       isMe

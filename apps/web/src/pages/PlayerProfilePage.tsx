@@ -5,7 +5,7 @@ import { apiFetch } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useOddsFormat } from '../hooks/useOddsFormat';
 import { formatOdds, marketTag, outcomeLabel, pickStatusLabel } from '../lib/coupon';
-import { predictionsPath } from '../lib/leagues';
+import { memberWeeksPath } from '../lib/leagues';
 import { formatCalendarDate } from '../lib/time';
 import type { PlayerProfile, SettledPick, PickStatus } from '../lib/types';
 import { PageHeader } from '../components/PageHeader';
@@ -134,7 +134,7 @@ export function PlayerProfilePage() {
             Settled picks
           </h2>
           <Link
-            to={predictionsPath(slug, '/results')}
+            to={memberWeeksPath({ slug }, playerId)}
             className="shrink-0 eyebrow text-text-muted hover:text-text-primary"
           >
             How each week went →

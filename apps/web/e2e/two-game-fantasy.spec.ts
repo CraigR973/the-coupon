@@ -572,6 +572,8 @@ test("a late save receipt cannot overwrite Sunday results, corrections or contin
   await expect(aliceStanding.getByTestId("pick-form")).toHaveText("W30F22");
   await expect(aliceStanding.getByTestId("pick-form")).toHaveAccessibleName(/won 30 points, Fantasy week scored 22 points/);
   await aliceStanding.getByRole("link").click();
+  await expect(page).toHaveURL(new RegExp("/players/[^/]+/weeks$"));
+  await page.getByRole("link", { name: "Member profile", exact: true }).click();
   await expect(page.getByTestId("profile-stats")).toContainText("52");
   await expect(page.getByTestId("profile-history").getByRole("listitem")).toHaveCount(2);
   await expect(page.getByTestId(`history-${s.fixtures[0][7]}`)).toContainText("22 pts");

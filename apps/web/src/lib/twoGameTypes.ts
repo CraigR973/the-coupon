@@ -114,6 +114,59 @@ export interface FantasyResultsPick {
 export interface FantasyResultsCard extends GameCard {
   members?: (GameCardMember & { picks?: FantasyResultsPick[] })[];
 }
+
+export interface MemberWeekPick extends Omit<FantasyResultsPick, "slot" | "price" | "points"> {
+  slot: number | null;
+  price: string | null;
+  points: number | null;
+}
+
+interface MemberWeekGame {
+  status: string;
+  locks_at: string;
+}
+
+export interface MemberWeek {
+  week_id: string;
+  week_label: string;
+  week_number: string;
+  format: "legacy" | "two_game";
+  destination: string;
+  legacy: (MemberWeekGame & { pick: MemberWeekPick | null }) | null;
+  group: (MemberWeekGame & {
+    game_id: string;
+    destination: string;
+    pick: MemberWeekPick | null;
+    result: string;
+    final: boolean;
+  }) | null;
+  fantasy: (MemberWeekGame & {
+    game_id: string;
+    destination: string;
+    revealed: boolean;
+    picks: FantasyResultsPick[] | null;
+    totals: {
+      entered: boolean;
+      slots_filled: number;
+      entry_result: string;
+      weekly_points: number;
+      pending: number;
+      won: number;
+      lost: number;
+      void: number;
+    } | null;
+    final: boolean;
+  }) | null;
+}
+
+export interface MemberWeeks {
+  league_id: string;
+  player_id: string;
+  display_name: string;
+  season: number;
+  server_now: string;
+  weeks: MemberWeek[];
+}
 export interface LegacyGameCard {
   format: "legacy";
   league_id: string;

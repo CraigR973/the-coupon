@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { ChevronDown, Clock, Copy, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { EmptyState } from "./EmptyState";
 import { pickStatusLabel } from "../lib/coupon";
+import { memberWeeksPath } from "../lib/leagues";
 import {
   GROUP_PHASE,
   buildGroupShareText,
@@ -193,6 +195,7 @@ const LEGS_ID = "group-coupon-legs";
  */
 export function GroupCouponSection({
   legs,
+  leagueId,
   memberId,
   picked,
   members,
@@ -202,6 +205,7 @@ export function GroupCouponSection({
   weekLabel,
 }: {
   legs: GroupLeg[];
+  leagueId: string;
   memberId: string | undefined;
   picked: number;
   members: number;
@@ -345,7 +349,13 @@ export function GroupCouponSection({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-sans text-sm text-text-primary">
-                    <span className="font-medium">{leg.display_name}</span>
+                    {leg.display_name === "Former member" ? (
+                      <span className="font-medium">{leg.display_name}</span>
+                    ) : (
+                      <Link to={memberWeeksPath({ id: leagueId }, leg.player_id)} className="font-medium underline underline-offset-2">
+                        {leg.display_name}
+                      </Link>
+                    )}
                     {" — "}
                     {leg.selection}
                   </p>

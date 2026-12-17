@@ -33,7 +33,7 @@ import {
   showsCouponFigures,
   twoGameEntryFacts,
 } from '../lib/home';
-import { predictionsPath } from '../lib/leagues';
+import { memberWeeksPath, predictionsPath, type MemberWeeksLeague } from '../lib/leagues';
 import { formatCalendarDate, formatInstant, parseInstant } from '../lib/time';
 import { PickFormLine } from '../components/PickFormLine';
 import { EmptyState } from '../components/EmptyState';
@@ -694,7 +694,7 @@ function LeagueHomeCard({ entry }: { entry: PerLeagueSummary }) {
         )}
       </button>
 
-      {lastRound && <LastResultPanel round={lastRound} form={entry.recent_form} />}
+      {lastRound && <LastResultPanel league={{ slug: entry.slug }} round={lastRound} form={entry.recent_form} />}
 
       <Link
         to={`/leagues/${entry.slug}/leaderboard`}
@@ -879,9 +879,9 @@ function TwoGameLeagueCard({ league, entry }: { league: LeagueGames; entry?: Per
         )}
       </div>
 
-      {last?.kind === 'legacy' && <LastResultPanel round={last.round} form={entry?.recent_form} />}
+      {last?.kind === 'legacy' && <LastResultPanel league={{ id: league.league_id }} round={last.round} form={entry?.recent_form} />}
       {last?.kind === 'two_game' && (
-        <TwoGameLastResult week={last.week} form={entry?.recent_form} />
+        <TwoGameLastResult leagueId={league.league_id} week={last.week} form={entry?.recent_form} />
       )}
 
       <Link
@@ -1184,12 +1184,13 @@ function groupResultLine(card: GameCard): string {
  * Each line opens that week's game (Batch 262), at a 44px tap height like the card's other
  * inline link, with the rows' arrow to say so.
  */
-function TwoGameLastResult({ week, form }: { week: TwoGameWeekResult; form?: FormRound[] }) {
+function TwoGameLastResult({ leagueId, week, form }: { leagueId: string; week: TwoGameWeekResult; form?: FormRound[] }) {
   return (
     <div className="border-t border-border px-5 py-4" data-testid="last-result">
       <p className="truncate eyebrow text-text-muted">
         Last result · {formatCalendarDate(week.weekLabel, 'EEE d MMM')}
       </p>
+      <LastResultMemberLink league={{ id: leagueId }} />
       {week.fantasy && (
         <p className="font-sans text-base font-medium text-text-primary">
           <LastResultLink to={week.fantasy.destination}>
@@ -1220,6 +1221,19 @@ function LastResultLink({ to, children }: { to: string; children: ReactNode }) {
     >
       <span>{children}</span>
       <ChevronRight className="h-4 w-4 shrink-0 text-text-muted" aria-hidden />
+    </Link>
+  );
+}
+
+function LastResultMemberLink({ league }: { league: MemberWeeksLeague }) {
+  const { player } = useAuth();
+  if (!player) return null;
+  return (
+    <Link
+      to={memberWeeksPath(league, player.id)}
+      className="inline-flex min-h-11 max-w-full items-center break-all font-sans text-sm font-medium text-text-primary underline underline-offset-2"
+    >
+      {player.displayName}
     </Link>
   );
 }
@@ -1319,7 +1333,11 @@ function lastRoundView(entry: PerLeagueSummary): LastRoundView | null {
  * spells the run out in words — nested in a link, that whole sentence is appended to the
  * link's accessible name.
  */
-function LastResultPanel({ round, form }: { round: LastRoundView; form?: FormRound[] }) {
+function LastResultPanel({ league, round, form }: {
+  league: MemberWeeksLeague;
+  round: LastRoundView;
+  form?: FormRound[];
+}) {
   const oddsFormat = useOddsFormat();
   const { movement, mine } = round;
   // Batch 186. The fold is the number of legs the price is a product of, as on the
@@ -1350,6 +1368,7 @@ function LastResultPanel({ round, form }: { round: LastRoundView; form?: FormRou
         )}
       </div>
 
+      <LastResultMemberLink league={league} />
       <p className="mt-1.5 font-sans text-base font-medium text-text-primary">
         {!mine ? (
           <span className="text-text-muted">You didn’t pick this round</span>

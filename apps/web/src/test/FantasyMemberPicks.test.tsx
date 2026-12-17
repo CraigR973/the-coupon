@@ -138,7 +138,7 @@ describe("Fantasy week member picks", () => {
     clock.locked = true;
     rerender();
     const totals = await screen.findByRole("region", { name: "Member weekly totals" });
-    const summary = within(totals).getByText("Bob: 44 points · Waiting for results");
+    const summary = within(totals).getByLabelText("Toggle picks for Bob");
     const disclosure = summary.closest("details")!;
     expect(disclosure).not.toHaveAttribute("open");
     fireEvent.click(summary);
@@ -162,11 +162,11 @@ describe("Fantasy week member picks", () => {
     mockResults([{ ...alice, picks: [] }, { ...bob, picks: undefined }]);
     mount();
     const totals = await screen.findByRole("region", { name: "Member weekly totals" });
-    const aliceTotal = within(totals).getByText("Alice: 0 points · No entry");
+    const aliceTotal = within(totals).getByLabelText("Toggle picks for Alice");
     fireEvent.click(aliceTotal);
     expect(aliceTotal.closest("details")).toHaveAttribute("open");
     expect(within(totals).getByText("No picks this week.")).toBeVisible();
-    expect(within(totals).getByText("Bob: 44 points · Waiting for results").closest("details")).toBeNull();
+    expect(within(totals).queryByLabelText("Toggle picks for Bob")).toBeNull();
   });
 
   it("opens member picks in retained history and keeps the weekly winner", async () => {
@@ -175,7 +175,7 @@ describe("Fantasy week member picks", () => {
     mount();
     expect(await screen.findByText("Retained locked history")).toBeVisible();
     const totals = screen.getByRole("region", { name: "Member weekly totals" });
-    fireEvent.click(within(totals).getByText("Bob: 44 points · Scored"));
+    fireEvent.click(within(totals).getByLabelText("Toggle picks for Bob"));
     expect(within(totals).getByText("Home 1 v Away 1")).toBeVisible();
     expect(within(totals).getByText("Weekly winners: Bob")).toBeVisible();
   });

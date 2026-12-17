@@ -97,6 +97,15 @@ export function couponSectionPath(slug: string | null, gameweekId?: string | nul
   return `${predictionsPath(slug)}${query}${COUPON_SECTION_HASH}`;
 }
 
+/** Game screens have a league ID, while the legacy screens have a slug. */
+export type MemberWeeksLeague = { id: string } | { slug: string };
+
+export function memberWeeksPath(league: MemberWeeksLeague, playerId: string, season?: number | null): string {
+  const query = season == null ? '' : `?season=${season}`;
+  const scope = 'id' in league ? `by-id/${encodeURIComponent(league.id)}` : encodeURIComponent(league.slug);
+  return `/leagues/${scope}/players/${encodeURIComponent(playerId)}/weeks${query}`;
+}
+
 /**
  * Football Stats, which is not one of them.
  *

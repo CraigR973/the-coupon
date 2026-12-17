@@ -72,6 +72,8 @@ export const keys = {
       ['football', 'team-season', teamId, competition, season ?? 'default'] as const,
   },
   playerProfile: (slug: string, playerId: string) => ['player-profile', slug, playerId] as const,
+  memberWeeks: (viewerId: string | undefined, leagueId: string, playerId: string, season: number | null) =>
+    ['member-weeks', viewerId, leagueId, playerId, season ?? 'current'] as const,
   results: {
     all: (slug: string) => ['results', slug] as const,
     forSeason: (slug: string, season: number | null) =>

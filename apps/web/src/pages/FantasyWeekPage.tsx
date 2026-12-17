@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -12,6 +12,7 @@ import type { CountdownParts } from "../hooks/useCountdown";
 import { apiFetch, ApiError, NetworkError } from "../lib/api";
 import { intentKey } from "../lib/gameIntents";
 import { fantasyResultLabel, movedPrice } from "../lib/fantasy";
+import { memberWeeksPath } from "../lib/leagues";
 import {
   SLOT_NUMBERS,
   destinationFor,
@@ -644,27 +645,9 @@ function FantasyWeek({ target }: { target: GameTarget }) {
         >
           <h2 className="font-sans text-lg font-semibold">Member weekly totals</h2>
           <ul className="space-y-1">
-            {publicCard.members.map((member) => {
-              const total = `${member.display_name}: ${member.weekly_points} points · ${fantasyResultLabel(member.entry_result)}`;
-              return (
-                <li key={member.player_id} className="font-sans text-sm">
-                  {locked && member.picks ? (
-                    <details className="group rounded-lg border border-border">
-                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2 font-medium hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:shadow-glow [&::-webkit-details-marker]:hidden">
-                        <span className="min-w-0 break-words">{total}</span>
-                        <ChevronDown
-                          className="h-4 w-4 shrink-0 text-text-muted group-open:rotate-180"
-                          aria-hidden
-                        />
-                      </summary>
-                      <MemberPicks picks={member.picks} />
-                    </details>
-                  ) : (
-                    <p>{total}</p>
-                  )}
-                </li>
-              );
-            })}
+            {publicCard.members.map((member) => (
+              <FantasyMemberRow key={member.player_id} member={member} leagueId={target.league_id} locked={locked} />
+            ))}
           </ul>
           {publicCard.result.final && (
             <p className="font-sans text-sm font-medium">
@@ -723,6 +706,49 @@ function FantasyWeek({ target }: { target: GameTarget }) {
         />
       )}
     </div>
+  );
+}
+
+export function FantasyMemberRow({
+  member, leagueId, locked,
+}: {
+  member: NonNullable<FantasyResultsCard["members"]>[number];
+  leagueId: string;
+  locked: boolean;
+}) {
+  const totalId = useId();
+  const total = `: ${member.weekly_points} points · ${fantasyResultLabel(member.entry_result)}`;
+  return (
+    <li className="flex items-start rounded-lg border border-border px-3 font-sans text-sm">
+      {member.display_name === "Former member" ? (
+        <span className="py-3 font-medium">{member.display_name}</span>
+      ) : (
+        <Link
+          to={memberWeeksPath({ id: leagueId }, member.player_id)}
+          className="inline-flex min-h-11 min-w-0 max-w-[40%] items-center break-words font-medium underline underline-offset-2"
+        >
+          <span className="min-w-0">{member.display_name}</span>
+        </Link>
+      )}
+      {locked && member.picks ? (
+        <details className="group min-w-0 flex-1">
+          <summary
+            aria-label={`Toggle picks for ${member.display_name}`}
+            aria-describedby={totalId}
+            className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-2 font-medium hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:shadow-glow [&::-webkit-details-marker]:hidden"
+          >
+            <span id={totalId} className="min-w-0 break-words">{total}</span>
+            <ChevronDown
+              className="h-4 w-4 shrink-0 text-text-muted group-open:rotate-180"
+              aria-hidden
+            />
+          </summary>
+          <MemberPicks picks={member.picks} />
+        </details>
+      ) : (
+        <p className="min-w-0 py-3">{total}</p>
+      )}
+    </li>
   );
 }
 

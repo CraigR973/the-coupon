@@ -481,6 +481,7 @@ export function GroupGamePage() {
           {game && (
             <GroupCouponSection
               legs={legs}
+              leagueId={target.league_id}
               memberId={player?.id}
               picked={picked}
               members={members}

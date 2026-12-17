@@ -623,6 +623,6 @@ describe('Batch 262: Home’s game rows and Last result lines open their game', 
     expect(
       within(last).getByRole('link', { name: 'Group coupon won · Your pick: Hibernian' }),
     ).toHaveAttribute('href', '/leagues/hibs-id/weeks/w-prev/group');
-    expect(within(last).getAllByRole('link')).toHaveLength(2);
+    expect(within(last).getAllByRole('link')).toHaveLength(3);
   });
 });

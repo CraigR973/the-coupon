@@ -39,6 +39,7 @@ const TeamSeasonPage = lazyRoute(() => import('./pages/TeamSeasonPage').then((m)
 const ResultsPage = lazyRoute(() => import('./pages/ResultsPage').then((m) => ({ default: m.ResultsPage })));
 const LeaderboardPage = lazyRoute(() => import('./pages/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })));
 const PlayerProfilePage = lazyRoute(() => import('./pages/PlayerProfilePage').then((m) => ({ default: m.PlayerProfilePage })));
+const MemberWeeksPage = lazyRoute(() => import('./pages/MemberWeeksPage').then((m) => ({ default: m.MemberWeeksPage })));
 const CareerProfilePage = lazyRoute(() => import('./pages/CareerProfilePage').then((m) => ({ default: m.CareerProfilePage })));
 const OfflinePage = lazyRoute(() => import('./pages/OfflinePage').then((m) => ({ default: m.OfflinePage })));
 const SettingsPage = lazyRoute(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
@@ -267,6 +268,8 @@ export function App() {
                         {/* Per-league standings */}
                         <Route path="/leagues/:slug/leaderboard" element={<LeaderboardPage />} />
                         <Route path="/leagues/:slug/players/:playerId" element={<PlayerProfilePage />} />
+                        <Route path="/leagues/:slug/players/:playerId/weeks" element={<MemberWeeksPage />} />
+                        <Route path="/leagues/by-id/:leagueId/players/:playerId/weeks" element={<MemberWeeksPage />} />
 
                         {/* Old per-league member/settings paths → redirect to /admin/* sub-paths */}
                         <Route path="/leagues/:slug/members" element={<LeagueAdminRedirect suffix="members" />} />
