@@ -3168,7 +3168,7 @@ of the exact lines, asked once per batch before its gate.
   the lock nothing changes. The owner tells the group before it goes live. Scope boundary:
   the Fantasy week's member list. **Web-only.**
 
-- [ ] **Batch 272 — A member page with every week** — owner decision 2; needs Batch 270 live.
+- [x] **Batch 272 — A member page with every week** ✅ 2026-12-17 — owner decision 2; needs Batch 270 live.
   This week first, then every week's Group pick and Fantasy picks, newest first, with 2-1
   Hibs' legacy weeks from August. Every member's name links to it (the standings, the Group
   coupon, the Fantasy member list, Home's Last result), and the profile's "How each week

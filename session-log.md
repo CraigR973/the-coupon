@@ -10948,3 +10948,36 @@ lock check · CI: https://github.com/CraigR973/the-coupon/actions/runs/500669871
 - Batch 272, a member page with every week.
 
 **Next:** Batch 272.
+
+## Batch 272 — A member page with every week
+**Commits:** `36c0c59` (test approval), `2e60c52` · verified: `scripts/ci-local.sh` PASS
+(12 checks, 2,172 backend, 1,670 frontend, 1 seeded journey, zero skips, Node 24.21.0 and
+`en_US.UTF-8`, tree `d0c6aff5`), `scripts/verify-two-game-web.py` PASS (30 of 30),
+and local phone checks and screenshots · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/50129323259 PASS for
+`2e60c52b0a1cb2137b2bdc2c0662289022f9fff6`
+
+### Key facts for future sessions
+- The Batch 270 member read powers this league's history. The current London football
+  week comes first, earlier weeks run newest first, and any already-open future week is
+  shown separately. Legacy rounds keep their own picks and results. Group picks show
+  neither price nor points. The API's visibility field controls Fantasy picks and totals.
+- Standings, Group, Fantasy and Home's Last result link names to that league's member
+  history. The profile's “How each week went” links there too. The Fantasy name and
+  disclosure are separate controls. Archived standings carry their selected season.
+- Added 10 frontend tests and 2 generated viewport checks (1,658 to 1,670). Before
+  approval, five existing frontend cases and the two-game browser journey still expected
+  the previous navigation. The owner approved seven exact replacements and two journey
+  lines on 17 Dec. The separate approval run
+  (https://github.com/CraigR973/the-coupon/actions/runs/50124002787) failed at the previous
+  trusted guard's comparison of its own change, as expected. Both browser jobs passed on
+  that approval commit, and Vercel still served the previous app bundle.
+- Vercel served the implementation at 18:43 UTC on Thu 17 Dec from
+  `the-coupon-production-2y1fk82io` (`index-D759oEDC.js` and
+  `MemberWeeksPage-Cr8KRwPz.js`). The production alias resolved the history deep link.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Batch 273, the new football data source.
+
+**Next:** Batch 273.
