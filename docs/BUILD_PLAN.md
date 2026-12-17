@@ -3175,6 +3175,18 @@ of the exact lines, asked once per batch before its gate.
   went" opens it instead of the legacy Season list. Scope boundary: the new page and the
   links to it. **Web-only.**
 
+  **Oracle changes approved (owner, 17 Dec 2026):** “Approve all nine exact test lines and
+  the approval-only main commit.” In `apps/web/src/test/PlayerProfilePage.test.tsx`, the
+  “How each week went” test title and href change from the league's results to
+  `/leagues/the-coupon/players/p2/weeks`. In `apps/web/src/test/FantasyMemberPicks.test.tsx`,
+  four lines select the separate disclosure by “Toggle picks for Bob” or “Toggle picks
+  for Alice”. The no-array case checks that Bob has no disclosure. In
+  `apps/web/src/test/HomeTwoGames.test.tsx`, the Last result link count rises from two
+  to three and the two game href assertions stay. In `apps/web/e2e/two-game-fantasy.spec.ts`,
+  two lines check that the standings name opens weekly history and follow “Member profile”
+  before all existing profile assertions. Only the four removed oracle lines are
+  fingerprinted in the guard.
+
 - [ ] **Batch 273 — The new football data source** — owner decision 5: **TheSportsDB**, the
   Single Developer plan at $9 a month (the owner's choice, 15 Dec; the comparison is in
   `.local/owner-list-2026-12-14/football-sources.md`). Built and tested before the

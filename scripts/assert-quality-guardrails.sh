@@ -254,6 +254,13 @@ apps/api/tests/test_two_game_reads.py|assert all(set(member) == summary for memb
 apps/api/tests/test_two_game_reads.py|assert alices_fixture not in json.dumps(card["members"])
 EOF
       ;;
+    272) cat <<'EOF'
+apps/web/src/test/PlayerProfilePage.test.tsx|it('sends "How each week went" to this league\'s results', async () => {
+apps/web/src/test/PlayerProfilePage.test.tsx|expect(link.getAttribute('href')).toBe('/leagues/the-coupon/predictions/results');
+apps/web/src/test/FantasyMemberPicks.test.tsx|expect(within(totals).getByText("Bob: 44 points · Waiting for results").closest("details")).toBeNull();
+apps/web/src/test/HomeTwoGames.test.tsx|expect(within(last).getAllByRole('link')).toHaveLength(2);
+EOF
+      ;;
   esac
 }
 
@@ -283,6 +290,7 @@ approved_oracle_paths() {
     264) echo "apps/web/src/test/FootballPage.test.tsx" ;;
     269) echo "apps/api/tests/test_fotmob_health.py" ;;
     270) echo "apps/api/tests/test_two_game_reads.py" ;;
+    272) echo "apps/web/src/test/PlayerProfilePage.test.tsx apps/web/src/test/FantasyMemberPicks.test.tsx apps/web/src/test/HomeTwoGames.test.tsx" ;;
   esac
 }
 
