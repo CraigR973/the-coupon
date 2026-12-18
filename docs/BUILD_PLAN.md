@@ -3187,6 +3187,32 @@ of the exact lines, asked once per batch before its gate.
   before all existing profile assertions. Only the four removed oracle lines are
   fingerprinted in the guard.
 
+- [ ] **Batch 276 — A card shows a club's league position and form only while they are
+  fresh** — **owner decision (18 Dec 2026, 17:16:34 UTC):** "Yes, ship tonight", in answer to
+  "Shall I build the card fix and ship it to production tonight, before tomorrow's 12:00
+  lock?". Found the same day by a read-only production check: since football data went off on
+  9 Dec, the Group and Fantasy cards still show each club's table position as stored on 2 Dec
+  and a last-5 line from results that stop on 29 Nov, with no date, so both read as current.
+  On the 19 Dec cards 155 of 156 Group form lines and 256 of 261 Fantasy ones missed 1–4
+  games. Separately, `fixture_context` keys tables by club alone, so a club with two tables in
+  a season shows either one: Forfar Athletic, Kelty Hearts and Spartans showed their 26 Oct
+  Challenge Cup positions (26th, 22nd, 21st) in a 10-club League Two.
+
+  - A club's position comes from its division's table: the fixture's own competition when
+    that is a division, otherwise the club's division. A cup's table (`cup`, `trophy` or
+    `shield` in the slug) never supplies one.
+  - When that table was last read more than 7 days ago, the club shows no position and no
+    form. Age is counted from the last successful read (`standings.updated_at`), not the last
+    game, so a winter break hides nothing. Both return by themselves once a source reads the
+    table again.
+  - The legacy slate reads the same function and changes with it.
+
+  Tests: new cases for a division's row beating a cup's, a cup tie taking the club's division,
+  a table over 7 days old hiding position and form, and one inside 7 days showing them. No
+  existing test line changes. Scope boundary: `fixture_context`. **API-only: `/ship-prod`
+  owed, scheduled by the owner for tonight;** it goes before 273–275, whose order is
+  unchanged.
+
 - [ ] **Batch 273 — The new football data source** — owner decision 5: **TheSportsDB**, the
   Single Developer plan at $9 a month (the owner's choice, 15 Dec; the comparison is in
   `.local/owner-list-2026-12-14/football-sources.md`). Built and tested before the
