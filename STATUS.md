@@ -31,6 +31,11 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 276 is merged** (19 Dec, `21b1e8f`, API-only; `/ship-prod` scheduled by the owner for
+  tonight: "Yes, ship tonight", 18 Dec, 17:16:34 UTC). On both cards a club's position comes from
+  its division's table, never a cup's (Forfar, Kelty Hearts and Spartans had shown Challenge Cup
+  places), and a club whose division table was last read over 7 days ago shows no position or
+  form. With football data off since 9 Dec, that will be every club until a source returns.
 - **Batch 272 is live** (17 Dec, `2e60c52`, web-only). A member's weekly history shows this
   London football week first and earlier weeks newest first, including legacy rounds. Group
   picks are unpriced and unscored. The API reveals a member's own Fantasy picks and reveals
@@ -431,8 +436,10 @@ These are not batches; nothing here will happen unless the owner does it or auth
 Batches **267–275** come from the owner's decisions of 14 Dec (`docs/BUILD_PLAN.md`). 267, the
 phone shortlist, is live (14 Dec); 241, 268, 269 and 270 are live (Release 1, 16 Dec).
 Batches 271 and 272, the locked Fantasy member picks and member weekly history, are live (17 Dec).
-Next: 273–274 (TheSportsDB, the owner's choice of 15 Dec, subscribed before the live check),
-a `/ship-prod`, the switch-on and 275.
+Batch 276 (found 18 Dec: the cards showed 2 Dec positions and 29 Nov form, undated) is merged and
+ships tonight. Next: 273–274, a `/ship-prod`, the switch-on and 275. 273's source is open again:
+the row names TheSportsDB at $9 (15 Dec), but on 18 Dec the owner asked not to pay; the free
+options are compared in `.local/football-free-2026-12-18/free-sources.md`.
 211 waits for late January, after Monzo's re-approval; 230 stays deferred.
 
 Batches **237–241** are the first two-game week's fixes (owner, 24 Nov: all of 237, 238, 234,

@@ -3187,8 +3187,8 @@ of the exact lines, asked once per batch before its gate.
   before all existing profile assertions. Only the four removed oracle lines are
   fingerprinted in the guard.
 
-- [ ] **Batch 276 — A card shows a club's league position and form only while they are
-  fresh** — **owner decision (18 Dec 2026, 17:16:34 UTC):** "Yes, ship tonight", in answer to
+- [x] **Batch 276 — A card shows a club's league position and form only while they are
+  fresh** ✅ 2026-12-19 — **owner decision (18 Dec 2026, 17:16:34 UTC):** "Yes, ship tonight", in answer to
   "Shall I build the card fix and ship it to production tonight, before tomorrow's 12:00
   lock?". Found the same day by a read-only production check: since football data went off on
   9 Dec, the Group and Fantasy cards still show each club's table position as stored on 2 Dec

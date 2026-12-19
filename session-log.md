@@ -10981,3 +10981,33 @@ https://github.com/CraigR973/the-coupon/actions/runs/50129323259 PASS for
 - Batch 273, the new football data source.
 
 **Next:** Batch 273.
+
+## Batch 276 — A card shows a club's league position and form only while they are fresh
+**Commits:** `44b7edb` (plan), `21b1e8f` (implementation) · verified: `scripts/ci-local.sh`
+PASS at the first attempt (12 checks, 2,176 backend, 1,670 frontend, 1 seeded journey, zero
+skips, tree `8a8a54f3`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/50414888394 PASS for
+`21b1e8f3009477b4bb884a46d0dfff0a70db18f3`
+
+### Key facts for future sessions
+- Found 18 Dec by a read-only production check through the cards' own code: with football
+  data off since 9 Dec, the 19 Dec cards still showed 2 Dec table positions and form ending
+  29 Nov, with no date; 155 of 156 Group and 256 of 261 Fantasy form lines missed 1–4 games.
+- `fixture_context` keyed tables by club alone, and 24 Scottish clubs also hold a 26 Oct
+  Challenge Cup row; 3 showed it (Forfar 26th, Kelty Hearts 22nd, Spartans 21st in League
+  Two). Now the fixture's own division table wins, else the club's division; a slug with
+  `cup`, `trophy` or `shield` never supplies a position.
+- A club whose division table was last read more than 7 days ago (`CONTEXT_MAX_AGE`, from
+  `standings.updated_at`) gets no context, and so does a club with no division table at all
+  (before, it could show form alone; none on the 19 Dec cards did). With the provider `none`,
+  every card club shows nothing until a source reads tables again. The Tables screen and its
+  "as of" line are unchanged.
+- No gate failure on the way. 4 new backend tests (2,172 → 2,176); no existing test line
+  changed, so no oracle approval was needed.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- `/ship-prod` for Batch 276, scheduled by the owner ("Yes, ship tonight", 18 Dec 2026,
+  17:16:34 UTC).
+
+**Next:** Batch 276's `/ship-prod` tonight, then Batch 273 once the owner settles its source.
