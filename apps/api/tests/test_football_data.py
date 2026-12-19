@@ -1048,6 +1048,186 @@ async def test_a_fixture_whose_clubs_are_unknown_simply_has_no_context(
     assert str(unknown.id) not in contexts
 
 
+# ── Batch 276: the division's table, and only while it is fresh ────────────────
+#
+# Found read-only in production on 18 Dec 2026, nine days after football data was switched
+# off: the cards still showed every club's position from the tables read on 2 Dec and a
+# last-5 line from results that stop on 29 Nov, with no date beside either. Three League Two
+# clubs showed their Challenge Cup position instead, because tables were keyed by club alone.
+
+READ_AT = datetime(2060, 8, 1, 6, 30)
+
+
+async def _placed_club(
+    session: AsyncSession,
+    name: str,
+    *,
+    tables: Sequence[tuple[CompetitionKey, int, datetime]],
+    known_in: Sequence[CompetitionKey],
+) -> Team:
+    """A club with one table row per ``(competition, position, last read)``, known to the
+    odds provider by ``name`` in each of ``known_in``."""
+    team = Team(
+        provider_team_id=f"placed-{uuid.uuid4().hex[:12]}",
+        name=name,
+        normalised_name=normalise_name(name),
+        competition_id=tables[0][0].slug,
+    )
+    session.add(team)
+    await session.flush()
+    session.add_all(
+        [
+            TeamAlias(
+                competition_id=competition.slug,
+                normalised=normalise_name(name),
+                team_id=team.id,
+                alias=name,
+                source="odds",
+            )
+            for competition in known_in
+        ]
+        + [
+            Standing(
+                competition_id=competition.slug,
+                competition=competition.name,
+                season=SAMPLE_SEASON,
+                team_id=team.id,
+                position=position,
+                updated_at=read_at,
+            )
+            for competition, position, read_at in tables
+        ]
+    )
+    await session.flush()
+    return team
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_division_fixture_shows_the_divisions_position_not_a_cup_tables(
+    session: AsyncSession,
+) -> None:
+    """Forfar Athletic were 7th in League Two and 26th in the Challenge Cup's forty-club
+    table, and the 19 Dec 2026 cards said 26th."""
+    tag = uuid.uuid4().hex[:8]
+    league = CompetitionKey(slug=f"scotland-league-two-{tag}", name=SL2_NAME)
+    cup = CompetitionKey(slug=f"scotland-challenge-cup-{tag}", name="Scotland - Challenge Cup")
+    forfar = await _placed_club(
+        session,
+        "Forfar Athletic",
+        tables=((league, 7, READ_AT), (cup, 26, READ_AT)),
+        known_in=(league,),
+    )
+    (fixture,) = await _pool(
+        session,
+        league,
+        kickoff=datetime(2060, 8, 8, 14, 0),
+        teams=(("Forfar Athletic", "Unknown Club"),),
+    )
+
+    contexts = await fixture_context(
+        session, [fixture], season=SAMPLE_SEASON, form_matches=5, learn=False, now=READ_AT
+    )
+
+    home = contexts[str(fixture.id)].home
+    assert home is not None
+    assert (home.team_id, home.position) == (str(forfar.id), 7)
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_cup_tie_shows_each_clubs_division_judged_by_its_own_table(
+    session: AsyncSession,
+) -> None:
+    """A Scottish Cup tie has no table, so each club shows its division's position — never
+    a cup's, however recently that was read — and a club whose division was last read over
+    a week ago shows nothing, while the other side keeps its own."""
+    tag = uuid.uuid4().hex[:8]
+    league_two = CompetitionKey(slug=f"scotland-league-two-{tag}", name=SL2_NAME)
+    league_one = CompetitionKey(slug=f"scotland-league-one-{tag}", name="Scotland - League One")
+    challenge = CompetitionKey(
+        slug=f"scotland-challenge-cup-{tag}", name="Scotland - Challenge Cup"
+    )
+    tie = CompetitionKey(slug=f"scotland-scottish-cup-{tag}", name="Scotland - Scottish Cup")
+    forfar = await _placed_club(
+        session,
+        "Forfar Athletic",
+        tables=((league_two, 7, READ_AT - timedelta(days=2)), (challenge, 26, READ_AT)),
+        known_in=(tie,),
+    )
+    await _placed_club(
+        session,
+        "Montrose",
+        tables=((league_one, 5, READ_AT - timedelta(days=8)),),
+        known_in=(tie,),
+    )
+    (fixture,) = await _pool(
+        session,
+        tie,
+        kickoff=datetime(2060, 8, 8, 14, 0),
+        teams=(("Forfar Athletic", "Montrose"),),
+    )
+
+    contexts = await fixture_context(
+        session, [fixture], season=SAMPLE_SEASON, form_matches=5, learn=False, now=READ_AT
+    )
+
+    context = contexts[str(fixture.id)]
+    assert context.home is not None
+    assert (context.home.team_id, context.home.position) == (str(forfar.id), 7)
+    assert context.away is None
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_table_read_inside_the_week_still_puts_position_and_form_on_the_card(
+    session: AsyncSession,
+) -> None:
+    epl = _epl(uuid.uuid4().hex[:8])
+    (fixture,) = await _pool(session, epl, kickoff=datetime(2026, 8, 8, 14, 0))
+    await sync_competition(session, CountingFootballData.with_sample_data(), epl, SAMPLE_SEASON)
+    read_at = await _as_of(session, epl)
+
+    contexts = await fixture_context(
+        session,
+        [fixture],
+        season=SAMPLE_SEASON,
+        form_matches=5,
+        now=read_at + timedelta(days=6, hours=23),
+    )
+
+    context = contexts[str(fixture.id)]
+    assert context.home is not None
+    assert context.away is not None
+    assert (context.home.position, context.home.form) == (1, "WDWW")
+    assert (context.away.position, context.away.form) == (2, "DWWL")
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_table_not_read_for_over_a_week_takes_position_and_form_off_the_card(
+    session: AsyncSession,
+) -> None:
+    """The December 2026 outage in miniature. Nothing stored is touched — the Tables screen
+    keeps its "as of" line — but a card, which prints no date, stops presenting it as
+    current."""
+    epl = _epl(uuid.uuid4().hex[:8])
+    (fixture,) = await _pool(session, epl, kickoff=datetime(2026, 8, 8, 14, 0))
+    await sync_competition(session, CountingFootballData.with_sample_data(), epl, SAMPLE_SEASON)
+    read_at = await _as_of(session, epl)
+
+    contexts = await fixture_context(
+        session,
+        [fixture],
+        season=SAMPLE_SEASON,
+        form_matches=5,
+        now=read_at + timedelta(days=7, minutes=1),
+    )
+
+    assert contexts == {}
+    assert len(await _stored_table(session, epl)) == 5
+
+
 # ── Batch 71: a busy Saturday, at the shape production actually holds ──────────
 #
 # Measured read-only against production on 2026-08-23: 567 finished matches across 18

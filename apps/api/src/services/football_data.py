@@ -84,9 +84,11 @@ class FormMatch(BaseModel):
 class TeamContext(BaseModel):
     """A club's table line and recent form — what sits beside a fixture on the card.
 
-    Table figures are ``None`` when the competition has no table stored (a cup round, a
-    division the provider does not carry, or a season not yet ingested). Form can be
-    present without them, and often is early in a season.
+    Since Batch 276 :func:`fixture_context` builds one only for a club whose division table
+    was read within :data:`CONTEXT_MAX_AGE`, so the table figures are always filled there;
+    a club without such a table (a division the provider does not carry, a season not yet
+    ingested, a source that has stopped) gets no context at all rather than form alone. The
+    figures stay optional in the shape, which the clients already read that way.
     """
 
     team_id: str
@@ -925,6 +927,45 @@ def form_string(matches: Sequence[FormMatch]) -> str:
     return "".join(match.result.value for match in reversed(matches))
 
 
+#: How long after its table was last read a club's position and form may still sit on a card
+#: (Batch 276). The daily sync reads every pooled competition, so a working source never
+#: comes near this; it is there for the source that stops. Measured from the read, not from
+#: the last game, so a winter break or a frozen pitch hides nothing.
+CONTEXT_MAX_AGE = timedelta(days=7)
+
+#: Words that make a competition slug a cup rather than a division (Batch 276):
+#: ``england-fa-cup``, ``scotland-challenge-cup``, ``england-amateur-fa-trophy``.
+_CUP_WORDS = frozenset({"cup", "trophy", "shield"})
+
+
+def _is_cup(competition_id: str) -> bool:
+    """Whether a competition slug names a cup, whose table is never a club's position.
+
+    A cup's table, where the provider publishes one, ranks a group or league phase that has
+    nothing to do with where the club stands in its division. The Scottish Challenge Cup's
+    forty-club table is the case that found this: in December 2026 it put Forfar Athletic
+    26th in a ten-club League Two.
+    """
+    return not _CUP_WORDS.isdisjoint(competition_id.split("-"))
+
+
+def _division_table(rows: Iterable[Standing], competition_id: str) -> Standing | None:
+    """The table row a card shows for a club playing a fixture in ``competition_id``.
+
+    The fixture's own table when that competition is a division; otherwise — a cup tie, or
+    a division whose table is not stored — the club's division, the most recently read if
+    it somehow holds two. A cup's row is never chosen. Before Batch 276 this was whichever
+    of a club's rows the database happened to return last, keyed by club alone.
+    """
+    divisions = [row for row in rows if not _is_cup(row.competition_id)]
+    for row in divisions:
+        if row.competition_id == competition_id:
+            return row
+    if not divisions:
+        return None
+    return max(divisions, key=lambda row: (row.updated_at, row.competition_id))
+
+
 async def fixture_context(
     db: AsyncSession,
     fixtures: Sequence[Fixture],
@@ -932,6 +973,7 @@ async def fixture_context(
     season: int,
     form_matches: int,
     learn: bool = True,
+    now: datetime | None = None,
 ) -> dict[str, FixtureContext]:
     """Table position and recent form for both clubs on each fixture, keyed by fixture id.
 
@@ -944,6 +986,14 @@ async def fixture_context(
     Fixtures whose clubs cannot be resolved are simply absent from the result. The screen
     then shows the fixture exactly as it did before this batch, which is the right
     degradation: a form line is an enhancement, not a precondition for picking.
+
+    **Only fresh, and only the division (Batch 276).** The card prints a position and five
+    pips with no date beside them, so whatever it shows reads as current. A club therefore
+    gets context only when its division's table (:func:`_division_table`) was read within
+    :data:`CONTEXT_MAX_AGE` of ``now``; otherwise it is treated as unplaced. When FotMob
+    stopped in December 2026 the cards went on showing 2 December's positions and form for
+    weeks, and nothing on them said so. The context comes back by itself once a source reads
+    the table again. ``now`` is the wall clock unless a test pins it.
     """
     if not fixtures:
         return {}
@@ -967,23 +1017,28 @@ async def fixture_context(
     standings = await db.execute(
         select(Standing).where(Standing.team_id.in_(team_ids), Standing.season == season)
     )
-    standing_by_team = {row.team_id: row for row in standings.scalars().all()}
+    tables_by_team: dict[uuid.UUID, list[Standing]] = {}
+    for row in standings.scalars().all():
+        tables_by_team.setdefault(row.team_id, []).append(row)
     form_by_team = await team_form(db, list(team_ids), limit=form_matches)
+    oldest_shown = _naive_utc(now or datetime.now(UTC)) - CONTEXT_MAX_AGE
 
     def context_for(competition_id: str, name: str) -> TeamContext | None:
         team = resolved.get(competition_id, {}).get(name)
         if team is None:
             return None
-        standing = standing_by_team.get(team.id)
+        standing = _division_table(tables_by_team.get(team.id, ()), competition_id)
+        if standing is None or standing.updated_at < oldest_shown:
+            return None
         recent = form_by_team.get(team.id, [])
         return TeamContext(
             team_id=str(team.id),
             name=team.name,
-            position=standing.position if standing else None,
-            played=standing.played if standing else None,
-            points=standing.points if standing else None,
-            goal_difference=(standing.goals_for - standing.goals_against) if standing else None,
-            form=form_string(recent) or (standing.form if standing else ""),
+            position=standing.position,
+            played=standing.played,
+            points=standing.points,
+            goal_difference=standing.goals_for - standing.goals_against,
+            form=form_string(recent) or standing.form,
             recent=recent,
         )
 
