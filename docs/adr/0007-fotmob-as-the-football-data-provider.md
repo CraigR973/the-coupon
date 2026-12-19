@@ -5,6 +5,7 @@ of *provider*. Everything else ADR 0003 decided — the port, the ingestion
 boundary, standings stored as published, and the alias layer — stands unchanged
 and is the reason this is a small decision rather than a rebuild. Amended on
 2026-12-09: switched off in production after FotMob began refusing the app (below).
+**Superseded on 2026-12-19 by ADR 0010 for the choice of provider.**
 
 ## Amendment — 9 Dec 2026: switched off in production
 

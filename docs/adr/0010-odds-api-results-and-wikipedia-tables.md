@@ -1,0 +1,77 @@
+# ADR 0010 — Past results from odds-api.io, league tables from Wikipedia
+
+Status: **accepted, 2026-12-19** (Craig Robinson). Supersedes ADR 0007's choice of *provider*.
+Everything ADR 0003 and ADR 0007 decided about the shape stands: the port, the ingestion
+boundary, standings stored as published, and the alias layer. Built in Batches 273 (results) and
+277 (tables).
+
+## Context
+
+FotMob has refused the app since early December 2026, and on 18 Dec the refusal was a bot check. Getting
+round one is not an option this product takes. Football data was switched off in production on
+9 Dec (ADR 0007's amendment), and since Batch 276 the cards hide a club's position and form rather
+than show December's as current. So the cards show neither.
+
+TheSportsDB at $9 a month was the named fallback and the owner's choice on 15 Dec. On 18 Dec the
+owner decided not to pay for football data.
+
+## What was checked, 18 and 19 Dec 2026
+
+- **odds-api.io, past results.** `GET /v3/historical/events` returns settled matches for one
+  league over up to 31 days, on every plan, and shares the key's 100 requests an hour and 500 a
+  day. Asked with the production key on 19 Dec: 77 matches in League One, the FA Cup and the Cymru
+  Championship North from 28 Nov to 18 Dec, all with a final score and both clubs' ids. League
+  One's 40 and the 180 already stored are exactly the 220 scores on Wikipedia. It carries every
+  competition on the cards, because it is where the cards come from.
+- **Wikipedia, league tables.** Every league FotMob covered, plus the Lowland League: 18 pages and
+  templates, read as page source through the API in one request of 2 seconds from the production
+  container. Of 1,999 results we held, 1,998 were the same there; the other was vandalism. Half of
+  results are in within 12 minutes of full time and 90% within 3 hours; Scotland's four divisions
+  follow by the next day and the Cymru Premier within about 4 days.
+- **Ruled out.** ESPN answers `403` from Railway. TheSportsDB's free key is for testing and cuts
+  tables to five rows. football-data.org's free plan has 6 of the cards' leagues. Highlightly's
+  terms ban betting use.
+
+ADR 0007 rejected Wikipedia for the cost of parsing its HTML. That cost is gone when the page
+*source* is read: the tables are calls to one shared module with named parameters.
+
+## Decision
+
+- **Results and form** come from odds-api.io's past results: `FOOTBALL_DATA_PROVIDER=oddsapi`.
+- **Tables** come from Wikipedia, as published, deductions included.
+- Both are read once a day by the 06:30 sync. No request path reaches either.
+
+## What follows from using the odds source
+
+- **It spends the allowance members' prices use.** About 30 requests a day of 450, in their own
+  budget category with their own caps, paused on Saturdays from 10:00 to 15:00. A refusal of this
+  one endpoint must never stop members saving picks, so a `403` here starts no shared hold-off.
+  odds-api.io moved Bet365 to its paid plans on 26 Oct without notice, so a refusal is expected
+  one day, not hypothetical.
+- **It cannot check its own fixtures.** The check before lock exists to give a second opinion on
+  this very source. It stays off, as it has been since 9 Dec, and live scores stay off with it.
+- **Its ids are not the ones stored.** `teams` and `matches` are keyed by FotMob's ids, and FotMob
+  left a row for every league match to May. New results are joined to those rows by club and
+  kick-off, or every match would exist twice and count twice in a club's last five. Clubs and
+  matches that only this source knows are stored under its ids with an `oa:` prefix. That keeps
+  the two id spaces apart without a migration.
+- **The headline score includes extra time**, never a shoot-out. Football data stores it, as it
+  stored FotMob's. Settlement is a separate question: Batch 278.
+
+## What follows from using Wikipedia
+
+- **Anybody can edit it.** A table is accepted only when it agrees with the results we hold;
+  otherwise the last good one stays. Batch 276's 7-day rule hides a position if that lasts.
+- **The credit line is a condition of the licence** (CC BY-SA 4.0). Every table carries it and the
+  Tables screen shows it.
+- **Its API asks callers to say who they are.** The app names its own web address, never a person's
+  email address.
+
+## Consequences
+
+- No cost and no migration. `fotmob` and `apifootball` stay selectable.
+- No table, so no position, for Cymru North, Cymru South and the women's leagues. Their clubs
+  still get a last five.
+- If odds-api.io moves past results to a paid plan, form goes and the alert says so. If Wikipedia
+  changes its table module, positions go after 7 days. Neither touches prices, picks or
+  settlement.

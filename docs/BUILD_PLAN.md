@@ -3213,20 +3213,80 @@ of the exact lines, asked once per batch before its gate.
   owed, scheduled by the owner for tonight;** it goes before 273–275, whose order is
   unchanged.
 
-- [ ] **Batch 273 — The new football data source** — owner decision 5: **TheSportsDB**, the
-  Single Developer plan at $9 a month (the owner's choice, 15 Dec; the comparison is in
-  `.local/owner-list-2026-12-14/football-sources.md`). Built and tested before the
-  subscription; the owner subscribes and seals the key in Railway before the live check and
-  the switch-on. An adapter behind `FootballDataProvider` for TheSportsDB (possibly two
-  batches): tables, results, live scores, the postponement cross-check and season matches,
-  with club-name matching, feeding Batch 269's outage state, and a `FOOTBALL_DATA_PROVIDER`
-  value for it.
-  Tested against recorded replies, never live calls. Scope boundary: the adapter and its
-  setting. **API-only: `/ship-prod` owed;** production switches to it only on the owner's go
-  after the release.
+- [ ] **Batch 273 — A club's last five on every card, from odds-api.io** — **owner decision
+  (19 Dec 2026, 11:33:01 UTC):** "yes, lets do it now", in answer to "Shall I run those 4 test
+  requests this evening and, if they work, build last 5 from the odds source and then league
+  tables from Wikipedia, instead of using TheSportsDB?". This drops TheSportsDB at $9 a month
+  (owner decision 5, 15 Dec): on 18 Dec the owner declined to pay for football data. The 4
+  requests went out at 14:42 UTC on 19 Dec and all worked. Past results from odds-api.io, on the
+  free key production already uses, gave 77 finished matches in 3 competitions, each with a score
+  and both clubs' ids, and League One's 40 with our 180 stored are exactly Wikipedia's 220.
+  Decision and evidence: ADR 0010. £0.
+
+  - `FOOTBALL_DATA_PROVIDER=oddsapi`. The daily 06:30 sync asks for each card competition's last
+    30 days: one request each, about 30 a day, which also picks up late and corrected results.
+    After a gap it goes back to the last read; a competition never read goes back to its newest
+    stored result, or 92 days when it has none (at most 3 requests).
+  - The requests count against the shared allowance in a `results` category with its own caps (60
+    an hour, 120 a day), paused on Saturdays from 10:00 to 15:00 London. The first refusal ends
+    that run and raises Batch 269's alert. A `403` on them never starts the hold-off that stops
+    members saving picks.
+  - Results join what FotMob stored instead of sitting beside it. A club is found by the source's
+    own club id, then by name in its competition, then by a stored match at the same time with the
+    other club known; only then is it added. A match updates the stored row for the same two
+    clubs, so one that moved to another date stays one match.
+  - A card shows form while the club's division results were read in the last 7 days, and position
+    while its table was: Batch 276's rule, now judged for each. Until 277 there is form without a
+    position.
+  - The fixture check before lock stays off. This source is the odds source itself, so it cannot
+    give a second opinion, and `verify_slate` skips it as it does no source at all, with no false
+    "unchecked" push.
+  - Stored scores are final scores, extra time included and shoot-outs not, as FotMob's were.
+
+  Not covered: live scores and the fixture check, both lost with FotMob. Tests: the adapter
+  against the recorded replies (extra time, penalties, no club id, replaced events, long windows),
+  the `results` category, club and match joining, the first-read window, form with and without a
+  table, and the skipped fixture check. No existing test line changes. Scope boundary: the new
+  adapter, the odds port's past-results read, `provider_budget.py`, `football_data.py`,
+  `verify_slate`'s early return and the settings. No migration. **API-only: `/ship-prod` owed**,
+  in one release with 277; the switch-on is the owner's go after it.
+
+- [ ] **Batch 277 — League tables from Wikipedia** — the second half of the same owner decision
+  (19 Dec 2026, 11:33:01 UTC); needs 273. Wikipedia keeps a table for all 17 leagues FotMob had
+  and for the Lowland League: 432 of the 462 fixtures on the four cards loaded on 19 Dec. Read
+  from the production container at 14:43 UTC that day: all 18 pages in one request, 2 seconds.
+
+  - One request a day reads the pages' source through Wikipedia's API, naming the app's web
+    address as the contact. The table is stored as published, deductions included (ADR 0007's
+    rule, unchanged).
+  - A table is accepted only when it agrees with the results we hold. Otherwise the last good one
+    stays and the log names the match: somebody keeps changing Juventus 4-0 Venezia to 0-10.
+  - Each table carries Wikipedia's credit line and licence (CC BY-SA 4.0), which the Tables screen
+    shows under it.
+  - Not covered: Cymru North, Cymru South and the women's leagues, which have no table there.
+
+  Tests: both page layouts against recorded source, the agreement check (a changed score, a page
+  behind our results, a missing club), a deduction, the credit line. Scope boundary: the table
+  reader, its setting and the credit line on the Tables screen. **API and web: one `/ship-prod`
+  with 273, scheduled by the owner before the close-out push.**
+
+- [ ] **Batch 278 — A cup tie settles on its score after 90 minutes** — found on 19 Dec 2026 in
+  273's test replies. **Waits for the owner's decision.** Settlement reads the odds source's
+  headline score, which includes extra time, while the price a member takes is for 90 minutes. The
+  same reply carries the 90-minute score. Of the 26 picks ever made on cup ties, one was settled
+  wrongly: Rochdale v Newport County on 5 Dec was 2-2 after 90 minutes and 2-3 after extra time,
+  and a Fantasy pick on Newport at 2.70 was paid 27 points. Taking them back makes that member's
+  week 27 instead of 54; the week's winner and the season's top six do not change. The next ties
+  at risk are the FA Cup third round and the Scottish Cup fourth round, in January.
+
+  - Both markets settle on the 90-minute score when the source gives one, otherwise on the
+    headline as today.
+  - The 5 Dec pick: correct it or leave it, the owner's choice.
+
+  Scope boundary: the odds adapter's settlement verdict. **API-only: `/ship-prod` owed.**
 
 - [ ] **Batch 274 — Football results by week, in the API** — owner decision 3: after the new
-  source, in its release. `GET /api/v1/football/results` returns the 3 newest days with
+  source (273 and 277). `GET /api/v1/football/results` returns the 3 newest days with
   finished matches, at most 14 days and 400 rows, which cannot reach a season. A new read
   returns one football week (Monday to Sunday, labelled by its Saturday) and the season's
   weeks that have results. Scope boundary: the new read. **API-only: `/ship-prod` owed.**
