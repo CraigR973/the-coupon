@@ -4911,3 +4911,43 @@ Rollback: API `741c4644-d821-4de3-980e-c304d28b9d41` and payments
 `348f8fa7-0177-4d04-a6ed-c8c26640ca0e` (both `77f2168`, `032`, taken after 9 Dec, so football data
 stays `none`); no migration, so an image rollback is clean. It would undo 269's once-per-outage
 alert and 270's reads.
+
+### 2026-12-19 — `ddf87d0`, Batch 276 (no migration)
+
+Approved in chat: the owner answered "Yes, ship tonight" (18 Dec, 17:16:34 UTC) to "Shall I build
+the card fix and ship it to production tonight, before tomorrow's 12:00 lock?". Batch 276: the
+cards show a club's division position and form only while its table was read within 7 days, and
+never a cup's table. Source: clean `main` at `ddf87d08be9feec99f6b610b203aaeefc9ae0f7f` (Batch
+276's close-out of `21b1e8f`), uploaded from the shared checkout, which was clean. Checks before
+upload: Quality runs `50414888394` (`21b1e8f`) and `50417286157` (`ddf87d0`) green; local gate 12
+of 12 at the first attempt (2,176 backend, 1,670 frontend, journey 1, zero skips, tree
+`8a8a54f3add19c8aa97a7ab09139a1f1a0ca940c`), confirmed by its stamp guard for the close-out tree;
+migration recovery PASS (no migration, `032`). The pinned IaC plan had 0 additions, the usual 4
+changes and 0 deletions, and was not destructive.
+
+- IaC applied 00:36:15 UTC; it redeployed both `7b564ac` images (API `51959370`, payments
+  `ca4cbb1d`), both `SUCCESS` by 00:38:00.
+- API stamped `ddf87d0`, then `15c19fc9-9060-4d9a-9a51-f67e4d37d65e` uploaded 00:38:11: `SUCCESS`
+  by 00:39:40; health `200`, `ddf87d0`, `032`; readiness `ok`. Boot log: no traceback, no app
+  error, no credential pattern; the scheduler started.
+- Payments stamped, then `1f10cccd-46bc-4cf0-a4ca-d0d23e19df7b` uploaded 00:39:51: `SUCCESS` by
+  00:41:19; health `200`, `service: payments`, `ddf87d0`, `032`; readiness `ok`; boot log clean.
+  Drift in sync for both.
+- API manifest unchanged: one replica in `europe-west4-drams3a`, no sleep, IPv6 egress,
+  `ON_FAILURE` with three retries, 300-second readiness timeout, 0.25 vCPU / 500 MB. Every required
+  variable name present on both services, no `MONZO_*` on the API and no API credential on
+  payments; Vercel's `VITE_API_URL` and `VITE_VAPID_PUBLIC_KEY` production-scoped and encrypted.
+- Read-only audit after, inside the API container: `032`, RLS forced on 42 of 42, no
+  anon/authenticated/public table privilege or schema usage.
+- Read-only check after, inside the API container with the deployed code: the four upcoming 2-1
+  Hibs cards (Fantasy and Group, 19 and 26 Dec) carry no club context on any of their 924 club
+  slots, because every stored table was last read on 2 Dec.
+- Web: no deployment needed; `ddf87d0`'s own deployment (`the-coupon-production-l0eklm98p`, 00:21
+  UTC) holds the alias and serves bundle `index-D759oEDC.js` (Batch 272). Smoke: `/` and
+  `/standings` `200` with that asset and 6 of 6 security headers; an exact-origin preflight `200`
+  with credentials.
+
+Rollback: API `51959370-e27e-4e6b-afce-475156b95d44` and payments
+`ca4cbb1d-f95b-45ca-bc67-9efcf61bde0f` (both `7b564ac`, `032`, taken after 9 Dec, so football data
+stays `none`); no migration, so an image rollback is clean. It would put the 2 Dec positions and
+29 Nov form back on the cards.
