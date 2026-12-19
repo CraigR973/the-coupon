@@ -1,0 +1,296 @@
+{
+  "england-fa-cup": [
+    {
+      "id": 76511428,
+      "home": "Rochdale AFC",
+      "away": "Newport County",
+      "homeId": 103,
+      "awayId": 79,
+      "date": "2026-12-05T15:00:00Z",
+      "sport": {
+        "name": "Football",
+        "slug": "football"
+      },
+      "league": {
+        "name": "England - FA Cup",
+        "slug": "england-fa-cup"
+      },
+      "status": "settled",
+      "scores": {
+        "home": 2,
+        "away": 3,
+        "periods": {
+          "ft": {
+            "home": 2,
+            "away": 2
+          },
+          "ot": {
+            "home": 2,
+            "away": 3
+          },
+          "p1": {
+            "home": 1,
+            "away": 1
+          },
+          "p2": {
+            "home": 1,
+            "away": 1
+          }
+        }
+      }
+    },
+    {
+      "id": 76511432,
+      "home": "Port Vale",
+      "away": "Leyton Orient London",
+      "homeId": 55,
+      "awayId": 83,
+      "date": "2026-12-05T15:00:00Z",
+      "sport": {
+        "name": "Football",
+        "slug": "football"
+      },
+      "league": {
+        "name": "England - FA Cup",
+        "slug": "england-fa-cup"
+      },
+      "status": "settled",
+      "scores": {
+        "home": 2,
+        "away": 2,
+        "periods": {
+          "ap": {
+            "home": 5,
+            "away": 7
+          },
+          "ft": {
+            "home": 2,
+            "away": 2
+          },
+          "ot": {
+            "home": 2,
+            "away": 2
+          },
+          "p1": {
+            "home": 2,
+            "away": 0
+          },
+          "p2": {
+            "home": 0,
+            "away": 2
+          }
+        }
+      }
+    },
+    {
+      "id": 76511440,
+      "home": "Wimborne Town",
+      "away": "Bradford City FC",
+      "homeId": 47279,
+      "awayId": 22,
+      "date": "2026-12-04T19:30:00Z",
+      "sport": {
+        "name": "Football",
+        "slug": "football"
+      },
+      "league": {
+        "name": "England - FA Cup",
+        "slug": "england-fa-cup"
+      },
+      "status": "settled",
+      "scores": {
+        "home": 0,
+        "away": 2,
+        "periods": {
+          "ft": {
+            "home": 0,
+            "away": 2
+          },
+          "p1": {
+            "home": 0,
+            "away": 1
+          },
+          "p2": {
+            "home": 0,
+            "away": 1
+          }
+        }
+      }
+    }
+  ],
+  "england-league-one": [
+    {
+      "id": 72341418,
+      "home": "Peterborough United",
+      "away": "Cambridge United",
+      "homeId": 54,
+      "awayId": 63,
+      "date": "2026-11-28T12:30:00Z",
+      "sport": {
+        "name": "Football",
+        "slug": "football"
+      },
+      "league": {
+        "name": "England - League One",
+        "slug": "england-league-one"
+      },
+      "status": "settled",
+      "scores": {
+        "home": 1,
+        "away": 2,
+        "periods": {
+          "ft": {
+            "home": 1,
+            "away": 2
+          },
+          "p1": {
+            "home": 1,
+            "away": 1
+          },
+          "p2": {
+            "home": 0,
+            "away": 1
+          }
+        }
+      }
+    },
+    {
+      "id": 72341416,
+      "home": "Milton Keynes Dons",
+      "away": "Notts County",
+      "homeId": 4,
+      "awayId": 56,
+      "date": "2026-11-28T12:30:00Z",
+      "sport": {
+        "name": "Football",
+        "slug": "football"
+      },
+      "league": {
+        "name": "England - League One",
+        "slug": "england-league-one"
+      },
+      "status": "settled",
+      "scores": {
+        "home": 0,
+        "away": 0,
+        "periods": {
+          "ft": {
+            "home": 0,
+            "away": 0
+          },
+          "p1": {
+            "home": 0,
+            "away": 0
+          },
+          "p2": {
+            "home": 0,
+            "away": 0
+          }
+        }
+      }
+    },
+    {
+      "id": 72341408,
+      "home": "Bromley FC",
+      "away": "Burton Albion",
+      "homeId": 180,
+      "awayId": 134,
+      "date": "2026-11-28T15:00:00Z",
+      "sport": {
+        "name": "Football",
+        "slug": "football"
+      },
+      "league": {
+        "name": "England - League One",
+        "slug": "england-league-one"
+      },
+      "status": "settled",
+      "scores": {
+        "home": 0,
+        "away": 3,
+        "periods": {
+          "ft": {
+            "home": 0,
+            "away": 3
+          },
+          "p1": {
+            "home": 0,
+            "away": 2
+          },
+          "p2": {
+            "home": 0,
+            "away": 1
+          }
+        }
+      }
+    },
+    {
+      "id": 72341412,
+      "home": "Leicester City",
+      "away": "Mansfield Town",
+      "homeId": 31,
+      "awayId": 70,
+      "date": "2026-11-28T15:00:00Z",
+      "sport": {
+        "name": "Football",
+        "slug": "football"
+      },
+      "league": {
+        "name": "England - League One",
+        "slug": "england-league-one"
+      },
+      "status": "settled",
+      "scores": {
+        "home": 1,
+        "away": 0,
+        "periods": {
+          "ft": {
+            "home": 1,
+            "away": 0
+          },
+          "p1": {
+            "home": 0,
+            "away": 0
+          },
+          "p2": {
+            "home": 1,
+            "away": 0
+          }
+        }
+      }
+    }
+  ],
+  "wales-cymru-championship-north": [
+    {
+      "id": 72546730,
+      "home": "Buckley Town",
+      "away": "Llanuwchllyn",
+      "homeId": 37085,
+      "awayId": 81157,
+      "date": "2026-11-28T14:00:00Z",
+      "sport": {
+        "name": "Football",
+        "slug": "football"
+      },
+      "league": {
+        "name": "Wales - Cymru Championship, North",
+        "slug": "wales-cymru-championship-north"
+      },
+      "status": "settled",
+      "scores": {
+        "home": 2,
+        "away": 0,
+        "periods": {
+          "p1": {
+            "home": 2,
+            "away": 0
+          },
+          "p2": {
+            "home": 0,
+            "away": 0
+          }
+        }
+      }
+    }
+  ]
+}

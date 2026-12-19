@@ -23,6 +23,7 @@ from src.services.football_provider import (
     LeagueTable,
     MatchResult,
 )
+from src.services.fotmob_health import fotmob_health
 from src.services.odds_provider import Slate, SlateFixture, is_void_status
 from src.services.slate_verification import VOID_STATUS, verify_slate
 
@@ -235,6 +236,21 @@ async def test_no_provider_configured_is_left_alone():
 
     assert count == 0
     assert verified is slate
+
+
+async def test_the_odds_source_is_never_a_second_opinion_on_itself():
+    """Batch 273. It would only say again what it said when it listed the fixture. Nothing
+    is asked, and no card is reported to the admins as having gone unchecked."""
+    slate = one(slate_fixture("Motherwell FC", "Aberdeen FC"))
+    football = StubFootball()
+    football.is_odds_source = True
+
+    verified, count = await verify_slate(slate, football)
+
+    assert count == 0
+    assert verified is slate
+    assert football.asked == []
+    assert fotmob_health.take_alert() is None
 
 
 # ── Not fooled by a season's other listings ────────────────────────────────────

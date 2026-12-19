@@ -508,6 +508,89 @@ async def test_real_refusal_response_cools_down_a_restarted_transport(
         await second.close()
 
 
+@pytest.mark.parametrize("status,holds_prices_off", [(401, True), (403, False), (429, True)])
+@pytest.mark.asyncio
+async def test_a_plan_refusal_of_past_results_never_stops_a_price(
+    db_engine, clock: Clock, status: int, holds_prices_off: bool
+) -> None:
+    """Batch 273. A 403 there says past results are not on the plan. Holding every call off
+    for it would stop members saving picks for a quarter of an hour. A refused key and a
+    spent rate are about everything, so those still do."""
+    from src.services.odds_provider import OddsProviderError
+
+    budget = meter(db_engine, clock, hourly=10, daily=20)
+
+    async def dispatch(request: httpx.Request) -> httpx.Response:
+        past = request.url.path.endswith("/historical/events")
+        return httpx.Response(status if past else 200, json=[])
+
+    client = OddsApiProvider(
+        "synthetic-key",
+        budget=budget,
+        client=httpx.AsyncClient(
+            base_url="https://synthetic.invalid", transport=httpx.MockTransport(dispatch)
+        ),
+    )
+    try:
+        with pytest.raises(OddsProviderError), provider_category("results"):
+            await client.fetch_past_results("england-league-one", clock.now, clock.now)
+        refusal = await budget.check("foreground")
+        assert (refusal is not None) is holds_prices_off
+        assert (await budget.view()).spent_hour == 1
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_past_results_have_caps_of_their_own_inside_the_shared_ones(
+    db_engine, clock: Clock
+) -> None:
+    budget = meter(db_engine, clock, results_hourly=2, results_daily=3)
+    for _ in range(2):
+        await budget.admit("results")
+    with pytest.raises(ProviderBudgetRefused) as hour:
+        await budget.admit("results")
+    assert (hour.value.reason, hour.value.retry_at) == (
+        "category_hour",
+        clock.now + timedelta(hours=1),
+    )
+    await budget.admit("foreground")
+    clock.now += timedelta(hours=1)
+    await budget.admit("results")
+    clock.now += timedelta(hours=1)
+    with pytest.raises(ProviderBudgetRefused) as day:
+        await budget.admit("results")
+    assert day.value.reason == "category_day"
+    assert (await budget.view()).spent_day == 4
+
+
+@pytest.mark.asyncio
+async def test_past_results_wait_while_saturdays_picks_are_made(db_engine, clock: Clock) -> None:
+    budget = meter(db_engine, clock)
+    clock.now = datetime(2026, 11, 21, 9, 59)
+    await budget.admit("results")
+    for hour in (10, 14):
+        clock.now = datetime(2026, 11, 21, hour, 30)
+        with pytest.raises(ProviderBudgetRefused) as paused:
+            await budget.admit("results")
+        assert paused.value.reason == "results_pause"
+        assert paused.value.retry_at == datetime(2026, 11, 21, 15)
+        await budget.admit("foreground")
+    clock.now = datetime(2026, 11, 21, 15)
+    await budget.admit("results")
+
+
+def test_past_results_leave_the_day_to_the_game() -> None:
+    """The first run asks about 55 times, so it fits one hour, and the hour and day it
+    leaves behind still hold a normal one: 34 an hour and 194 a day at most so far."""
+    from src.config import settings
+
+    assert 55 <= settings.two_game_results_hourly
+    assert settings.two_game_daily_attempts - settings.two_game_results_daily >= 194
+    policy = ProviderBudget.from_settings().policy
+    assert (policy.results_hourly, policy.results_daily) == (60, 120)
+
+
 @pytest.mark.asyncio
 async def test_first_header_accounts_for_concurrent_identically_timestamped_dispatch(
     db_engine, clock: Clock

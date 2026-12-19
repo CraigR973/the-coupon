@@ -29,16 +29,19 @@ from datetime import UTC, date, datetime, timedelta
 import structlog
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, Date, cast, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.fixture import Fixture
 from src.models.match import Match
 from src.models.standing import Standing
 from src.models.team import Team
+from src.models.two_game import ProviderSnapshot
 from src.schemas import UtcDatetime
 from src.services.football_provider import (
     CompetitionKey,
     FootballDataProvider,
+    FootballDataRefused,
     FormResult,
     LeagueTable,
     MatchResult,
@@ -47,6 +50,7 @@ from src.services.football_provider import (
     current_season,
     form_result,
 )
+from src.services.result_identity import adopt_identities
 from src.services.team_matching import (
     normalise_name,
     record_alias,
@@ -84,11 +88,9 @@ class FormMatch(BaseModel):
 class TeamContext(BaseModel):
     """A club's table line and recent form — what sits beside a fixture on the card.
 
-    Since Batch 276 :func:`fixture_context` builds one only for a club whose division table
-    was read within :data:`CONTEXT_MAX_AGE`, so the table figures are always filled there;
-    a club without such a table (a division the provider does not carry, a season not yet
-    ingested, a source that has stopped) gets no context at all rather than form alone. The
-    figures stay optional in the shape, which the clients already read that way.
+    The two halves come and go separately (Batch 273). :func:`fixture_context` fills the
+    table figures when the club's division table was read within :data:`CONTEXT_MAX_AGE`,
+    and the form when that division's results were; a club with neither gets no context.
     """
 
     team_id: str
@@ -206,6 +208,8 @@ class CompetitionSync(BaseModel):
     matches: int = 0
     fixtures_reconciled: int = 0
     carried: bool = True
+    #: The results half was answered, whether or not there was anything in it (Batch 273).
+    results_read: bool = False
 
 
 class FootballSweep(BaseModel):
@@ -275,10 +279,11 @@ async def pooled_competitions(
     ``since`` bounds it to fixtures kicking off on or after a date, so a run does not keep
     paying for a competition that dropped off the card months ago.
 
-    The ordering is what makes a per-run cap safe. Competitions are sorted by the newest
-    ``standings.updated_at`` they have, nulls (never synced) first, so a slate with more
-    competitions than the budget allows works through them across successive runs instead
-    of always syncing the same head of the list.
+    The ordering is what makes a per-run cap safe. Competitions are sorted by when their
+    results were last read, or by the newest ``standings.updated_at`` they have where that
+    was never recorded, nulls (never synced) first, so a slate with more competitions than
+    the budget allows works through them across successive runs instead of always syncing
+    the same head of the list.
 
     Since Batch 51 the tables and results *reads* come from here too, unbounded, which is
     what untied that screen from a league. The ordering is immaterial to them —
@@ -298,11 +303,60 @@ async def pooled_competitions(
         )
     )
     last_synced: dict[str, datetime] = {row[0]: row[1] for row in freshness.all() if row[1]}
+    last_synced |= await _results_read_at(db, [slug for slug, _ in rows])
     never = datetime.min
     return [
         CompetitionKey(slug=slug, name=name)
         for slug, name in sorted(rows, key=lambda row: (last_synced.get(row[0], never), row[0]))
     ]
+
+
+#: In ``provider_snapshots``, one row per competition: when its results were last read.
+#: Apart from ``standings.updated_at`` since Batch 273, because a source may answer with
+#: results and no table.
+_RESULTS_READ = "football-results:v1:"
+
+
+async def _results_read_at(db: AsyncSession, slugs: Iterable[str]) -> dict[str, datetime]:
+    """When each competition's results were last read, for those with a record of it."""
+    rows = await db.execute(
+        select(ProviderSnapshot.key, ProviderSnapshot.observed_at).where(
+            ProviderSnapshot.key.in_([f"{_RESULTS_READ}{slug}" for slug in slugs])
+        )
+    )
+    return {key.removeprefix(_RESULTS_READ): read_at for key, read_at in rows.all()}
+
+
+async def _record_results_read(db: AsyncSession, reports: Sequence[CompetitionSync]) -> None:
+    """Note that a run read these competitions' results, unless it carried nothing at all.
+
+    A source that answers every competition with nothing is broken rather than quiet, and
+    recording that as a read would keep old form on the cards as if it were current.
+    """
+    read = [report for report in reports if report.results_read]
+    if not read or not any(report.carried for report in reports):
+        return
+    stamped_at = _naive_utc(datetime.now(UTC))
+    statement = insert(ProviderSnapshot).values(
+        [
+            {
+                "key": f"{_RESULTS_READ}{report.competition_id}",
+                "payload": {"matches": report.matches},
+                "observed_at": stamped_at,
+                "expires_at": datetime.max,
+            }
+            for report in read
+        ]
+    )
+    await db.execute(
+        statement.on_conflict_do_update(
+            index_elements=["key"],
+            set_={
+                "payload": statement.excluded.payload,
+                "observed_at": statement.excluded.observed_at,
+            },
+        )
+    )
 
 
 def season_or_default(season: int | None) -> int:
@@ -321,7 +375,8 @@ async def upsert_teams(
     Names are refreshed on every run (clubs rename, and a provider tidies its spellings),
     and each name seen is recorded as an alias so the reconciliation layer keeps up.
     ``competition_id`` is moved to the competition the club was last seen in, which is how
-    a promoted club stops being matched against its old division.
+    a promoted club stops being matched against its old division. A cup never moves a club
+    that already has one (Batch 273): its division is what a cup tie's card is judged by.
     """
     wanted = {ref.provider_team_id: ref for ref in refs if ref.provider_team_id}
     if not wanted:
@@ -339,8 +394,9 @@ async def upsert_teams(
         team.name = ref.name[:120]
         team.short_name = ref.short_name[:60]
         team.normalised_name = normalise_name(ref.name)[:120]
-        team.competition_id = competition.slug[:120]
-        team.country = competition.country[:60]
+        if not (team.competition_id and _is_cup(competition.slug)):
+            team.competition_id = competition.slug[:120]
+            team.country = competition.country[:60]
     await db.flush()
 
     for provider_id, ref in wanted.items():
@@ -530,12 +586,47 @@ async def sync_competition(
     matches = await provider.fetch_season_matches(competition, season)
     if not matches:
         matches = await provider.fetch_results(competition, season, since=since, until=until)
+    if provider.is_odds_source:
+        matches = await adopt_identities(db, matches)
     if matches:
         report.matches = await sync_results(db, matches)
 
     report.carried = table is not None or bool(matches)
+    report.results_read = bool(matches) or provider.is_odds_source
     report.fixtures_reconciled = await reconcile_fixture_names(db, competition)
     return report
+
+
+#: How far back the odds source is asked about a competition with nothing stored: enough for
+#: a last five in any division that plays weekly (Batch 273).
+FIRST_READ_DAYS = 92
+
+
+async def _odds_source_since(
+    db: AsyncSession, slugs: Sequence[str], *, day: date, lookback_days: int
+) -> dict[str, date]:
+    """The first day to ask the odds source about, for each competition. Batch 273.
+
+    Normally ``lookback_days`` ago. This source answers for a window and no more, so a gap
+    longer than that would stay a gap: after one the window opens the day before the last
+    read, or before the newest stored result when no read was ever recorded, and never
+    further back than :data:`FIRST_READ_DAYS`.
+    """
+    newest = await db.execute(
+        select(Match.competition_id, func.max(Match.kickoff_utc))
+        .where(Match.competition_id.in_(slugs), Match.finished.is_(True))
+        .group_by(Match.competition_id)
+    )
+    known_to: dict[str, datetime] = {slug: kickoff for slug, kickoff in newest.all()}
+    known_to |= await _results_read_at(db, slugs)
+    usual = day - timedelta(days=lookback_days)
+    furthest = min(usual, day - timedelta(days=FIRST_READ_DAYS))
+    return {
+        slug: max(furthest, min(usual, known_to[slug].date() - timedelta(days=1)))
+        if slug in known_to
+        else furthest
+        for slug in slugs
+    }
 
 
 async def sync_football_data(
@@ -564,28 +655,54 @@ async def sync_football_data(
     :class:`FootballSweep`. ``competition_spacing_seconds`` spaces the scheduled sweep
     below API-Football's 10-requests/minute cap; it is injected so tests can assert the
     cadence without waiting.
+
+    A refusal is not one competition's failure (Batch 273). The rest would be refused too,
+    each at the price of a request, so the run stops there and keeps what it has; what it
+    did not reach sorts to the front of the next one. Each competition is written inside a
+    savepoint, so one that fails part-way takes back only its own rows.
     """
     day = today or datetime.now(UTC).date()
-    competitions = await pooled_competitions(db, since=day - timedelta(days=lookback_days))
-    targets = competitions[: max(limit, 0)]
+    since = day - timedelta(days=lookback_days)
+    competitions = await pooled_competitions(db, since=since)
+    # Divisions before the cups that draw on them: a club's league is where the odds
+    # source's id for it is recognised.
+    targets = sorted(competitions[: max(limit, 0)], key=lambda target: _is_cup(target.slug))
+    catch_up = (
+        await _odds_source_since(
+            db, [target.slug for target in targets], day=day, lookback_days=lookback_days
+        )
+        if provider.is_odds_source
+        else {}
+    )
     reports: list[CompetitionSync] = []
-    for index, competition in enumerate(targets):
+    attempted = 0
+    for competition in targets:
+        attempted += 1
         try:
-            reports.append(
-                await sync_competition(
+            async with db.begin_nested():
+                report = await sync_competition(
                     db,
                     provider,
                     competition,
                     season,
-                    since=day - timedelta(days=lookback_days),
+                    since=catch_up.get(competition.slug, since),
                     until=day + timedelta(days=1),
                 )
+            reports.append(report)
+        except FootballDataRefused as exc:
+            log.warning(
+                "football data run stopped by a refusal",
+                competition_id=competition.slug,
+                reason=str(exc),
+                not_read=len(targets) - len(reports),
             )
+            break
         except Exception:
             log.exception("football data sync failed", competition_id=competition.slug)
-        if competition_spacing_seconds > 0 and index < len(targets) - 1:
+        if competition_spacing_seconds > 0 and attempted < len(targets):
             await sleeper(competition_spacing_seconds)
-    return FootballSweep(attempted=len(targets), reports=reports)
+    await _record_results_read(db, reports)
+    return FootballSweep(attempted=attempted, reports=reports)
 
 
 async def backfill_season(
@@ -609,12 +726,23 @@ async def backfill_season(
     """
     targets = list(competitions) if competitions is not None else await pooled_competitions(db)
     reports: list[CompetitionSync] = []
+    attempted = 0
     for competition in targets:
+        attempted += 1
         try:
             reports.append(await sync_competition(db, provider, competition, season))
+        except FootballDataRefused as exc:
+            log.warning(
+                "football data backfill stopped by a refusal",
+                competition_id=competition.slug,
+                reason=str(exc),
+                not_read=len(targets) - len(reports),
+            )
+            break
         except Exception:
             log.exception("football data backfill failed", competition_id=competition.slug)
-    return FootballSweep(attempted=len(targets), reports=reports)
+    await _record_results_read(db, reports)
+    return FootballSweep(attempted=attempted, reports=reports)
 
 
 # ── Reads (database only — never a provider) ───────────────────────────────────
@@ -927,10 +1055,11 @@ def form_string(matches: Sequence[FormMatch]) -> str:
     return "".join(match.result.value for match in reversed(matches))
 
 
-#: How long after its table was last read a club's position and form may still sit on a card
-#: (Batch 276). The daily sync reads every pooled competition, so a working source never
-#: comes near this; it is there for the source that stops. Measured from the read, not from
-#: the last game, so a winter break or a frozen pitch hides nothing.
+#: How long a club's position may sit on a card after its division's table was last read, and
+#: its form after that division's results were (Batches 276 and 273). The daily sync reads
+#: every pooled competition, so a working source never comes near this; it is there for the
+#: source that stops. Measured from the read, not from the last game, so a winter break or a
+#: frozen pitch hides nothing.
 CONTEXT_MAX_AGE = timedelta(days=7)
 
 #: Words that make a competition slug a cup rather than a division (Batch 276):
@@ -980,20 +1109,23 @@ async def fixture_context(
     This is the inline half of Batch 16 — what the pick screen shows beside a game. It
     resolves the odds provider's free-text club names through the alias table
     (:mod:`src.services.team_matching`), which the ingestion run has usually already
-    taught. Learned aliases, standings and form make three reads for a slate of any size;
-    unseen names add one flat candidate-pool read. No path makes an upstream request.
+    taught. Learned aliases, standings, form and when results were read make four reads for a
+    slate of any size; unseen names add one flat candidate-pool read. No path makes an
+    upstream request.
 
     Fixtures whose clubs cannot be resolved are simply absent from the result. The screen
     then shows the fixture exactly as it did before this batch, which is the right
     degradation: a form line is an enhancement, not a precondition for picking.
 
     **Only fresh, and only the division (Batch 276).** The card prints a position and five
-    pips with no date beside them, so whatever it shows reads as current. A club therefore
-    gets context only when its division's table (:func:`_division_table`) was read within
-    :data:`CONTEXT_MAX_AGE` of ``now``; otherwise it is treated as unplaced. When FotMob
+    pips with no date beside them, so whatever it shows reads as current. When FotMob
     stopped in December 2026 the cards went on showing 2 December's positions and form for
-    weeks, and nothing on them said so. The context comes back by itself once a source reads
-    the table again. ``now`` is the wall clock unless a test pins it.
+    weeks, and nothing on them said so. So each half is judged by its own read, within
+    :data:`CONTEXT_MAX_AGE` of ``now`` (Batch 273): the position by the club's division table
+    (:func:`_division_table`), the form by when that division's results were read. Where no
+    such read was ever recorded the table's date stands in, because every source before
+    Batch 273 read the two together. Either half comes back by itself once its source does.
+    ``now`` is the wall clock unless a test pins it.
     """
     if not fixtures:
         return {}
@@ -1023,24 +1155,35 @@ async def fixture_context(
     form_by_team = await team_form(db, list(team_ids), limit=form_matches)
     oldest_shown = _naive_utc(now or datetime.now(UTC)) - CONTEXT_MAX_AGE
 
+    # Each club's table row, and the division whose results its form is judged by: the
+    # fixture's own, or for a cup tie the club's. A club known only from cups has neither.
+    judged: dict[tuple[str, uuid.UUID], tuple[Standing | None, str]] = {}
+    for competition_id, teams in resolved.items():
+        for team in teams.values():
+            standing = _division_table(tables_by_team.get(team.id, ()), competition_id)
+            division = competition_id
+            if _is_cup(competition_id):
+                division = standing.competition_id if standing is not None else team.competition_id
+            judged[competition_id, team.id] = (standing, division)
+    read_at = await _results_read_at(db, {division for _, division in judged.values()})
+
     def context_for(competition_id: str, name: str) -> TeamContext | None:
         team = resolved.get(competition_id, {}).get(name)
         if team is None:
             return None
-        standing = _division_table(tables_by_team.get(team.id, ()), competition_id)
-        if standing is None or standing.updated_at < oldest_shown:
-            return None
-        recent = form_by_team.get(team.id, [])
-        return TeamContext(
-            team_id=str(team.id),
-            name=team.name,
-            position=standing.position,
-            played=standing.played,
-            points=standing.points,
-            goal_difference=standing.goals_for - standing.goals_against,
-            form=form_string(recent) or standing.form,
-            recent=recent,
-        )
+        standing, division = judged[competition_id, team.id]
+        results_read = read_at.get(division, standing.updated_at if standing is not None else None)
+        table = standing if standing is not None and standing.updated_at >= oldest_shown else None
+        context = TeamContext(team_id=str(team.id), name=team.name)
+        if table is not None:
+            context.position = table.position
+            context.played = table.played
+            context.points = table.points
+            context.goal_difference = table.goals_for - table.goals_against
+        if results_read is not None and results_read >= oldest_shown and not _is_cup(division):
+            context.recent = form_by_team.get(team.id, [])
+            context.form = form_string(context.recent) or (table.form if table is not None else "")
+        return context if context.position is not None or context.form else None
 
     contexts: dict[str, FixtureContext] = {}
     for fixture in fixtures:

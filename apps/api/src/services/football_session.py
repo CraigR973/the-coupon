@@ -24,6 +24,7 @@ from src.services.api_football import ApiFootballProvider
 from src.services.fake_football import FakeFootballData
 from src.services.football_provider import FootballDataError, FootballDataProvider
 from src.services.fotmob import FotMobProvider
+from src.services.odds_api_football import OddsApiFootballData
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
@@ -40,6 +41,9 @@ def build_football_provider() -> FootballDataProvider | None:
         if settings.environment == Environment.production:
             raise FootballDataError("Fake football-data provider is forbidden in production")
         return FakeFootballData.with_sample_data()
+    if settings.football_data_provider == FootballDataProviderName.oddsapi:
+        # No key of its own: it reads through the shared odds session (ADR 0010).
+        return OddsApiFootballData()
     if settings.football_data_provider == FootballDataProviderName.fotmob:
         # No key to check: FotMob authenticates nothing (ADR 0007).
         return FotMobProvider.from_settings()

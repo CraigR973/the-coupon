@@ -66,6 +66,7 @@ from src.services.odds_provider import (
     OddsProviderRefused,
     Outcome,
     OutcomeResult,
+    PastResult,
     Selection,
     Slate,
     SlateFixture,
@@ -214,6 +215,37 @@ class OAEvent(BaseModel):
     status: str = ""
     league: OANamedSlug | None = None
     scores: OAScore | None = Field(None, validation_alias=AliasChoices("scores", "score"))
+
+
+class OAPastScore(OAScore):
+    """The final score, and the names of the periods it was reached through.
+
+    ``ot`` is there when extra time was played and ``ap`` after a shoot-out. The headline
+    goals include extra time and never a shoot-out. Both are required, unlike the parent's:
+    a row with no goals in it must not read as a goalless draw.
+    """
+
+    home: int
+    away: int
+    periods: dict[str, Any] | None = None
+
+    @property
+    def status(self) -> str:
+        """How the match finished, in the words a results list prints."""
+        periods = self.periods or {}
+        if "ap" in periods:
+            return "Pen"
+        return "AET" if "ot" in periods else "FT"
+
+
+class OAPastEvent(OAEvent):
+    """One row of ``/historical/events``: an event with its clubs' ids (Batch 273)."""
+
+    home_id: str | None = Field(None, validation_alias="homeId")
+    away_id: str | None = Field(None, validation_alias="awayId")
+    #: Set on an event the provider has superseded with another one, which it also lists.
+    replaced_by: str | None = Field(None, validation_alias="replacedBy")
+    scores: OAPastScore | None = None
 
 
 class OAMarket(BaseModel):
@@ -560,6 +592,67 @@ class OddsApiProvider(OddsProvider):
             next_cursor=str(offset + len(result)) if full else None,
             complete=not full,
         )
+
+    async def fetch_past_results(
+        self, competition_id: str, first: datetime, last: datetime
+    ) -> list[PastResult]:
+        """One competition's settled matches, in one request of at most 31 days.
+
+        ``/historical/events`` (Batch 273, ADR 0010). It is on every plan and spends the
+        same allowance as prices. A row that is not settled, has no score, no date or no
+        clubs, or has been replaced by another event is left out: each is a match this
+        answer cannot vouch for, and the daily read asks about it again tomorrow.
+        """
+        result = await self._get(
+            "/historical/events",
+            {
+                "sport": SPORT_FOOTBALL,
+                "league": competition_id,
+                "from": iso_z(first),
+                "to": iso_z(last),
+            },
+        )
+        if not isinstance(result, list):
+            raise OddsProviderAPIError("odds-api.io /historical/events did not return a list")
+        results: list[PastResult] = []
+        unreadable = 0
+        for item in result:
+            try:
+                event = OAPastEvent.model_validate(item)
+            except ValidationError:
+                unreadable += 1
+                continue
+            teams = _teams(event)
+            if (
+                not event.id
+                or event.date is None
+                or event.scores is None
+                or event.replaced_by
+                or teams is None
+                or event.status.strip().casefold() not in _FINISHED_STATUSES
+            ):
+                continue
+            results.append(
+                PastResult(
+                    provider_event_id=event.id,
+                    kickoff_utc=as_utc(event.date),
+                    home=teams[0],
+                    away=teams[1],
+                    home_id=event.home_id or "",
+                    away_id=event.away_id or "",
+                    home_goals=event.scores.home,
+                    away_goals=event.scores.away,
+                    status=event.scores.status,
+                )
+            )
+        if unreadable:
+            log.warning(
+                "unreadable past results skipped",
+                league=competition_id,
+                unreadable=unreadable,
+                read=len(results),
+            )
+        return results
 
     async def fetch_competitions(self) -> list[Competition]:
         """Every UK competition the provider carries, in name order.
@@ -909,15 +1002,19 @@ def _refusal(status_code: int, body: str, *, bookmaker: str, api_key: str) -> Od
     folded = words.casefold()
     wanted = bookmaker.strip().casefold()
     said = f": {words}" if words else ""
+    refusal: OddsProviderRefused
     if (wanted and wanted in folded) or "bookmaker" in folded:
-        return OddsProviderBookmakerNotOnPlan(
+        refusal = OddsProviderBookmakerNotOnPlan(
             f"odds-api.io does not offer {bookmaker} on this plan ({status_code}){said}",
             provider_said=words,
             bookmaker=bookmaker,
         )
-    return OddsProviderKeyRejected(
-        f"odds-api.io rejected the API key ({status_code}){said}", provider_said=words
-    )
+    else:
+        refusal = OddsProviderKeyRejected(
+            f"odds-api.io rejected the API key ({status_code}){said}", provider_said=words
+        )
+    refusal.status_code = status_code
+    return refusal
 
 
 # ── Response-shape helpers ─────────────────────────────────────────────────────

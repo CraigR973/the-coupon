@@ -30,6 +30,9 @@ magnitude smaller.
 
 Implementations:
 
+* :class:`~src.services.odds_api_football.OddsApiFootballData` — the odds provider's own past
+  results, with no tables (Batch 273, ADR 0010).
+* :class:`~src.services.fotmob.FotMobProvider` — FotMob (ADR 0007).
 * :class:`~src.services.api_football.ApiFootballProvider` — API-Football (api-sports.io).
 * :class:`~src.services.fake_football.FakeFootballData` — canned data for tests/staging.
 
@@ -60,6 +63,14 @@ class FootballDataAuthError(FootballDataError):
 
 class FootballDataAPIError(FootballDataError):
     """The provider returned an error, or a response we cannot use."""
+
+
+class FootballDataRefused(FootballDataError):
+    """Nothing more will be answered for now, so a run asking for more should stop.
+
+    Batch 273. The source refused the key, the endpoint or the rate, or our own allowance is
+    spent. Every other error is about one competition; this one is about all of them.
+    """
 
 
 class FormResult(StrEnum):
@@ -253,6 +264,12 @@ def form_result(goals_for: int, goals_against: int) -> FormResult:
 
 class FootballDataProvider(ABC):
     """What The Coupon requires of a football-data source."""
+
+    #: True for the source the fixtures themselves come from (Batch 273). Its ids are not the
+    #: stored ones, so its results are joined to the stored clubs and matches before they are
+    #: written; it carries every competition on the cards, so an empty answer is an answer;
+    #: and it cannot give a second opinion on its own fixtures.
+    is_odds_source: bool = False
 
     @abstractmethod
     async def close(self) -> None:

@@ -48,10 +48,11 @@ class OddsProviderName(StrEnum):
 class FootballDataProviderName(StrEnum):
     """Which football-data source supplies tables, results and form (Batch 16).
 
-    A second provider, independent of the odds one: odds-api.io publishes no standings.
-    ``apifootball`` is api-sports.io (ADR 0003); ``fotmob`` is FotMob (ADR 0007), and is
-    the only one of the two that carries the current season. ``fotmob`` needs **no key**
-    — it authenticates nothing — so the production validator must not demand one for it.
+    ``oddsapi`` is the odds provider's own past results (ADR 0010, Batch 273): results and
+    form, no tables, on the odds key and its allowance. ``apifootball`` is api-sports.io
+    (ADR 0003), whose free plan stops short of the current season. ``fotmob`` is FotMob
+    (ADR 0007), which has refused the app since December 2026; it needs **no key**, so the
+    production validator must not demand one for it.
     ``fake`` serves canned data and is forbidden in production. ``none`` is the default
     and turns *ingestion* off — the screens still read whatever is already in ``teams`` /
     ``matches`` / ``standings``, so an unconfigured deployment shows no football data
@@ -62,6 +63,7 @@ class FootballDataProviderName(StrEnum):
     would stop it starting.
     """
 
+    oddsapi = "oddsapi"
     apifootball = "apifootball"
     fotmob = "fotmob"
     fake = "fake"
@@ -92,6 +94,9 @@ class Settings(BaseSettings):
     two_game_opening_attempts: int = Field(default=5, gt=0)
     two_game_settlement_hourly: int = Field(default=30, gt=0)
     two_game_settlement_daily: int = Field(default=200, gt=0)
+    # Past results (Batch 273): about 30 a day, and about 55 on the run that first reads them.
+    two_game_results_hourly: int = Field(default=60, gt=0)
+    two_game_results_daily: int = Field(default=120, gt=0)
     two_game_census_page_size: int = Field(default=5000, ge=1, le=5000)
     two_game_census_pages_per_pass: int = Field(default=3, gt=0)
     two_game_lookahead_saturdays: int = Field(default=12, gt=0)
@@ -488,6 +493,11 @@ class Settings(BaseSettings):
                 and not self.football_api_key
             ):
                 errors.append("football_api_key is empty")
+            if (
+                self.football_data_provider == FootballDataProviderName.oddsapi
+                and self.odds_provider != OddsProviderName.oddsapi
+            ):
+                errors.append("football_data_provider 'oddsapi' needs odds_provider 'oddsapi'")
             # Each provider's credentials are required only when it is the one selected.
             # Betfair's certificate pair stopped being a production requirement with
             # ADR 0002; demanding it under odds-api.io would block a valid deployment.

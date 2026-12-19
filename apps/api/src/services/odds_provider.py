@@ -97,6 +97,9 @@ class OddsProviderRefused(OddsProviderAuthError):
     06:27 and 10:36 UTC on the answer *no*.
     """
 
+    #: Which of the two it was, for a notice that quotes the answer (Batch 273).
+    status_code: int = 403
+
 
 class OddsProviderKeyRejected(OddsProviderRefused):
     """A ``401``/``403`` whose words name no bookmaker: the key itself is refused."""
@@ -293,6 +296,29 @@ class CensusPage(BaseModel):
     raw_count: int
     next_cursor: str | None
     complete: bool
+
+
+class PastResult(BaseModel):
+    """One finished match out of the provider's own history (Batch 273).
+
+    Any match in a competition, not only one a card has held, so it carries the clubs' ids
+    as well as their names: a club keeps one id across its league and its cups. An id is
+    empty when the provider has none for that club.
+
+    The goals are the final score, extra time included and a shoot-out never, which is what
+    a results list prints. It is not what settles a pick: :meth:`OddsProvider.settle` is.
+    """
+
+    provider_event_id: str
+    kickoff_utc: datetime
+    home: str
+    away: str
+    home_id: str = ""
+    away_id: str = ""
+    home_goals: int
+    away_goals: int
+    #: How it finished: ``FT``, ``AET`` after extra time, ``Pen`` after a shoot-out.
+    status: str = "FT"
 
 
 class OutcomeResult(BaseModel):
@@ -586,6 +612,17 @@ class OddsProvider(ABC):
     ) -> CensusPage:
         """Optional global census for arbitrary legacy calendar windows too."""
         raise OddsProviderAPIError("This provider does not offer a paginated event census")
+
+    async def fetch_past_results(
+        self, competition_id: str, first: datetime, last: datetime
+    ) -> list[PastResult]:
+        """Optional: one competition's finished matches between two instants (Batch 273).
+
+        Feeds results and form through
+        :class:`~src.services.odds_api_football.OddsApiFootballData`; nothing in the game
+        reads it. Nonabstract for the reason the censuses above are.
+        """
+        raise OddsProviderAPIError("This provider does not offer past results")
 
     @abstractmethod
     async def fetch_odds(

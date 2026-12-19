@@ -6,7 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from src.config import Environment, OddsProviderName, Settings, docs_urls
+from src.config import (
+    Environment,
+    FootballDataProviderName,
+    OddsProviderName,
+    Settings,
+    docs_urls,
+)
 
 
 def _build_settings(tmp_path: Path, **overrides: object) -> Settings:
@@ -121,6 +127,16 @@ def test_production_on_odds_api_does_not_require_betfair_credentials(tmp_path: P
     settings = _build_settings(tmp_path)
     assert settings.bf_app_key == ""
     assert settings.bf_cert_file == ""
+
+
+def test_football_data_from_the_odds_source_needs_the_odds_source(tmp_path: Path) -> None:
+    """Batch 273. Past results are read with the odds key, so another odds provider cannot
+    supply them, and the daily read would fail every morning."""
+    settings = _build_settings(tmp_path, football_data_provider=FootballDataProviderName.oddsapi)
+    assert settings.football_data_provider is FootballDataProviderName.oddsapi
+
+    with pytest.raises(ValueError, match="football_data_provider 'oddsapi' needs odds_provider"):
+        _build_betfair_settings(tmp_path, football_data_provider=FootballDataProviderName.oddsapi)
 
 
 def test_production_on_betfair_still_validates_its_credentials(tmp_path: Path) -> None:

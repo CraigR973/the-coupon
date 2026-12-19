@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from src.models.two_game import ProviderAttempt, ProviderControl, ProviderRefusal, ProviderSnapshot
 from src.services.odds_provider import OddsProviderRateLimited
 
-Category = Literal["legacy", "foreground", "background", "opening", "settlement"]
+Category = Literal["legacy", "foreground", "background", "opening", "settlement", "results"]
 _category: ContextVar[Category] = ContextVar("odds_dispatch_category", default="legacy")
 LONDON = ZoneInfo("Europe/London")
 INSTALLATION_METER = "installation-odds-v1"
@@ -58,6 +58,8 @@ class BudgetPolicy:
     opening: int = 5
     settlement_hourly: int = 30
     settlement_daily: int = 200
+    results_hourly: int = 60
+    results_daily: int = 120
     rate_cooldown_seconds: int = 300
     refused_cooldown_seconds: int = 900
 
@@ -138,6 +140,8 @@ class ProviderBudget:
                 opening=settings.two_game_opening_attempts,
                 settlement_hourly=settings.two_game_settlement_hourly,
                 settlement_daily=settings.two_game_settlement_daily,
+                results_hourly=settings.two_game_results_hourly,
+                results_daily=settings.two_game_results_daily,
                 rate_cooldown_seconds=settings.odds_rate_limited_cooldown_seconds,
                 refused_cooldown_seconds=settings.odds_refused_cooldown_seconds,
             )
@@ -207,6 +211,16 @@ class ProviderBudget:
             caps = (self.policy.background_hourly, self.policy.background_daily)
         elif category == "settlement":
             caps = (self.policy.settlement_hourly, self.policy.settlement_daily)
+        elif category == "results":
+            # Batch 273. Form can wait; a Saturday's picks and prices cannot.
+            if local.weekday() == 5 and 10 <= local.hour < 15:
+                checks.append(
+                    (
+                        "results_pause",
+                        naive_utc(local.replace(hour=15, minute=0, second=0, microsecond=0)),
+                    )
+                )
+            caps = (self.policy.results_hourly, self.policy.results_daily)
         elif category == "opening":
             if local.weekday() != 5 or local.hour != 12:
                 checks.append(("opening_window", _next_opening(now)))
@@ -356,7 +370,10 @@ class ProviderBudget:
                         else min(control.header_remaining, available)
                     )
                     control.header_reset_at = max(control.header_reset_at or reset, reset)
-            if status in (401, 403, 429):
+            # Batch 273: a 403 on past results says that endpoint is not on the plan. It says
+            # nothing about prices, so it must not hold them up: the results run stops itself.
+            refused = status in (401, 403) and (status, attempt.category) != (403, "results")
+            if refused or status == 429:
                 retry = _retry_after(values.get("retry-after"), now) if status == 429 else None
                 seconds = (
                     self.policy.rate_cooldown_seconds

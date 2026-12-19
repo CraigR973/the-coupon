@@ -75,6 +75,7 @@ from src.services.odds_provider import (
     OddsProviderRateLimited,
     OddsProviderRefused,
     OddsSnapshot,
+    PastResult,
     Slate,
     SlateWindow,
     odds_failure,
@@ -226,6 +227,12 @@ class CachingOddsProvider(OddsProvider):
     ) -> CensusPage:
         async with self._charging(estimate=1):
             return await self._inner.fetch_event_page(first, last, cursor=cursor, limit=limit)
+
+    async def fetch_past_results(
+        self, competition_id: str, first: datetime, last: datetime
+    ) -> list[PastResult]:
+        async with self._charging(estimate=1):
+            return await self._inner.fetch_past_results(competition_id, first, last)
 
     async def settle(self, event_ids: Sequence[str]) -> list[EventSettlement]:
         # One ``/events/{id}`` lookup per distinct event: settlement is read from the

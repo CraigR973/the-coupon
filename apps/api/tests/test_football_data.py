@@ -20,12 +20,12 @@ import os
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import event, select
+from sqlalchemy import event, select, update
 from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,6 +34,7 @@ from src.models.fixture import Fixture
 from src.models.match import Match
 from src.models.standing import Standing
 from src.models.team import Team, TeamAlias
+from src.models.two_game import ProviderSnapshot
 from src.services.fake_football import (
     ARSENAL,
     CHELSEA,
@@ -49,6 +50,7 @@ from src.services.football_data import (
     CompetitionSync,
     FootballSweep,
     FormMatch,
+    TeamContext,
     backfill_season,
     fixture_context,
     form_string,
@@ -65,6 +67,7 @@ from src.services.football_provider import (
     CompetitionKey,
     FootballDataAPIError,
     FootballDataProvider,
+    FootballDataRefused,
     FormResult,
     LeagueTable,
     MatchResult,
@@ -72,7 +75,7 @@ from src.services.football_provider import (
     TeamRef,
     current_season,
 )
-from src.services.team_matching import normalise_name
+from src.services.team_matching import normalise_name, resolve_names
 
 # The odds provider names every league "<Country> - <Competition>", and the fake looks its
 # canned data up by the second half — so these are the names a real slate would carry.
@@ -1226,6 +1229,326 @@ async def test_a_table_not_read_for_over_a_week_takes_position_and_form_off_the_
 
     assert contexts == {}
     assert len(await _stored_table(session, epl)) == 5
+
+
+# ── Batch 273: results from the odds source, with no table beside them ─────────
+
+
+class OddsSource(FootballDataProvider):
+    """The odds source as the daily run meets it: results under its own ids, no tables."""
+
+    is_odds_source = True
+
+    def __init__(
+        self, answers: Mapping[str, Sequence[MatchResult]], *, refuse_at: str = ""
+    ) -> None:
+        self.answers = answers
+        self.refuse_at = refuse_at
+        self.asked: list[str] = []
+        self.since: dict[str, date | None] = {}
+
+    async def close(self) -> None:  # pragma: no cover - nothing to release
+        return None
+
+    async def fetch_table(self, competition: CompetitionKey, season: int) -> LeagueTable | None:
+        return None
+
+    async def fetch_results(
+        self,
+        competition: CompetitionKey,
+        season: int,
+        *,
+        since: date | None = None,
+        until: date | None = None,
+    ) -> list[MatchResult]:
+        self.asked.append(competition.slug)
+        self.since[competition.slug] = since
+        if competition.slug == self.refuse_at:
+            raise FootballDataRefused("not on this plan")
+        return list(self.answers.get(competition.slug, ()))
+
+
+def _past(
+    competition: CompetitionKey, home: str, away: str, score: tuple[int, int] = (2, 1)
+) -> MatchResult:
+    return MatchResult(
+        provider_match_id=f"oa:{uuid.uuid4().hex[:12]}",
+        competition=competition,
+        season=SAMPLE_SEASON,
+        kickoff_utc=datetime(2030, 6, 8, 14, 0, tzinfo=UTC),
+        home=TeamRef(provider_team_id=f"oa:{competition.slug[-8:]}-{home}", name=home),
+        away=TeamRef(provider_team_id=f"oa:{competition.slug[-8:]}-{away}", name=away),
+        home_goals=score[0],
+        away_goals=score[1],
+        finished=True,
+        status="FT",
+    )
+
+
+def _results_read(competition: CompetitionKey, read_at: datetime) -> ProviderSnapshot:
+    """The record a run leaves of when it last read a competition's results."""
+    return ProviderSnapshot(
+        key=f"football-results:v1:{competition.slug}",
+        payload={},
+        observed_at=read_at,
+        expires_at=datetime.max,
+    )
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_form_reaches_the_card_with_no_table_at_all(session: AsyncSession) -> None:
+    """What the cards show between this source being switched on and a table arriving."""
+    sl2 = _sl2(uuid.uuid4().hex[:8])
+    (fixture,) = await _pool(
+        session, sl2, kickoff=FUTURE_KICKOFF, teams=(("Forfar Athletic", "Brechin City"),)
+    )
+    source = OddsSource({sl2.slug: [_past(sl2, "Forfar Athletic", "Brechin City")]})
+
+    sweep = await _sweep(session, source, today=FUTURE_TODAY, limit=30)
+    contexts = await fixture_context(
+        session, [fixture], season=SAMPLE_SEASON, form_matches=5, learn=False
+    )
+
+    assert (sweep.carried, sweep.reports[0].table_rows) == (1, 0)
+    context = contexts[str(fixture.id)]
+    assert context.home is not None
+    assert context.away is not None
+    assert (context.home.form, context.home.position, context.home.points) == ("W", None, None)
+    assert (context.away.form, context.away.recent[0].opponent) == ("L", "Forfar Athletic")
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_form_goes_a_week_after_the_last_read_and_a_fresh_position_stays(
+    session: AsyncSession,
+) -> None:
+    sl2 = _sl2(uuid.uuid4().hex[:8])
+    (fixture,) = await _pool(
+        session, sl2, kickoff=FUTURE_KICKOFF, teams=(("Forfar Athletic", "Brechin City"),)
+    )
+    await _placed_club(session, "Forfar Athletic", tables=((sl2, 7, READ_AT),), known_in=(sl2,))
+    await sync_results(session, [_past(sl2, "Forfar Athletic", "Brechin City")])
+    forfar = (await resolve_names(session, sl2.slug, ["Forfar Athletic"]))["Forfar Athletic"]
+    await session.execute(
+        update(Match).where(Match.competition_id == sl2.slug).values(home_team_id=forfar.id)
+    )
+    record = _results_read(sl2, READ_AT - timedelta(days=7))
+    session.add(record)
+    await session.flush()
+
+    async def home() -> TeamContext | None:
+        contexts = await fixture_context(
+            session, [fixture], season=SAMPLE_SEASON, form_matches=5, learn=False, now=READ_AT
+        )
+        return contexts[str(fixture.id)].home
+
+    within, record.observed_at = await home(), READ_AT - timedelta(days=7, minutes=1)
+    await session.flush()
+    after = await home()
+
+    assert within is not None
+    assert after is not None
+    assert (within.position, within.form, len(within.recent)) == (7, "W", 1)
+    assert (after.position, after.form, after.recent) == (7, "", [])
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_cup_ties_form_is_judged_by_each_clubs_own_division(
+    session: AsyncSession,
+) -> None:
+    """Both played in the cup yesterday. Forfar's division was read yesterday too, Montrose's
+    a fortnight ago, and Civil Service Strollers have never been seen in a division."""
+    tag = uuid.uuid4().hex[:8]
+    sl2 = _sl2(tag)
+    sl1 = CompetitionKey(slug=f"scotland-league-one-{tag}", name="Scotland - League One")
+    tie = CompetitionKey(slug=f"scotland-scottish-cup-{tag}", name="Scotland - Scottish Cup")
+    await sync_results(session, [_past(sl2, "Forfar Athletic", "Brechin City")])
+    await sync_results(session, [_past(sl1, "Montrose", "Alloa Athletic")])
+    by_name = {
+        team.name: team
+        for team in await session.scalars(
+            select(Team).where(Team.competition_id.in_([sl2.slug, sl1.slug]))
+        )
+    }
+    cup_tie = _past(tie, "Forfar Athletic", "Montrose", (1, 1))
+    for side, name in (("home", "Forfar Athletic"), ("away", "Montrose")):
+        ref = TeamRef(provider_team_id=by_name[name].provider_team_id, name=name)
+        cup_tie = cup_tie.model_copy(update={side: ref})
+    await sync_results(session, [cup_tie, _past(tie, "Civil Service Strollers", "Threave Rovers")])
+    now = datetime.now(UTC).replace(tzinfo=None)
+    session.add_all(
+        [
+            _results_read(tie, now),
+            _results_read(sl2, now - timedelta(days=1)),
+            _results_read(sl1, now - timedelta(days=14)),
+        ]
+    )
+    played, unplaced = await _pool(
+        session,
+        tie,
+        kickoff=FUTURE_KICKOFF,
+        teams=(("Forfar Athletic", "Montrose"), ("Civil Service Strollers", "Threave Rovers")),
+    )
+
+    contexts = await fixture_context(
+        session, [played, unplaced], season=SAMPLE_SEASON, form_matches=5, learn=False
+    )
+
+    context = contexts[str(played.id)]
+    assert context.home is not None
+    assert sorted(context.home.form) == ["D", "W"]
+    assert context.away is None
+    assert str(unplaced.id) not in contexts
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_the_first_refusal_ends_the_run_and_keeps_what_was_read(
+    session: AsyncSession,
+) -> None:
+    """Asking the rest would spend a request each on the same answer. What was not reached
+    sorts to the front of the next run."""
+    tag = uuid.uuid4().hex[:8]
+    epl, sl2 = _epl(tag), _sl2(tag)
+    tie = CompetitionKey(slug=f"england-fa-cup-{tag}", name="England - FA Cup")
+    for competition in (tie, epl, sl2):
+        await _pool(session, competition, kickoff=FUTURE_KICKOFF)
+    source = OddsSource({epl.slug: [_past(epl, "Arsenal", "Chelsea")]}, refuse_at=sl2.slug)
+
+    sweep = await _sweep(session, source, today=FUTURE_TODAY, limit=30)
+
+    assert source.asked == [epl.slug, sl2.slug]
+    assert (sweep.attempted, sweep.failed, sweep.carried) == (2, 1, 1)
+    assert len(await recent_results(session, [epl], days=3, max_rows=10)) == 1
+    waiting = [c.slug for c in await pooled_competitions(session, since=date(2030, 6, 1))]
+    assert waiting == [tie.slug, sl2.slug, epl.slug]
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_backfill_stops_at_a_refusal_too(session: AsyncSession) -> None:
+    tag = uuid.uuid4().hex[:8]
+    epl, sl2 = _epl(tag), _sl2(tag)
+    source = OddsSource({}, refuse_at=epl.slug)
+
+    sweep = await backfill_season(session, source, season=SAMPLE_SEASON, competitions=[epl, sl2])
+
+    assert source.asked == [epl.slug]
+    assert (sweep.attempted, sweep.carried_nothing) == (1, True)
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_divisions_are_read_before_the_cups_that_draw_on_them(
+    session: AsyncSession,
+) -> None:
+    """A club's league is where its odds-source id is recognised."""
+    tag = uuid.uuid4().hex[:8]
+    tie = CompetitionKey(slug=f"england-fa-cup-{tag}", name="England - FA Cup")
+    epl, sl2 = _epl(tag), _sl2(tag)
+    for competition in (tie, epl, sl2):
+        await _pool(session, competition, kickoff=FUTURE_KICKOFF)
+    source = OddsSource({})
+
+    await _sweep(session, source, today=FUTURE_TODAY, limit=30)
+
+    assert source.asked == [epl.slug, sl2.slug, tie.slug]
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_the_odds_source_is_asked_back_to_where_its_last_read_ended(
+    session: AsyncSession,
+) -> None:
+    """It answers for a window and no more, so a gap longer than the usual 30 days would
+    otherwise stay a gap for good."""
+    tag = uuid.uuid4().hex[:8]
+    midnight = datetime.combine(FUTURE_TODAY, datetime.min.time())
+    read_days_ago = {"read-yesterday": 1, "read-before-a-gap": 40, "read-last-spring": 200}
+    names = [*read_days_ago, "stored-by-another-source", "never-read"]
+    pooled = {
+        name: CompetitionKey(slug=f"{name}-{tag}", name=f"England - {name}") for name in names
+    }
+    for competition in pooled.values():
+        await _pool(session, competition, kickoff=FUTURE_KICKOFF)
+    session.add_all(
+        [
+            _results_read(pooled[name], midnight - timedelta(days=days, hours=-6))
+            for name, days in read_days_ago.items()
+        ]
+    )
+    stored = _past(pooled["stored-by-another-source"], "Arsenal", "Chelsea")
+    kickoff = (midnight - timedelta(days=45, hours=-15)).replace(tzinfo=UTC)
+    await sync_results(session, [stored.model_copy(update={"kickoff_utc": kickoff})])
+    source = OddsSource({})
+
+    await _sweep(session, source, today=FUTURE_TODAY, limit=30)
+
+    asked_back = {
+        name: (FUTURE_TODAY - since).days
+        for name, competition in pooled.items()
+        if (since := source.since[competition.slug]) is not None
+    }
+    assert asked_back == {
+        "read-yesterday": 30,
+        "read-before-a-gap": 41,
+        "read-last-spring": 92,
+        "stored-by-another-source": 46,
+        "never-read": 92,
+    }
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_run_of_nothing_but_empty_answers_is_not_recorded_as_a_read(
+    session: AsyncSession,
+) -> None:
+    """An empty answer is an answer, since a division can have a quiet month. A source with
+    nothing for anybody is broken, and must not make old form look fresh."""
+    tag = uuid.uuid4().hex[:8]
+    epl, sl2 = _epl(tag), _sl2(tag)
+    for competition in (epl, sl2):
+        await _pool(session, competition, kickoff=FUTURE_KICKOFF)
+
+    async def recorded() -> set[str]:
+        keys = await session.scalars(
+            select(ProviderSnapshot.key).where(ProviderSnapshot.key.endswith(tag))
+        )
+        return {key.removeprefix("football-results:v1:") for key in keys}
+
+    broken = await _sweep(session, OddsSource({}), today=FUTURE_TODAY, limit=30)
+    after_broken = await recorded()
+    quiet = OddsSource({epl.slug: [_past(epl, "Arsenal", "Chelsea")]})
+    await _sweep(session, quiet, today=FUTURE_TODAY, limit=30)
+
+    assert broken.carried_nothing
+    assert after_broken == set()
+    assert await recorded() == {epl.slug, sl2.slug}
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_competition_that_cannot_be_written_costs_only_itself(
+    session: AsyncSession,
+) -> None:
+    """A database error ends its transaction, and the whole run shares one."""
+    tag = uuid.uuid4().hex[:8]
+    epl, sl2 = _epl(tag), _sl2(tag)
+    for competition in (epl, sl2):
+        await _pool(session, competition, kickoff=FUTURE_KICKOFF)
+    source = OddsSource(
+        {
+            epl.slug: [_past(epl, "Arsenal", "Chelsea", (99_999, 0))],
+            sl2.slug: [_past(sl2, "Forfar Athletic", "Brechin City")],
+        }
+    )
+
+    sweep = await _sweep(session, source, today=FUTURE_TODAY, limit=30)
+
+    assert (sweep.attempted, sweep.failed, sweep.carried) == (2, 1, 1)
+    assert len(await recent_results(session, [epl, sl2], days=3, max_rows=10)) == 1
 
 
 # ── Batch 71: a busy Saturday, at the shape production actually holds ──────────

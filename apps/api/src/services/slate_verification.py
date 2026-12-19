@@ -36,7 +36,9 @@ every uncertainty leaves the fixture exactly as the odds provider gave it:
 * neither club name matches confidently — deliberately using
   :mod:`src.services.team_matching`, whose alias layer knows "RC Warwick" is "Racing Club
   Warwick"; a naive token scorer rates that pair 0.33 and would delete a real game;
-* the request fails, or the provider is not configured at all.
+* the request fails, or the provider is not configured at all;
+* the provider is the odds source itself (Batch 273), which cannot be a second opinion on
+  its own fixtures. No check is made and none is reported as having failed.
 
 Only a **confident** match that is confidently off is acted on. Everything else is left
 alone and, at worst, settles as ``void`` in the evening sweep the way it always did.
@@ -112,7 +114,7 @@ async def verify_slate(slate: Slate, football: FootballDataProvider | None) -> t
     :func:`~src.services.gameweek.discover_fixtures`, which means two leagues on the same
     window share this verification exactly as they share the fetch behind it.
     """
-    if football is None or not slate.fixtures:
+    if football is None or football.is_odds_source or not slate.fixtures:
         return slate, 0
 
     by_competition: dict[tuple[str, str], list[SlateFixture]] = defaultdict(list)
