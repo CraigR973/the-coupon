@@ -11011,3 +11011,36 @@ https://github.com/CraigR973/the-coupon/actions/runs/50414888394 PASS for
   17:16:34 UTC).
 
 **Next:** Batch 276's `/ship-prod` tonight, then Batch 273 once the owner settles its source.
+
+## Batch 273 — A club's last five on every card, from odds-api.io
+**Commits:** `9f0bcc9` (plan and ADR 0010), `82c0a73` (implementation) · verified:
+`scripts/ci-local.sh` PASS at the first attempt (12 checks, 2,233 backend, 1,670 frontend, 1
+seeded journey, zero skips, tree `450c18b0`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/50531285404 PASS for
+`82c0a7359da13e9db0cff61514c3e2f12fa7d54d`
+
+### Key facts for future sessions
+- `GET /v3/historical/events` takes one league and at most 31 days, and works on the free key.
+  Its headline score includes extra time, never a shoot-out; `periods.ft` is the 90-minute score
+  and was missing on 1 of 77 rows. The 4 approved test requests went out at 14:42 UTC on 19 Dec.
+- Its ids are its own. `team_aliases` holds them under the scope `odds-api.io`, beside the
+  spellings; a club only this source knows is stored under `oa:<id>`. A result updates the stored
+  match between the same two clubs within 36 hours, or their nearest one not yet played, so
+  FotMob's rows to May stay the only ones.
+- When a division's results were last read is a row in `provider_snapshots`
+  (`football-results:v1:<slug>`). Form is judged by it and position by `standings.updated_at`,
+  each within 7 days. After a gap the read goes back to that date, at most 92 days.
+- The `results` budget category has caps of 60 an hour and 120 a day and pauses on Saturdays from
+  10:00 to 15:00 London. The first refusal ends the run and raises Batch 269's alert; a `403`
+  there never starts the hold-off that stops members saving picks.
+- Rehearsed on a copy of production's data: 52 requests the first time and 30 after, all 220
+  League One results on existing rows, and 16 new clubs, all Cymru North. Of 28 planted faults,
+  the 57 new tests catch 28. No existing assertion changed.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- Batch 277, which ships in the same `/ship-prod`. The owner schedules it and the switch-on
+  (`FOOTBALL_DATA_PROVIDER=oddsapi`).
+- Batch 278: cup ties settle on the score after extra time. It waits for the owner's decision.
+
+**Next:** Batch 277.

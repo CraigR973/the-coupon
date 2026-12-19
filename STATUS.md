@@ -20,7 +20,7 @@ Checked 2026-10-10 unless a line says otherwise.
 | Database | Supabase `pugujiiojitstkilphrz`, London, owned by `postgres`; RLS forced on 42 of 42 tables, no public-role table or schema grants; the two-game tables hold 2-1 Hibs' rollout, its four games and 12 dues since 17:08 UTC (23 Nov) |
 | League data | 1 live league, 13 active accounts, 7 active push subscriptions (2026-09-24) |
 | Odds | `odds-api.io` priced by **Betfair Sportsbook** since 10:36 UTC on 31 Oct (ADR 0002's 31 Oct amendment). Bet365 has been paid-only since 26 Oct, 19:00 UTC, and a free key gets a 403. Free key: 100 requests/hour and 500/day for the whole deployment. On the 31 Oct card it priced 78 of 85 fixtures, none in the Highland League (31 Oct). The owner chose to keep it rather than pay £49/mo for Bet365 (31 Oct). The 07:05 warm pass asks the provider nothing: the 50-request pick reserve withholds it because 06:05 discovery's requests are still inside the rolling hour, so it only reports prices left in memory (22 and 23 Nov) |
-| Football data | **Off** (`FOOTBALL_DATA_PROVIDER=none`) since 09:53 UTC on 9 Dec, by owner decision (ADR 0007's 9 Dec amendment): FotMob has answered 401 since 3 Dec, and its hourly admin alert had pushed 113 times. The Tables screen keeps what was stored before the block, under its "as of" date; since Batch 276 (19 Dec) the cards show no club position or form, because every table is over 7 days old; no live scores; no void cross-check before lock (fallback: the stuck-result alert and Admin → Results). Prices and settlement are unaffected (9 Dec). Batch 269 (merged 15 Dec; live once Release 1 ships) makes the admin alert push once when an outage starts and once when football data is back, not hourly, so a source can be switched back on |
+| Football data | **Off** (`FOOTBALL_DATA_PROVIDER=none`) since 09:53 UTC on 9 Dec, by owner decision (ADR 0007's 9 Dec amendment): FotMob has answered 401 since 3 Dec, and its hourly admin alert had pushed 113 times. The Tables screen keeps what was stored before the block, under its "as of" date; since Batch 276 (19 Dec) the cards show no club position or form, because every table is over 7 days old; no live scores; no void cross-check before lock (fallback: the stuck-result alert and Admin → Results). Prices and settlement are unaffected (9 Dec). Batch 269 (live since 16 Dec) makes the admin alert push once when an outage starts and once when football data is back, not hourly, so a source can be switched back on. The next source is `oddsapi` (ADR 0010): Batch 273, merged and not shipped, reads each club's last five from odds-api.io's past results, and Batch 277 will read league tables from Wikipedia (19 Dec) |
 | Scheduler | on (`SCHEDULER_ENABLED=true`) |
 | Avatars | built and off (`AVATAR_STORAGE=none`) |
 | Backups | weekly off-site `pg_dump` to Backblaze B2 (EU), Mondays 04:00 London (Batch 95, switched on 21 Nov); first weekly run 23 Nov 04:00 UTC, 912,932 bytes; by hand before the flag 23 Nov 13:51 UTC, `production/the-coupon-20261123T135112Z.dump`, 912,317 bytes, 17,964 rows, restore-checked at 17:07 UTC from the owner's download: 42 of 42 tables and every row count identical, the `2115540` API ready on the copy (23 Nov). Runbook: `docs/runbooks/backup-restore.md` |
@@ -31,6 +31,11 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 273 is merged, not shipped** (19 Dec, `82c0a73`, API-only; `/ship-prod` owed, in one
+  release with Batch 277 on the owner's go). With `FOOTBALL_DATA_PROVIDER=oddsapi` the daily
+  06:30 sync reads each card competition's past results from odds-api.io, so the cards show every
+  club's last five again. Production stays on `none` until the owner switches it on after that
+  release.
 - **Batch 276 is live** (19 Dec, `21b1e8f`, API-only; shipped as `ddf87d0`, no migration; API
   00:39 UTC and payments 00:41 UTC, as the owner scheduled: "Yes, ship tonight", 18 Dec,
   17:16:34 UTC). On both cards a club's position comes from
@@ -53,8 +58,7 @@ Checked 2026-10-10 unless a line says otherwise.
   270 in one `/ship-prod`. Gate 12 of 12 on `main` at the first attempt; health, readiness,
   drift, smoke, CORS and the read-only RLS and grants check clean. The week's results read
   names Fantasy picks from the lock (visible on the Fantasy week since Batch 271), the member read answers, and the
-  football data alert will push once per outage when a source is switched back on. No
-  `/ship-prod` is owed.
+  football data alert will push once per outage when a source is switched back on.
 - **Batch 270 is live** (16 Dec, `6ab7f49`, API-only): from the Fantasy lock, the week's
   results read names each member's picks (fixture, selection, the price taken, result and
   points); Home and league history keep the totals only, as the owner chose (16 Dec). A new

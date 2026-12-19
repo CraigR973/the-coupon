@@ -3213,7 +3213,7 @@ of the exact lines, asked once per batch before its gate.
   owed, scheduled by the owner for tonight;** it goes before 273–275, whose order is
   unchanged.
 
-- [ ] **Batch 273 — A club's last five on every card, from odds-api.io** — **owner decision
+- [x] **Batch 273 — A club's last five on every card, from odds-api.io** ✅ 2026-12-19 — **owner decision
   (19 Dec 2026, 11:33:01 UTC):** "yes, lets do it now", in answer to "Shall I run those 4 test
   requests this evening and, if they work, build last 5 from the odds source and then league
   tables from Wikipedia, instead of using TheSportsDB?". This drops TheSportsDB at $9 a month
