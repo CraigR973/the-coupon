@@ -11044,3 +11044,35 @@ https://github.com/CraigR973/the-coupon/actions/runs/50531285404 PASS for
 - Batch 278: cup ties settle on the score after extra time. It waits for the owner's decision.
 
 **Next:** Batch 277.
+
+## Batch 277 — League tables from Wikipedia, checked against our own results
+**Commits:** `00387da` (implementation) · verified: `scripts/ci-local.sh` PASS (12 checks, 2,364
+backend, 1,673 frontend, 1 seeded journey, zero skips, tree `c5a54baf`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/50641792929 PASS for
+`00387dac01b761d51b2ec981651f9d0fccfc435f`
+
+### Key facts for future sessions
+- One request reads 18 pages' source through Wikipedia's API. `wikipedia_tables.py` works each table
+  out by the page's own rules and equals Wikipedia's rendering on the recorded pages. There is no
+  table for Cymru North, Cymru South or the women's leagues.
+- `published_tables.py` takes a table only when it agrees with our results: up to 3 scores are put
+  right, anything worse is refused and the last good table stays. Replayed on 2,079 mornings (1 Aug
+  to 4 Dec): 1,926 taken, 20 of them corrected, 131 before a first match, 22 refused. Serie A's
+  page had a wrong Juventus 4-0 Venezia on 27 of 36 mornings from 14 Nov.
+- A table's credit and its East and West halves are rows in `provider_snapshots`
+  (`football-table:v1:<season>:<slug>`), so there is no migration. Admins get one push when a table
+  on the cards has gone 3 days without being renewed.
+- `FOOTBALL_TABLES_PROVIDER` must exist in production before the next IaC plan, which preserves it.
+  An image from before Batch 273 does not know the value `oddsapi` and would not start with it.
+- The gate was stopped twice by hand before any result, to fix the Sync screen: it called the
+  football job free, and a press took six minutes. Running backend files in parts fails 13 tests of
+  `test_season_calendar.py` after two older files, on untouched `main` too; the full order is fine.
+- **Close-out safety:** PASS — API+web; shipment scheduled by Craig Robinson at 2026-12-20T15:07:46Z; pre-push /ship-prod debt present; /ship-prod owed immediately after push
+
+### Follow-ups
+- `/ship-prod` for Batches 273 and 277 and the switch-on, scheduled by the owner ("I am good with
+  all of this apart from removing the 27 points", 20 Dec 2026, 15:07:46 UTC).
+- Batch 278, approved in the same message: cup ties settle on the 90-minute score from now on. The
+  27 points already paid for 5 Dec stay.
+
+**Next:** the `/ship-prod` for 273 and 277 and the switch-on, then Batch 278.

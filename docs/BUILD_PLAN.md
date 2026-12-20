@@ -3251,8 +3251,8 @@ of the exact lines, asked once per batch before its gate.
   `verify_slate`'s early return and the settings. No migration. **API-only: `/ship-prod` owed**,
   in one release with 277; the switch-on is the owner's go after it.
 
-- [ ] **Batch 277 — League tables from Wikipedia** — the second half of the same owner decision
-  (19 Dec 2026, 11:33:01 UTC); needs 273. Wikipedia keeps a table for all 17 leagues FotMob had
+- [x] **Batch 277 — League tables from Wikipedia** ✅ 2026-12-20 — the second half of the same owner
+  decision (19 Dec 2026, 11:33:01 UTC); needs 273. Wikipedia keeps a table for all 17 leagues FotMob had
   and for the Lowland League: 432 of the 462 fixtures on the four cards loaded on 19 Dec. Read
   from the production container at 14:43 UTC that day: all 18 pages in one request, 2 seconds.
 
@@ -3284,7 +3284,8 @@ of the exact lines, asked once per batch before its gate.
   the close-out push.**
 
 - [ ] **Batch 278 — A cup tie settles on its score after 90 minutes** — found on 19 Dec 2026 in
-  273's test replies. **Waits for the owner's decision.** Settlement reads the odds source's
+  273's test replies. **Owner decision, 20 Dec 2026, 15:07:46 UTC: yes, from now on; the pick
+  already paid stays paid.** Settlement reads the odds source's
   headline score, which includes extra time, while the price a member takes is for 90 minutes. The
   same reply carries the 90-minute score. Of the 26 picks ever made on cup ties, one was settled
   wrongly: Rochdale v Newport County on 5 Dec was 2-2 after 90 minutes and 2-3 after extra time,
@@ -3294,7 +3295,7 @@ of the exact lines, asked once per batch before its gate.
 
   - Both markets settle on the 90-minute score when the source gives one, otherwise on the
     headline as today.
-  - The 5 Dec pick: correct it or leave it, the owner's choice.
+  - Nothing already settled changes. The 5 Dec pick keeps its 27 points.
 
   Scope boundary: the odds adapter's settlement verdict. **API-only: `/ship-prod` owed.**
 

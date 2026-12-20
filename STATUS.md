@@ -31,8 +31,11 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 277 is merged; its `/ship-prod` is scheduled for today** (20 Dec, `00387da`, API and web;
+  the owner's go at 15:07:46 UTC, with the switch-on of both sources). League tables come from
+  Wikipedia once a day and are taken only when they agree with our own results.
 - **Batch 273 is merged, not shipped** (19 Dec, `82c0a73`, API-only; `/ship-prod` owed, in one
-  release with Batch 277 on the owner's go). With `FOOTBALL_DATA_PROVIDER=oddsapi` the daily
+  release with Batch 277). With `FOOTBALL_DATA_PROVIDER=oddsapi` the daily
   06:30 sync reads each card competition's past results from odds-api.io, so the cards show every
   club's last five again. Production stays on `none` until the owner switches it on after that
   release.
@@ -443,10 +446,10 @@ Batches **267–275** come from the owner's decisions of 14 Dec (`docs/BUILD_PLA
 phone shortlist, is live (14 Dec); 241, 268, 269 and 270 are live (Release 1, 16 Dec).
 Batches 271 and 272, the locked Fantasy member picks and member weekly history, are live (17 Dec).
 Batch 276 (found 18 Dec: the cards showed 2 Dec positions and 29 Nov form, undated) is live
-(19 Dec). Next: 273 (last five from odds-api.io's past results) and 277 (league tables from
-Wikipedia), then one `/ship-prod` and the switch-on, each on the owner's go; then 274 and 275.
-The owner dropped TheSportsDB's $9 plan on 19 Dec (ADR 0010). Batch 278 (a cup tie settles on
-its 90-minute score, found 19 Dec) waits for the owner's decision.
+(19 Dec). 273 (last five from odds-api.io's past results) and 277 (league tables from
+Wikipedia) are merged, with one `/ship-prod` and the switch-on scheduled for 20 Dec. Next: 278
+(a cup tie settles on its 90-minute score; the owner said yes on 20 Dec), then 274 and 275.
+The owner dropped TheSportsDB's $9 plan on 19 Dec (ADR 0010).
 211 waits for late January, after Monzo's re-approval; 230 stays deferred.
 
 Batches **237–241** are the first two-game week's fixes (owner, 24 Nov: all of 237, 238, 234,
@@ -561,7 +564,7 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** Batch 273, a club's last five from odds-api.io, then 277, league tables from Wikipedia. Member weekly history is live on the
+**Next:** the `/ship-prod` and switch-on for 273 and 277, then Batch 278, cup ties on the 90-minute score. Member weekly history is live on the
 web (17 Dec), with Release 1's API in sync. Before activating Yer Leagues A Joke, stop the silence alarm firing
 between activation and the first complete card. Confirm a natural payment on the organiser's
 Payments screen. Batch 211 stays deferred; the season-calendar backfill remains owner-gated,
