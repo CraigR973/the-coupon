@@ -3302,7 +3302,7 @@ of the exact lines, asked once per batch before its gate.
 
   Scope boundary: the odds adapter's settlement verdict. **API-only: `/ship-prod` owed.**
 
-- [ ] **Batch 279 — A match the odds source lists twice counts once** — found on 20 Dec 2026 by
+- [x] **Batch 279 — A match the odds source lists twice counts once** ✅ 2026-12-20 — found on 20 Dec 2026 by
   comparing every stored match before and after the first read in production. Cove Rangers v East
   Kilbride was abandoned, then played on 15 Dec, and the source lists it under two ids. The second
   listing found its row taken, fell to the clubs' next meeting still to be played and was written over
@@ -3349,6 +3349,9 @@ of the exact lines, asked once per batch before its gate.
     one club has that name.
   - The two records become one: results, table line, names and ids move to the older record. Rehearsed
     on a copy of production first, with the affected rows saved beforehand.
+  - Two Cymru North clubs look doubled too, under different names: CPD Y Rhyl 1879 and Rhyl 1879, CPD
+    Dinas Bangor City 1876 and Bangor 1876. No last five is wrong for it today. Join them by hand, once
+    each pair is confirmed as one club.
 
   Scope boundary: recognising clubs, and joining two records of one club. No migration. **API-only:
   `/ship-prod` owed. It changes stored data, so it waits for the owner's go.**

@@ -31,6 +31,10 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 279 is merged, not shipped** (20 Dec, `7c8afaf`, API-only; one `/ship-prod` with Batch 278, waiting
+  for the owner's go). When the odds source lists a match twice, one listing is used. Until it ships and
+  the one wrong fixture is put back (Cove Rangers v East Kilbride, 1 May 2027), their 15 Dec match counts
+  twice in both clubs' last five, and League One's table stops renewing from 24 Dec.
 - **Batch 278 is merged, not shipped** (20 Dec, `0fb4144`, API-only; `/ship-prod` owed, waiting for the
   owner's go with Batch 279). A cup tie settles on its score after 90 minutes, in both games and in
   legacy rounds; extra time and penalties never count. Until it ships, settlement still reads the
@@ -459,9 +463,9 @@ Batch 276 (found 18 Dec: the cards showed 2 Dec positions and 29 Nov form, undat
 (19 Dec). 273 (last five from odds-api.io's past results) and 277 (league tables from
 Wikipedia) are live and switched on (20 Dec). 278
 (a cup tie settles on its 90-minute score; the owner said yes on 20 Dec) is merged and owes
-`/ship-prod`. Next: 279 (a match the source lists twice counts once), then 274 and 275. 280 (the
-rules screen describes the two games and the 90-minute rule) and 281 (a Lowland club is one club in
-its league and in the cups) wait for the owner's go.
+`/ship-prod`, and so does 279 (a match the source lists twice counts once): one release, on the
+owner's go. Next: 274 and 275. 280 (the rules screen describes the two games and the 90-minute
+rule) and 281 (a Lowland club is one club in its league and in the cups) wait for the owner's go.
 The owner dropped TheSportsDB's $9 plan on 19 Dec (ADR 0010).
 211 waits for late January, after Monzo's re-approval; 230 stays deferred.
 
@@ -577,7 +581,7 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** Batch 279, a match the source lists twice, then one `/ship-prod` for 278 and 279 on the owner's go. Member weekly history is live on the
+**Next:** one `/ship-prod` for Batches 278 and 279 and the repair of one fixture, on the owner's go, then 274. Member weekly history is live on the
 web (17 Dec), with Release 1's API in sync. Before activating Yer Leagues A Joke, stop the silence alarm firing
 between activation and the first complete card. Confirm a natural payment on the organiser's
 Payments screen. Batch 211 stays deferred; the season-calendar backfill remains owner-gated,

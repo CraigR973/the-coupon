@@ -11110,3 +11110,29 @@ https://github.com/CraigR973/the-coupon/actions/runs/50648263510 PASS for
   league and the cups differ. It changes stored data, so it waits for the owner.
 
 **Next:** Batch 279.
+
+## Batch 279 — A match the odds source lists twice counts once
+**Commits:** `7c8afaf` (implementation) · verified: `scripts/ci-local.sh` PASS (12 checks, 2,386
+backend, 1,673 frontend, 1 seeded journey, zero skips, tree `2625d6f8`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/50651189049 PASS for
+`7c8afafb2bf1aed5fd6f4a5071a4d3a81fd69a7c`
+
+### Key facts for future sessions
+- The source lists Cove Rangers v East Kilbride (abandoned, then played on 15 Dec) under ids
+  `72204186` and `76674082`, with one score. The first took the stored row; the second fell to "the
+  nearest match not yet played" and was written over 1 May 2027. Of two results for the same stored
+  clubs, the same way round, within 36 hours, one is used now.
+- No count showed it: every total of the first read matched the rehearsal. Comparing every stored
+  match with the copy from before the read did. Do that after any new kind of read.
+- Production's row (`5794688`) is still wrong. `.local/batch-279/restore_fixture.py` puts it back. It
+  only reads until told to apply, and must wait for this release: the daily read covers 30 days.
+- While it is wrong, League One's table stops renewing from 24 Dec (checked against today's page): we
+  hold one match too many for both clubs, so the page looks out of date. Put right, it is taken.
+- Replayed on the copy of 19 Dec, the released code moves the 1 May fixture and this one does not.
+  The 6 new tests catch 8 of 8 planted faults.
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present (Batch 278); /ship-prod owed after push
+
+### Follow-ups
+- One `/ship-prod` for Batches 278 and 279, then the fixture's repair, on the owner's go.
+
+**Next:** that `/ship-prod`, then Batch 274.
