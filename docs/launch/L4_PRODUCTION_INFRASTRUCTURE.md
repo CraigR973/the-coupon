@@ -4951,3 +4951,62 @@ Rollback: API `51959370-e27e-4e6b-afce-475156b95d44` and payments
 `ca4cbb1d-f95b-45ca-bc67-9efcf61bde0f` (both `7b564ac`, `032`, taken after 9 Dec, so football data
 stays `none`); no migration, so an image rollback is clean. It would put the 2 Dec positions and
 29 Nov form back on the cards.
+
+### 2026-12-20 — `3fc9c80`, Batches 273 and 277, and football data switched on (no migration)
+
+Approved in chat: the owner answered "I am good with all of this apart from removing the 27 points"
+(20 Dec, 15:07:46 UTC) to a message ending "Shall I release Batches 273 and 277 to production now
+(website, API and payments service), then switch football results to odds-api.io and league tables
+to Wikipedia?". Batch 273: each club's last five from odds-api.io's past results. Batch 277: league
+tables from Wikipedia, taken only when they agree with our results. Source: clean `main` at
+`3fc9c807e2d0e840c0e3cb85d54c43893fed1c1f` (Batch 277's close-out of `00387da`), uploaded
+from the shared checkout, which was clean. Checks before upload: Quality runs `50531285404`
+(`82c0a73`), `50641792929` (`00387da`) and `50643232178` (`3fc9c80`) green; local gate 12 of 12
+(2,364 backend, 1,673 frontend, journey 1, zero skips, tree
+`c5a54baf3804e4c72c73ace52732a66bd6b7d3aa`), confirmed by its stamp guard for the close-out tree;
+migration recovery PASS (no migration, `032`).
+`FOOTBALL_TABLES_PROVIDER=none` was created on the API without a deploy at 15:11:34 UTC, before the
+IaC plan that preserves it. The pinned plan had 0 additions, the usual 4 changes and 0 deletions,
+and was not destructive.
+
+- IaC applied 15:36:59 UTC; it redeployed both `ddf87d0` images (API `78d36e34`, payments
+  `9d5a9a8f`), both `SUCCESS` by 15:38:13.
+- API stamped `3fc9c80`, then `11625c44-2495-4759-8038-e6002fea8915` uploaded 15:38:17: `SUCCESS`
+  by 15:39:41; health `200`, `3fc9c80`, `032`; readiness `ok`. Boot log: no traceback, no app
+  error, no credential pattern; the scheduler started.
+- Payments stamped, then `e4522a85-c99c-4efc-9da0-64ac307f9a43` uploaded 15:39:43: `SUCCESS` by
+  15:41:07; health `200`, `service: payments`, `3fc9c80`, `032`; readiness `ok`; boot log clean.
+  Drift in sync for both.
+- Switch-on: `FOOTBALL_DATA_PROVIDER=oddsapi` and `FOOTBALL_TABLES_PROVIDER=wikipedia` set at
+  15:41:32 to 15:41:47 UTC, then the same image restarted as
+  `68f5df86-74e1-4275-9f19-3fd018a633a0`: `SUCCESS` by 15:42:58. Boot log clean, readiness `ok`.
+- First read, by hand inside the API container (15:43:03 UTC), with the coroutine the 06:30 job
+  runs: 94 s and 52 odds requests. 1,284 results in 26 of 30 competitions and 18 of 18 tables taken,
+  with one score put right (Auchinleck Talbot 0-0 Albion Rovers; the page had 1-0). Three women's
+  competitions arrive with no club ids, so they show nothing.
+- Read-only check after, inside the API container with the deployed code: on the 26 Dec cards all
+  98 Group fixtures show both clubs' position and form. All 139 Fantasy fixtures show form and 124
+  positions; the other 15 are Cymru North and South, which have no table. Tables screen:
+  18 tables, all read on 20 Dec and credited.
+- One fault found by comparing every stored match with the copy taken on 19 Dec: the source lists
+  Cove Rangers v East Kilbride (15 Dec) under two ids, and the second listing was written over
+  those clubs' fixture of 1 May 2027 (`matches`, provider id `5794688`). The match counts twice in
+  both clubs' last five, and from 24 Dec the League One table would be refused for days at a time.
+  Batch 279 fixes the cause. The fixture is put back after that ships, not before: the daily read
+  covers 30 days and would write over it again.
+- API manifest unchanged: one replica in `europe-west4-drams3a`, no sleep, IPv6 egress,
+  `ON_FAILURE` with three retries, 300-second readiness timeout, 0.25 vCPU / 500 MB. Every required
+  variable name present on both services, no `MONZO_*` on the API and no API credential on
+  payments; Vercel's `VITE_API_URL` and `VITE_VAPID_PUBLIC_KEY` production-scoped and encrypted.
+- Read-only audit after, inside the API container: `032`, RLS forced on 42 of 42, no
+  anon/authenticated/public table privilege or schema usage.
+- Web: no deployment needed by hand; the push deployed `00387da` at 15:09 UTC. `3fc9c80`'s own
+  deployment (`the-coupon-production-py7irzdtd`) held the alias at 15:58 and served bundle
+  `index-b0579W2L.js`, whose Football chunk equals the batch's build. Smoke: `/` and `/standings`
+  `200` with that asset and 6 of 6 security headers; an exact-origin preflight `200` with credentials.
+
+Rollback: to turn the football data off, set both settings to `none` and redeploy; the code can
+stay. To take the code back as well, API `78d36e34-38ca-41c2-afc9-653dbfbb5111` and payments
+`9d5a9a8f-b47f-4e13-8216-7e1201963b58` (both `ddf87d0`, `032`, taken after 9 Dec, so football data
+stays `none`); no migration, so an image rollback is clean. Cards would again show no position or
+form. Never set `oddsapi` on an image from before Batch 273: it does not know the value.
