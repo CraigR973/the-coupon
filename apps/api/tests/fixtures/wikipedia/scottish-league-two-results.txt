@@ -1,0 +1,74 @@
+2026-08-01 Annan Athletic 2-4 Spartans FC
+2026-08-01 Clyde 3-1 Stranraer
+2026-08-01 Edinburgh City 0-5 Elgin City
+2026-08-01 Forfar Athletic 1-0 Kelty Hearts
+2026-08-01 Stirling Albion 2-0 Dumbarton
+2026-08-08 Dumbarton 1-0 Clyde
+2026-08-08 Elgin City 1-1 Forfar Athletic
+2026-08-08 Kelty Hearts 3-2 Stirling Albion
+2026-08-08 Spartans FC 2-2 Edinburgh City
+2026-08-08 Stranraer 0-1 Annan Athletic
+2026-08-15 Annan Athletic 1-2 Clyde
+2026-08-15 Dumbarton 0-3 Edinburgh City
+2026-08-15 Elgin City 4-1 Kelty Hearts
+2026-08-15 Forfar Athletic 3-0 Stirling Albion
+2026-08-15 Stranraer 1-0 Spartans FC
+2026-08-22 Clyde 3-0 Forfar Athletic
+2026-08-22 Edinburgh City 1-0 Annan Athletic
+2026-08-22 Kelty Hearts 3-1 Dumbarton
+2026-08-22 Spartans FC 3-3 Elgin City
+2026-08-22 Stirling Albion 2-2 Stranraer
+2026-08-28 Edinburgh City 1-1 Forfar Athletic
+2026-08-29 Annan Athletic 2-0 Dumbarton
+2026-08-29 Elgin City 4-0 Stirling Albion
+2026-08-29 Spartans FC 3-3 Clyde
+2026-08-29 Stranraer 2-0 Kelty Hearts
+2026-09-05 Clyde 3-2 Edinburgh City
+2026-09-05 Dumbarton 2-1 Elgin City
+2026-09-05 Forfar Athletic 0-3 Stranraer
+2026-09-05 Kelty Hearts 2-1 Annan Athletic
+2026-09-05 Stirling Albion 0-2 Spartans FC
+2026-09-12 Annan Athletic 2-0 Elgin City
+2026-09-12 Clyde 4-1 Kelty Hearts
+2026-09-12 Edinburgh City 7-3 Stirling Albion
+2026-09-12 Spartans FC 5-1 Forfar Athletic
+2026-09-12 Stranraer 3-1 Dumbarton
+2026-09-19 Dumbarton 3-0 Spartans FC
+2026-09-19 Elgin City 1-5 Stranraer
+2026-09-19 Forfar Athletic 1-0 Annan Athletic
+2026-09-19 Kelty Hearts 1-3 Edinburgh City
+2026-09-19 Stirling Albion 1-1 Clyde
+2026-10-03 Annan Athletic 0-1 Stirling Albion
+2026-10-03 Dumbarton 2-1 Forfar Athletic
+2026-10-03 Elgin City 6-2 Clyde
+2026-10-03 Spartans FC 0-2 Kelty Hearts
+2026-10-03 Stranraer 0-0 Edinburgh City
+2026-10-10 Annan Athletic 1-6 Stranraer
+2026-10-10 Clyde 2-1 Dumbarton
+2026-10-10 Edinburgh City 1-3 Spartans FC
+2026-10-10 Forfar Athletic 1-2 Elgin City
+2026-10-10 Stirling Albion 2-1 Kelty Hearts
+2026-10-17 Clyde 4-1 Annan Athletic
+2026-10-17 Dumbarton 1-1 Stirling Albion
+2026-10-17 Elgin City 0-0 Edinburgh City
+2026-10-17 Kelty Hearts 2-1 Forfar Athletic
+2026-10-17 Spartans FC 0-2 Stranraer
+2026-10-31 Edinburgh City 2-1 Dumbarton
+2026-10-31 Kelty Hearts 0-1 Elgin City
+2026-10-31 Spartans FC 3-2 Annan Athletic
+2026-10-31 Stirling Albion 5-2 Forfar Athletic
+2026-10-31 Stranraer 0-0 Clyde
+2026-11-07 Annan Athletic 1-2 Kelty Hearts
+2026-11-07 Clyde 3-2 Spartans FC
+2026-11-07 Elgin City 0-2 Dumbarton
+2026-11-07 Forfar Athletic 1-1 Edinburgh City
+2026-11-07 Stranraer 3-0 Stirling Albion
+2026-11-14 Dumbarton 0-5 Annan Athletic
+2026-11-14 Edinburgh City 2-6 Clyde
+2026-11-14 Forfar Athletic 2-1 Spartans FC
+2026-11-14 Kelty Hearts 0-1 Stranraer
+2026-11-14 Stirling Albion 2-1 Elgin City
+2026-11-21 Annan Athletic 1-1 Forfar Athletic
+2026-11-21 Clyde 4-3 Stirling Albion
+2026-11-21 Edinburgh City 0-1 Kelty Hearts
+2026-11-21 Stranraer 3-0 Elgin City

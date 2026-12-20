@@ -27,7 +27,7 @@ import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from src.config import settings
+from src.config import FootballDataProviderName, settings
 from src.models.pick import PickMarket, PickOutcome
 from src.run_scheduled import JOBS
 from src.services.competitions import MEASURED_DAILY_WALK, MEASURED_PLAYED_CATALOGUE
@@ -156,8 +156,15 @@ def manual_jobs() -> tuple[ManualJob, ...]:
         ManualJob(
             key="sync-football",
             label="Sync football data",
-            summary="Refresh tables, results and form. Free — FotMob is unmetered.",
-            provider_requests=0,
+            summary="Refresh results and form, then the league tables.",
+            # Free, unless the results come from the odds provider itself, which is asked once
+            # for each competition (Batch 273). Costed at the most a run covers. The tables
+            # never cost it anything.
+            provider_requests=(
+                settings.football_competitions_per_run
+                if settings.football_data_provider is FootballDataProviderName.oddsapi
+                else 0
+            ),
         ),
         ManualJob(
             key="remind",

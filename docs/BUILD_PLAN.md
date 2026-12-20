@@ -3256,19 +3256,32 @@ of the exact lines, asked once per batch before its gate.
   and for the Lowland League: 432 of the 462 fixtures on the four cards loaded on 19 Dec. Read
   from the production container at 14:43 UTC that day: all 18 pages in one request, 2 seconds.
 
-  - One request a day reads the pages' source through Wikipedia's API, naming the app's web
-    address as the contact. The table is stored as published, deductions included (ADR 0007's
-    rule, unchanged).
-  - A table is accepted only when it agrees with the results we hold. Otherwise the last good one
-    stays and the log names the match: somebody keeps changing Juventus 4-0 Venezia to 0-10.
+  - `FOOTBALL_TABLES_PROVIDER=wikipedia`, default `none`. Once the daily results are in, one
+    request reads the pages' source through Wikipedia's API, naming the app's web address as the
+    contact. The table is stored as published, deductions included (ADR 0007's rule, unchanged).
+  - A table is accepted only when it agrees with the results we hold. Somebody keeps changing
+    Juventus 4-0 Venezia to 0-10, and refusing that page would have hidden Serie A for weeks, so
+    up to 3 scores that differ from ours are put right and the table worked out again. Anything
+    worse is refused: the last good table stays, under its own date, and the log says why.
+  - The admins get one push when a table on the cards has gone 3 days without being renewed, 4
+    days before its positions leave the cards.
   - Each table carries Wikipedia's credit line and licence (CC BY-SA 4.0), which the Tables screen
-    shows under it.
+    shows under it. The Lowland League is shown as the East and West it is played in.
+  - Admin → Sync says what a press of "Sync football data" costs from 273 on: about 30 of the
+    hour's shared requests, charged like the other provider jobs. It still said it was free.
+    The run no longer waits 12 seconds between competitions, a rule for API-Football that made a
+    press last six minutes.
   - Not covered: Cymru North, Cymru South and the women's leagues, which have no table there.
 
-  Tests: both page layouts against recorded source, the agreement check (a changed score, a page
-  behind our results, a missing club), a deduction, the credit line. Scope boundary: the table
-  reader, its setting and the credit line on the Tables screen. **API and web: one `/ship-prod`
-  with 273, scheduled by the owner before the close-out push.**
+  Replayed on every morning from 1 Aug to 4 Dec with only the results held that morning: of 2,079
+  pages, 1,926 were taken (20 of them corrected), 131 came before a first match and 22 were
+  refused. Tests: both page layouts against recorded source, the ordering rules against
+  Wikipedia's own rendering, the agreement check (a changed score, a page behind our results, a
+  missing club, a match not played yet), deductions, the credit line, the sections, the alert and
+  the job's order and verdict, and the Sync button's cost and wait. No existing test line changes. Scope boundary:
+  the table reader, the acceptance check, their setting, the alert, the Sync button, and the credit
+  and sections on the Tables screen. No migration. **API and web: one `/ship-prod` with 273, scheduled by the owner before
+  the close-out push.**
 
 - [ ] **Batch 278 — A cup tie settles on its score after 90 minutes** — found on 19 Dec 2026 in
   273's test replies. **Waits for the owner's decision.** Settlement reads the odds source's

@@ -26,13 +26,21 @@ python -m src.run_scheduled football-backfill
 
 The command exits non-zero when the job logs an internal failure.
 
-The two football jobs spend a **100-request day**, so they are the two to think
-before running: a full `sync-football` sweep costs one catalogue request plus two
-per competition (about 61 for a 30-competition card) and takes roughly six minutes
-at the 12-second spacing the minute ceiling requires. `football-backfill` is
-unbounded in date and is a one-off for a new deployment or a season change, not a
-thing to re-run. Confirm the day's allowance is intact before either — a failed run
-still spends what it sent.
+`sync-football` does two things in order (ADR 0010):
+
+1. Results, with `FOOTBALL_DATA_PROVIDER=oddsapi`: one request for each competition on the
+   cards, about 30, or up to 52 on the first run. They come out of the **same allowance as
+   members' prices**, capped at 60 an hour and 120 a day, and none is sent on a Saturday from
+   10:00 to 15:00 London. The first refusal ends that part.
+2. League tables, with `FOOTBALL_TABLES_PROVIDER=wikipedia`: one free request for all of them.
+   A table is stored only when it agrees with the results. `league tables renewed` in the log
+   gives the number taken and why each of the others was refused.
+
+Running it again is safe: it repeats the same reads and stores the same rows. Admin → Sync runs
+the same job. A press counts as two of the 2 an hour and 3 a day that the provider jobs share.
+
+Do not run `football-backfill` with the odds source. It asks for the whole season at once and
+would stop at the daily cap.
 
 ## Fixture discovery vs slate refresh
 

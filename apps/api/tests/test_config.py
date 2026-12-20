@@ -9,6 +9,7 @@ import pytest
 from src.config import (
     Environment,
     FootballDataProviderName,
+    FootballTablesProviderName,
     OddsProviderName,
     Settings,
     docs_urls,
@@ -137,6 +138,17 @@ def test_football_data_from_the_odds_source_needs_the_odds_source(tmp_path: Path
 
     with pytest.raises(ValueError, match="football_data_provider 'oddsapi' needs odds_provider"):
         _build_betfair_settings(tmp_path, football_data_provider=FootballDataProviderName.oddsapi)
+
+
+def test_production_takes_tables_from_wikipedia_only_when_told_to(tmp_path: Path) -> None:
+    """Batch 277. It needs no key, so switching it on can never stop the app starting."""
+    assert _build_settings(tmp_path).football_tables_provider is FootballTablesProviderName.none
+    for tables in FootballTablesProviderName:
+        for data in (FootballDataProviderName.oddsapi, FootballDataProviderName.none):
+            settings = _build_settings(
+                tmp_path, football_tables_provider=tables, football_data_provider=data
+            )
+            assert settings.football_tables_provider is tables
 
 
 def test_production_on_betfair_still_validates_its_credentials(tmp_path: Path) -> None:

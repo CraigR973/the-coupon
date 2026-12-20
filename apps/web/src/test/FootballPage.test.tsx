@@ -294,6 +294,74 @@ describe('FootballPage — tables', () => {
   });
 });
 
+// ── A table from Wikipedia (Batch 277) ───────────────────────────────────────
+
+const [PREMIER_LEAGUE] = TABLES;
+const [LEADER, SECOND] = PREMIER_LEAGUE.rows;
+
+const FROM_WIKIPEDIA: CompetitionTable = {
+  ...PREMIER_LEAGUE,
+  source: {
+    name: 'Wikipedia',
+    url: 'https://en.wikipedia.org/wiki/2026%E2%80%9327_Premier_League',
+    licence: 'CC BY-SA 4.0',
+    licence_url: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  },
+};
+
+const IN_TWO_HALVES: CompetitionTable = {
+  ...FROM_WIKIPEDIA,
+  rows: [
+    { ...LEADER, section: 'East' },
+    { ...SECOND, section: 'East' },
+    { ...LEADER, team_id: 't-clydebank', team: 'Clydebank', section: 'West' },
+  ],
+};
+
+describe('FootballPage — a table from Wikipedia', () => {
+  it('credits the page it came from and its licence', async () => {
+    stubFetch({ tables: [FROM_WIKIPEDIA] });
+    renderPage();
+    const table = await openTable();
+    expect(table.textContent).toContain('Adapted from Wikipedia, CC BY-SA 4.0');
+    const links = ['Wikipedia', 'CC BY-SA 4.0'].map((name) =>
+      within(table).getByRole('link', { name }),
+    );
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://en.wikipedia.org/wiki/2026%E2%80%9327_Premier_League',
+      'https://creativecommons.org/licenses/by-sa/4.0/',
+    ]);
+    for (const link of links) {
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    }
+  });
+
+  it('credits nobody for a table that asks for none', async () => {
+    renderPage();
+    const table = await openTable();
+    expect(table.textContent).not.toContain('Adapted from');
+  });
+
+  it('names each half of a league played in two, with its own clubs under it', async () => {
+    stubFetch({ tables: [IN_TWO_HALVES] });
+    renderPage();
+    const table = await openTable();
+    const rows = within(table).getAllByRole('row').slice(1); // drop the header
+    expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual([
+      'East',
+      'Arsenal FC',
+      'Chelsea FC',
+      'West',
+      'Clydebank',
+    ]);
+    const results = await axe(table, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(results).toHaveNoViolations();
+  });
+});
+
 // ── One way into a club, not two (Batch 111) ─────────────────────────────────
 //
 // Batch 53 put the five matches behind a form line into a disclosure on the pips, and

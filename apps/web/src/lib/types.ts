@@ -166,6 +166,20 @@ export interface TableEntry {
    * it. Absent and empty mean the same thing here — pips that do not open.
    */
   recent?: FormMatch[];
+  /**
+   * Which part of the league this is, when it is played in two and places repeat: the
+   * Lowland League's East and West (Batch 277). Empty everywhere else, and absent until the
+   * API is shipped.
+   */
+  section?: string;
+}
+
+/** Whom a table is credited to, because its licence asks for that (Batch 277). */
+export interface TableSource {
+  name: string;
+  url: string;
+  licence: string;
+  licence_url: string;
 }
 
 /** One competition's table — GET /football/tables. */
@@ -176,6 +190,8 @@ export interface CompetitionTable {
   /** When this table was last ingested. Shown as "as of": stored data, not live. */
   updated_at: string | null;
   rows: TableEntry[];
+  /** Null for a source that asks for no credit. */
+  source?: TableSource | null;
 }
 
 /** One finished match — GET /football/results. */

@@ -25,9 +25,12 @@ from src.models.gameweek_completion import GameweekCompletion
 from src.models.notification import ActionType, ActorType, AuditLog
 from src.models.pick import Pick, PickStatus
 from src.models.profile import Profile, UserRole
+from src.models.two_game import ProviderSnapshot
 from src.rate_limit import consume_durable_limit
 from src.services.discovery_health import DiscoveryHealth
 from src.services.dues import format_pence, owed_to_pick
+from src.services.football_data import CONTEXT_MAX_AGE
+from src.services.football_provider import CompetitionKey
 from src.services.fotmob_health import FotMobAlert, FotMobRecovery, FotMobTrouble
 from src.services.gameweek import (
     NotificationTarget,
@@ -264,6 +267,45 @@ async def notify_football_provider_trouble(session: AsyncSession, alert: FotMobA
             timezone_name=admin.timezone,
         )
     return True
+
+
+#: In ``provider_snapshots``: the league tables the admins have been told about. Batch 277.
+_OVERDUE_TABLES = "football-tables:v1:overdue"
+
+
+async def notify_tables_overdue(
+    session: AsyncSession, overdue: Sequence[CompetitionKey], *, after: timedelta
+) -> bool:
+    """Tell the admins which league tables have stopped being renewed, once each. Batch 277.
+
+    ``overdue`` is every one that has gone longer than ``after``. A table is named again only
+    when it has been renewed since. One that reached nobody, because of quiet hours or no
+    subscription, is not counted as told and is tried again at the next run. Returns whether a
+    push went out.
+    """
+    record = await session.get(ProviderSnapshot, _OVERDUE_TABLES)
+    told = set(record.payload["competitions"]) if record is not None else set()
+    names = {competition.slug: competition.name for competition in overdue}
+    new = [name for slug, name in names.items() if slug not in told]
+    sent = 0
+    if new:
+        listed = ", ".join(new[:3]) + (f" and {len(new) - 3} more" if len(new) > 3 else "")
+        for admin in await _admin_players(session):
+            sent += await send_notification(
+                session,
+                admin.id,
+                "League tables not updating",
+                f"{listed}: no new table for over {_how_long(after)}. Positions leave the "
+                f"cards after {_how_long(CONTEXT_MAX_AGE)}.",
+                timezone_name=admin.timezone,
+            )
+    still = set(names) if sent else told & set(names)
+    if record is None:
+        record = ProviderSnapshot(key=_OVERDUE_TABLES, expires_at=datetime.max)
+        session.add(record)
+    record.payload = {"competitions": sorted(still)}
+    record.observed_at = _utc_now()
+    return sent > 0
 
 
 def _back_detail(outage: FootballOutage, recovery: FotMobRecovery, span: timedelta) -> str:

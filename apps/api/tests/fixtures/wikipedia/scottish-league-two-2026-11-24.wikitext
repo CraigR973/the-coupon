@@ -1,0 +1,51 @@
+<!-- Cut to its tables from "2026–27 Scottish League Two" on Wikipedia, as it stood on 24 Nov 2026 (revision 1387084176), by its contributors. CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/ -->
+===League table===
+{{#invoke:Sports table|main|style=WDL
+|source=<ref>{{cite web |url=https://spfl.co.uk/league/league-two/table |title=League Two Table |publisher=Scottish Professional Football League |access-date=21 November 2026}}</ref><!--NOTE: Please update access-date when updating table. This source will require archiving or changing at end of season.-->
+
+<!--Update team results here and then (if needed) positions above. Don't forget to update the date (update parameter)-->
+
+<!--Update team positions here-->
+|team_order= STR, CLY, ELG, KEL, SPA, STI, FOR, DUM, EDI, ANN
+
+<!--Update team qualifications here (defined below)-->
+|result1=PRO |result2=PPO |result3=PPO |result4=PPO |result10=RPO
+
+<!--Update team results here and then (if needed) positions above. Don't forget to update the date (update parameter)-->
+|update=21 November 2026
+|win_ANN=4|draw_ANN=1|loss_ANN=10|gf_ANN=20|ga_ANN=27<!--Annan Athletic-->
+|win_CLY=10|draw_CLY=3|loss_CLY=2|gf_CLY=40|ga_CLY=25<!--Clyde-->
+|win_DUM=5|draw_DUM=1|loss_DUM=8|gf_DUM=15|ga_DUM=25<!--Dumbarton-->
+|win_EDI=5|draw_EDI=5|loss_EDI=5|gf_EDI=25|ga_EDI=27<!--Edinburgh City-->
+|win_ELG=6|draw_ELG=3|loss_ELG=6|gf_ELG=29|ga_ELG=24<!--Elgin City-->
+|win_FOR=4|draw_FOR=4|loss_FOR=7|gf_FOR=17|ga_FOR=27<!--Forfar Athletic-->
+|win_KEL=7|draw_KEL=0|loss_KEL=8|gf_KEL=19|ga_KEL=24<!--Kelty Hearts-->
+|win_STI=5|draw_STI=3|loss_STI=7|gf_STI=24|ga_STI=34<!--Stirling Albion-->
+|win_STR=10|draw_STR=3|loss_STR=2|gf_STR=32|ga_STR=9<!--Stranraer-->
+|win_SPA=5|draw_SPA=3|loss_SPA=6|gf_SPA=28|ga_SPA=27<!--The Spartans-->
+
+|adjust_points_EDI=-5
+|hth_EDI=[[Edinburgh City F.C.|Edinburgh City]] were deducted 5 points due to an insolvency event during the previous season.
+
+<!--Team definitions (wikilinks in table)-->
+|name_ANN=[[Annan Athletic F.C.|Annan Athletic]]
+|name_CLY=[[Clyde F.C.|Clyde]]
+|name_DUM=[[Dumbarton F.C.|Dumbarton]]
+|name_EDI=[[Edinburgh City F.C.|Edinburgh City]]
+|name_ELG=[[Elgin City F.C.|Elgin City]]
+|name_FOR=[[Forfar Athletic F.C.|Forfar Athletic]]
+|name_KEL=[[Kelty Hearts F.C.|Kelty Hearts]]
+|name_STI=[[Stirling Albion F.C.|Stirling Albion]]
+|name_STR=[[Stranraer F.C.|Stranraer]]
+|name_SPA=[[The Spartans F.C.|The Spartans]]
+
+<!--Table settings and rules-->
+|show_limit=5
+|class_rules=1) Points; 2) Goal difference; 3) Goals scored; 4) Head-to-head points; 5) Head-to-head goal difference; 6) Play-off (only for deciding promotion, play-off participation and relegation).<ref>{{cite web |title=The Rules of the Scottish Professional Football League |url=https://spfl.co.uk/admin/filemanager/images/shares/pdfs/SPFL%20Rules%20and%20Regulations%2022-Jul-19.pdf |website=SPFL |access-date=20 October 2019 |pages=38–39}}</ref>
+
+<!--Qualification and relegation column definitions-->
+|res_col_header=PQR
+|col_PRO=green1 |text_PRO=Promotion to [[Scottish League One|League One]]<!--[[2027–28 Scottish League One|League One]]-->
+|col_PPO=yellow1|text_PPO=Qualification for the [[2026–27 Scottish League One#League One play-offs|League One play-offs]]
+|col_RPO=red2   |text_RPO={{nowrap|Qualification for the [[2026–27 Scottish League Two#League Two play-offs|League Two play-off final]]}}
+}}

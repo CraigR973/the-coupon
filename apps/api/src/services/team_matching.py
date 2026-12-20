@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from difflib import SequenceMatcher
 
@@ -213,6 +214,30 @@ def best_match(
         )
         return None, top_score
     return top_team, top_score
+
+
+def closest_clubs(
+    names: Mapping[str, Iterable[str]], candidates: Sequence[Team]
+) -> dict[str, Team]:
+    """The club each key most likely means, by any of its normalised ``names``. Batch 277.
+
+    Closest first and no club twice, so a near miss cannot take a club that another name fits
+    better. A key whose names are all unlike every candidate, or ambiguous, is left out.
+    """
+    close = [
+        (score, key, team)
+        for key, spellings in names.items()
+        for spelling in spellings
+        for team, score in [best_match(spelling, candidates, quiet=True)]
+        if team is not None
+    ]
+    found: dict[str, Team] = {}
+    taken: set[uuid.UUID] = set()
+    for _, key, team in sorted(close, key=lambda item: (-item[0], item[1])):
+        if key not in found and team.id not in taken:
+            found[key] = team
+            taken.add(team.id)
+    return found
 
 
 async def record_alias(

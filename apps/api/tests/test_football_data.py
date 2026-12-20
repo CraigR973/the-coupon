@@ -1297,6 +1297,35 @@ def _results_read(competition: CompetitionKey, read_at: datetime) -> ProviderSna
 
 @pytest_db
 @pytest.mark.asyncio
+async def test_a_run_from_the_odds_source_does_not_wait_between_competitions(
+    session: AsyncSession,
+) -> None:
+    """Its limits are by the hour and the day, so a gap would only make the run longer."""
+    tag = uuid.uuid4().hex[:8]
+    epl, sl2 = _epl(tag), _sl2(tag)
+    await _pool(session, epl, kickoff=FUTURE_KICKOFF)
+    await _pool(session, sl2, kickoff=FUTURE_KICKOFF, teams=(("Forfar Athletic", "Brechin City"),))
+    source = OddsSource({})
+    sleeps: list[float] = []
+
+    async def record_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    await _sweep(
+        session,
+        source,
+        today=FUTURE_TODAY,
+        limit=2,
+        competition_spacing_seconds=12.0,
+        sleeper=record_sleep,
+    )
+
+    assert len(source.asked) == 2
+    assert sleeps == []
+
+
+@pytest_db
+@pytest.mark.asyncio
 async def test_form_reaches_the_card_with_no_table_at_all(session: AsyncSession) -> None:
     """What the cards show between this source being switched on and a table arriving."""
     sl2 = _sl2(uuid.uuid4().hex[:8])

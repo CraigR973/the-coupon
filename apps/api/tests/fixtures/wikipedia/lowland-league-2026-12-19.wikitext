@@ -1,0 +1,636 @@
+<!-- Cut to its tables from "2026–27 Lowland Football League" on Wikipedia, as it stood on 19 Dec 2026 (revision 1392250156), by its contributors. CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/ -->
+==League tables==
+{{#invoke:Sports table|main|style=WDL
+|section=Lowland League East
+|update=12 December 2026
+|source=<ref>{{cite web|url=https://www.bbc.co.uk/sport/football/scottish-lowland-league-east/table|title=Scottish Lowland League East Table|work=[[BBC Sport]]|publisher=[[BBC]]|accessdate=12 December 2026}}</ref>
+
+|auto_generate_standings=yes
+|show_matches=below_level3
+
+<!--Team definitions (wikilinks in table)-->
+|name_BER=[[Berwick Rangers F.C.|Berwick Rangers]]
+|name_BNS=[[Bo'ness United F.C.|Bo'ness United]]
+|name_BON=[[Bonnyrigg Rose F.C.|Bonnyrigg Rose]]
+|name_BRE=[[Brechin City F.C.|Brechin City]]
+|name_BRX=[[Broxburn Athletic F.C.|Broxburn Athletic]]
+|name_CSS=[[Civil Service Strollers F.C.|Civil Service Strollers]]
+|name_COW=[[Cowdenbeath F.C.|Cowdenbeath]]
+|name_DUN=[[Dunipace F.C.|Dunipace]]
+|name_EAS=[[East Stirlingshire F.C.|East Stirlingshire]]
+|name_GFR=[[Gala Fairydean Rovers F.C.|Gala Fairydean Rovers]]
+|name_HOB=[[Hill of Beath Hawthorn F.C.|Hill of Beath Hawthorn]]
+|name_LIN=[[Linlithgow Rose F.C.|Linlithgow Rose]]
+|name_LOC=[[Lochee United F.C.|Lochee United]]
+|name_MUS=[[Musselburgh Athletic F.C.|Musselburgh Athletic]]
+|name_TRA=[[Tranent F.C.|Tranent]]
+|name_STI=[[University of Stirling F.C.|University of Stirling]]
+
+<!--Table settings and rules-->
+|class_rules=1) Points; 2) Goal difference; 3) Number of goals scored
+
+<!--Update team qualifications here (defined below)-->
+|result1=PO |result15=PREL |result16=PREL
+|col_PO=yellow1|text_PO={{nowrap|Qualification for the [[2026–27 Scottish League Two#League Two play-offs|Pyramid play-off]]}}
+|col_PREL=red2|text_PREL=Possible relegation to Tier 6
+
+<!--Qualification and relegation column definitions-->
+|res_col_header=Q
+
+| matches_source= <ref>{{cite web |url=https://slfl.co.uk/match-centre/|title=Match Centre {{!}} Scottish Lowland Football League |publisher=Lowland Football League |access-date=12 December 2026}}</ref>
+| matches_style = FBR
+
+| match_BER_BNS = 
+| match_BER_BON = 0–2
+| match_BER_BRE = 
+| match_BER_BRX = 
+| match_BER_CSS = 
+| match_BER_COW = 
+| match_BER_DUN = 2–3
+| match_BER_EAS = 2–5
+| match_BER_GFR = 
+| match_BER_HOB = 0–2
+| match_BER_LIN = 0–1
+| match_BER_LOC = 
+| match_BER_MUS = 0–0
+| match_BER_TRA = 1–2
+| match_BER_STI = 3–2
+
+| match_BNS_BER = 1–3
+| match_BNS_BON = 0–4
+| match_BNS_BRE = 3–1
+| match_BNS_BRX = 1–2
+| match_BNS_CSS = 2–0
+| match_BNS_COW = 
+| match_BNS_DUN = 3–1
+| match_BNS_EAS = 2–0
+| match_BNS_GFR = 
+| match_BNS_HOB = 
+| match_BNS_LIN = 
+| match_BNS_LOC = 0–5
+| match_BNS_MUS = 
+| match_BNS_TRA = 1–2
+| match_BNS_STI = 
+
+| match_BON_BER = 
+| match_BON_BNS = 0–1
+| match_BON_BRE = 1–2
+| match_BON_BRX = 
+| match_BON_CSS = 
+| match_BON_COW = 
+| match_BON_DUN = 
+| match_BON_EAS = 4–1
+| match_BON_GFR = 2–1
+| match_BON_HOB = 1–2
+| match_BON_LIN = 4–1
+| match_BON_LOC = 
+| match_BON_MUS = 
+| match_BON_TRA = 0–1
+| match_BON_STI = 6–1
+
+| match_BRE_BER = 4–3
+| match_BRE_BNS = 
+| match_BRE_BON = 
+| match_BRE_BRX = 4–0
+| match_BRE_CSS = 
+| match_BRE_COW = 
+| match_BRE_DUN = 3–0
+| match_BRE_EAS = 3–1
+| match_BRE_GFR = 
+| match_BRE_HOB = 0–1
+| match_BRE_LIN = 
+| match_BRE_LOC = 
+| match_BRE_MUS = 3–1
+| match_BRE_TRA = 1–2
+| match_BRE_STI = 0–0
+
+| match_BRX_BER = 2–0
+| match_BRX_BNS = 
+| match_BRX_BON = 0–2
+| match_BRX_BRE = 
+| match_BRX_CSS = 1–1
+| match_BRX_COW = 
+| match_BRX_DUN = 
+| match_BRX_EAS = 
+| match_BRX_GFR = 1–0
+| match_BRX_HOB = 
+| match_BRX_LIN = 0–4
+| match_BRX_LOC = 3–0
+| match_BRX_MUS = 0–0
+| match_BRX_TRA = 1–1
+| match_BRX_STI = 
+
+| match_CSS_BER = 2–1
+| match_CSS_BNS = 
+| match_CSS_BON = 2–0
+| match_CSS_BRE = 0–2
+| match_CSS_BRX = 
+| match_CSS_COW = 3–2
+| match_CSS_DUN = 
+| match_CSS_EAS = 3–3
+| match_CSS_GFR = 4–3
+| match_CSS_HOB = 4–0
+| match_CSS_LIN = 
+| match_CSS_LOC = 
+| match_CSS_MUS = 
+| match_CSS_TRA = 
+| match_CSS_STI = 3–2
+
+| match_COW_BER = 2–1
+| match_COW_BNS = 4–0
+| match_COW_BON = 2–2
+| match_COW_BRE = 
+| match_COW_BRX = 0–2
+| match_COW_CSS = 
+| match_COW_DUN = 
+| match_COW_EAS = 2–0
+| match_COW_GFR = 0–1
+| match_COW_HOB = 
+| match_COW_LIN = 
+| match_COW_LOC = 3–1
+| match_COW_MUS = 
+| match_COW_TRA = 0–3
+| match_COW_STI = 4–2
+
+| match_DUN_BER = 
+| match_DUN_BNS = 
+| match_DUN_BON = 
+| match_DUN_BRE = 
+| match_DUN_BRX = 2–2
+| match_DUN_CSS = 2–1
+| match_DUN_COW = 1–4
+| match_DUN_EAS = 0–3
+| match_DUN_GFR = 1–5
+| match_DUN_HOB = 
+| match_DUN_LIN = 0–5
+| match_DUN_LOC = 1–2
+| match_DUN_MUS = 1–3
+| match_DUN_TRA = 
+| match_DUN_STI = 
+
+| match_EAS_BER = 
+| match_EAS_BNS = 
+| match_EAS_BON = 
+| match_EAS_BRE = 3–3
+| match_EAS_BRX = 1–2
+| match_EAS_CSS = 
+| match_EAS_COW = 2–2
+| match_EAS_DUN = 
+| match_EAS_GFR = 0–2
+| match_EAS_HOB = 
+| match_EAS_LIN = 2–4
+| match_EAS_LOC = 
+| match_EAS_MUS = 0–0
+| match_EAS_TRA = 0–3
+| match_EAS_STI = 2–0
+
+| match_GFR_BER = 1–1
+| match_GFR_BNS = 1–3
+| match_GFR_BON = 1–2
+| match_GFR_BRE = 2–3
+| match_GFR_BRX = 0–4
+| match_GFR_CSS = 
+| match_GFR_COW = 
+| match_GFR_DUN = 
+| match_GFR_EAS = 
+| match_GFR_HOB = 3–4
+| match_GFR_LIN = 
+| match_GFR_LOC = 2–3
+| match_GFR_MUS = 
+| match_GFR_TRA = 
+| match_GFR_STI = 1–1
+
+| match_HOB_BER = 
+| match_HOB_BNS = 
+| match_HOB_BON = 
+| match_HOB_BRE = 
+| match_HOB_BRX = 
+| match_HOB_CSS = 
+| match_HOB_COW = 2–0
+| match_HOB_DUN = 1–0
+| match_HOB_EAS = 1–2
+| match_HOB_GFR = 
+| match_HOB_LIN = 1–2
+| match_HOB_LOC = 1–1
+| match_HOB_MUS = 1–0
+| match_HOB_TRA = 
+| match_HOB_STI = 
+
+| match_LIN_BER = 
+| match_LIN_BNS = 4–1
+| match_LIN_BON = 
+| match_LIN_BRE = 4–2
+| match_LIN_BRX = 
+| match_LIN_CSS = 1–1
+| match_LIN_COW = 3–2
+| match_LIN_DUN = 4–0
+| match_LIN_EAS = 
+| match_LIN_GFR = 5–0
+| match_LIN_HOB = 
+| match_LIN_LOC = 
+| match_LIN_MUS = 
+| match_LIN_TRA = 
+| match_LIN_STI = 3–0
+
+| match_LOC_BER = 1–1
+| match_LOC_BNS = 
+| match_LOC_BON = 2–2
+| match_LOC_BRE = 1–2
+| match_LOC_BRX = 
+| match_LOC_CSS = 
+| match_LOC_COW = 
+| match_LOC_DUN = 1–0
+| match_LOC_EAS = 2–1
+| match_LOC_GFR = 
+| match_LOC_HOB = 
+| match_LOC_LIN = 5–2
+| match_LOC_MUS = 2–1
+| match_LOC_TRA = 
+| match_LOC_STI = 
+
+| match_MUS_BER = 
+| match_MUS_BNS = 2–2
+| match_MUS_BON = 0–3
+| match_MUS_BRE = 
+| match_MUS_BRX = 
+| match_MUS_CSS = 2–1
+| match_MUS_COW = 
+| match_MUS_DUN = 
+| match_MUS_EAS = 
+| match_MUS_GFR = 2–0
+| match_MUS_HOB = 1–1
+| match_MUS_LIN = 0–2
+| match_MUS_LOC = 
+| match_MUS_TRA = 1–1
+| match_MUS_STI = 
+
+| match_TRA_BER = 
+| match_TRA_BNS = 5–1
+| match_TRA_BON = 
+| match_TRA_BRE = 
+| match_TRA_BRX = 4–0
+| match_TRA_CSS = 4–0
+| match_TRA_COW = 1–0
+| match_TRA_DUN = 
+| match_TRA_EAS = 
+| match_TRA_GFR = 2–1
+| match_TRA_HOB = 4–0
+| match_TRA_LIN = 1–0
+| match_TRA_LOC = 0–4
+| match_TRA_MUS = 
+| match_TRA_STI = 
+
+| match_STI_BER = 1–0
+| match_STI_BNS = 2–5
+| match_STI_BON = 
+| match_STI_BRE = 0–1
+| match_STI_BRX = 0–1
+| match_STI_CSS = 
+| match_STI_COW = 
+| match_STI_DUN = 1–0
+| match_STI_EAS = 
+| match_STI_GFR = 
+| match_STI_HOB = 1–2
+| match_STI_LIN = 
+| match_STI_LOC = 0–1
+| match_STI_MUS = 4–2
+| match_STI_TRA = 1–2
+
+<!-- Other parameters -->
+| solid_cell = grey
+}}
+
+{{#invoke:Sports table|main|style=WDL
+|section=Lowland League West
+|update=12 December 2026
+|source=<ref>{{cite web|url=https://www.bbc.co.uk/sport/football/scottish-lowland-league-west/table|title=Scottish Lowland League West Table|work=[[BBC Sport]]|publisher=[[BBC]]|accessdate=12 December 2026}}</ref>
+
+|auto_generate_standings=yes
+|show_matches=below_level3
+
+<!--Team definitions (wikilinks in table)-->
+|name_ALB=[[Albion Rovers F.C.|Albion Rovers]]
+|name_AUC=[[Auchinleck Talbot F.C.|Auchinleck Talbot]]
+|name_BEI=[[Beith Juniors F.C.|Beith Juniors]]
+|name_CAL=[[Caledonian Braves F.C.|Caledonian Braves]]
+|name_CEL=[[Celtic F.C. B Team and Academy|Celtic B]]
+|name_CLY=[[Clydebank F.C.|Clydebank]]
+|name_CMB=[[Cumbernauld Colts F.C.|Cumbernauld Colts]]
+|name_CMN=[[Cumnock Juniors F.C.|Cumnock Juniors]]
+|name_DAL=[[Dalbeattie Star F.C.|Dalbeattie Star]]
+|name_GRE=[[Gretna F.C. 2008|Gretna 2008]]
+|name_JOB=[[Johnstone Burgh F.C.|Johnstone Burgh]]
+|name_KWN=[[Kilwinning Rangers F.C.|Kilwinning Rangers]]
+|name_LRG=[[Largs Thistle F.C.|Largs Thistle]]
+|name_NEW=[[Newton Stewart F.C.|Newton Stewart]]
+|name_PLK=[[Pollok F.C.|Pollok]]
+|name_REN=[[Renfrew F.C.|Renfrew]]
+|name_TRO=[[Troon F.C.|Troon]]
+
+<!--Table settings and rules-->
+|class_rules=1) Points; 2) Goal difference; 3) Number of goals scored
+
+<!--Update team qualifications here (defined below)-->
+|result1=PO |result7=I |result16=PREL|result17=PREL
+|col_PO=yellow1 |text_PO={{nowrap|Qualification for the [[2026–27 Scottish League Two#League Two play-offs|Pyramid play-off]]}}
+|col_PREL=red2|text_PREL=Possible relegation to Tier 6
+
+<!--Qualification and relegation column definitions-->
+|res_col_header=Q
+|col_I=#f8f9fa|text_I={{nowrap|Ineligible for promotion or relegation}}
+
+| matches_source = <ref>{{cite web |url=https://slfl.co.uk/match-centre/|title=Match Centre - Scottish Lowland Football League |publisher=Lowland Football League |access-date=12 December 2026}}</ref>
+| matches_style = FBR
+
+| match_ALB_AUC = 1–3
+| match_ALB_BEI = 2–0
+| match_ALB_CAL = 2–0
+| match_ALB_CEL = 
+| match_ALB_CLY = 
+| match_ALB_CMB = 2–1
+| match_ALB_CMN = 
+| match_ALB_DAL = 
+| match_ALB_GRE = 
+| match_ALB_JOB = 
+| match_ALB_KWN = 0–3
+| match_ALB_LRG = 0–2
+| match_ALB_NEW = 4–2
+| match_ALB_PLK = 
+| match_ALB_REN = 1–2
+| match_ALB_TRO = 1–2
+
+| match_AUC_ALB = 1–0
+| match_AUC_BEI = 7–1
+| match_AUC_CAL = 3–1
+| match_AUC_CEL = 
+| match_AUC_CLY = 0–2
+| match_AUC_CMB = 1–0
+| match_AUC_CMN = 4–0
+| match_AUC_DAL = 6–0
+| match_AUC_GRE = 
+| match_AUC_JOB = 
+| match_AUC_KWN = 
+| match_AUC_LRG = 0–1
+| match_AUC_NEW = 
+| match_AUC_PLK = 1–0
+| match_AUC_REN = 
+| match_AUC_TRO = 3–0
+
+| match_BEI_ALB = 1–1
+| match_BEI_AUC = 2–4
+| match_BEI_CAL = 2–4
+| match_BEI_CEL = 3–2
+| match_BEI_CLY = 
+| match_BEI_CMB = 
+| match_BEI_CMN = 2–2
+| match_BEI_DAL = 5–2
+| match_BEI_GRE = 
+| match_BEI_JOB = 0–1
+| match_BEI_KWN = 
+| match_BEI_LRG = 1–1
+| match_BEI_NEW = 
+| match_BEI_PLK = 
+| match_BEI_REN = 
+| match_BEI_TRO = 1–3
+
+| match_CAL_ALB = 1–1
+| match_CAL_AUC = 1–0
+| match_CAL_BEI = 
+| match_CAL_CEL = 
+| match_CAL_CLY = 2–2
+| match_CAL_CMB = 
+| match_CAL_CMN = 6–3
+| match_CAL_DAL = 
+| match_CAL_GRE = 
+| match_CAL_JOB = 
+| match_CAL_KWN = 5–2
+| match_CAL_LRG = 
+| match_CAL_NEW = 5–0
+| match_CAL_PLK = 
+| match_CAL_REN = 
+| match_CAL_TRO = 4–3
+
+| match_CEL_ALB = 
+| match_CEL_AUC = 2–2
+| match_CEL_BEI = 3–0
+| match_CEL_CAL = 0–1
+| match_CEL_CLY = 6–1
+| match_CEL_CMB = 
+| match_CEL_CMN = 4–1
+| match_CEL_DAL = 2–0
+| match_CEL_GRE = 
+| match_CEL_JOB = 1–1
+| match_CEL_KWN = 2–0
+| match_CEL_LRG = 1–0
+| match_CEL_NEW = 
+| match_CEL_PLK = 
+| match_CEL_REN = 
+| match_CEL_TRO = 
+
+| match_CLY_ALB = 3–1
+| match_CLY_AUC = 
+| match_CLY_BEI = 2–0
+| match_CLY_CAL = 4–2
+| match_CLY_CEL = 2–3
+| match_CLY_CMB = 
+| match_CLY_CMN = 3–0
+| match_CLY_DAL = 
+| match_CLY_GRE = 7–1
+| match_CLY_JOB = 
+| match_CLY_KWN = 
+| match_CLY_LRG = 4–0
+| match_CLY_NEW = 4–2
+| match_CLY_PLK = 2–2
+| match_CLY_REN = 
+| match_CLY_TRO = 3–2
+
+| match_CMB_ALB = 
+| match_CMB_AUC = 
+| match_CMB_BEI = 
+| match_CMB_CAL = 
+| match_CMB_CEL = 0–2
+| match_CMB_CLY = 
+| match_CMB_CMN = 2–2
+| match_CMB_DAL = 2–2
+| match_CMB_GRE = 3–2
+| match_CMB_JOB = 4–4
+| match_CMB_KWN = 2–4
+| match_CMB_LRG = 
+| match_CMB_NEW = 5–2
+| match_CMB_PLK = 1–1
+| match_CMB_REN = 2–2
+| match_CMB_TRO = 
+
+| match_CMN_ALB = 1–0
+| match_CMN_AUC = 
+| match_CMN_BEI = 2–0
+| match_CMN_CAL = 
+| match_CMN_CEL = 
+| match_CMN_CLY = 
+| match_CMN_CMB = 
+| match_CMN_DAL = 1–1
+| match_CMN_GRE = 4–1
+| match_CMN_JOB = 
+| match_CMN_KWN = 
+| match_CMN_LRG = 1–1
+| match_CMN_NEW = 5–0
+| match_CMN_PLK = 1–3
+| match_CMN_REN = 1–2
+| match_CMN_TRO = 4–0
+
+| match_DAL_ALB = 0–2
+| match_DAL_AUC = 
+| match_DAL_BEI = 
+| match_DAL_CAL = 
+| match_DAL_CEL = 1–5
+| match_DAL_CLY = 2–8
+| match_DAL_CMB = 
+| match_DAL_CMN = 1–6
+| match_DAL_GRE = 1–5
+| match_DAL_JOB = 
+| match_DAL_KWN = 
+| match_DAL_LRG = 
+| match_DAL_NEW = 
+| match_DAL_PLK = 0–2
+| match_DAL_REN = 
+| match_DAL_TRO = 
+
+| match_GRE_ALB = 1–1
+| match_GRE_AUC = 0–2
+| match_GRE_BEI = 
+| match_GRE_CAL = 2–3
+| match_GRE_CEL = 3–1
+| match_GRE_CLY = 
+| match_GRE_CMB = 3–3
+| match_GRE_CMN = 
+| match_GRE_DAL = 2–0
+| match_GRE_JOB = 2–2
+| match_GRE_KWN = 1–5
+| match_GRE_LRG = 
+| match_GRE_NEW = 3–0
+| match_GRE_PLK = 2–3
+| match_GRE_REN = 
+| match_GRE_TRO = 
+
+| match_JOB_ALB = 2–2
+| match_JOB_AUC = 2–1
+| match_JOB_BEI = 
+| match_JOB_CAL = 
+| match_JOB_CEL = 
+| match_JOB_CLY = 1–3
+| match_JOB_CMB = 2–3
+| match_JOB_CMN = 
+| match_JOB_DAL = 4–0
+| match_JOB_GRE = 
+| match_JOB_KWN = 
+| match_JOB_LRG = 
+| match_JOB_NEW = 3–2
+| match_JOB_PLK = 
+| match_JOB_REN = 3–2
+| match_JOB_TRO = 2–0
+
+| match_KWN_ALB = 3–1
+| match_KWN_AUC = 3–0
+| match_KWN_BEI = 1–2
+| match_KWN_CAL = 
+| match_KWN_CEL = 4–0
+| match_KWN_CLY = 
+| match_KWN_CMB = 
+| match_KWN_CMN = 2–2
+| match_KWN_DAL = 4–0
+| match_KWN_GRE = 
+| match_KWN_JOB = 3–0
+| match_KWN_LRG = 2–0
+| match_KWN_NEW = 
+| match_KWN_PLK = 
+| match_KWN_REN = 
+| match_KWN_TRO = 
+
+| match_LRG_ALB = 
+| match_LRG_AUC = 3–0
+| match_LRG_BEI = 
+| match_LRG_CAL = 1–0
+| match_LRG_CEL = 
+| match_LRG_CLY = 0–2
+| match_LRG_CMB = 2–0
+| match_LRG_CMN = 2–1 |match_LRG_CMN_note=Match played at Billy Gilmour Stadium, [[Ardrossan]], due to a curfew on the use of floodlights at [[Barrfields]].<ref name="Largs floodlights">{{cite news|first=Calum|last=Corral|url=https://www.largsandmillportnews.com/sport/26640534.largs-thistle-move-two-fixtures-billy-gilmour-stadium/|title=Largs Thistle move two fixtures to Billy Gilmour stadium|work=Largs and Millport Weekly News|publisher=[[Newsquest]]|date=15 October 2026|accessdate=7 November 2026|archiveurl=https://web.archive.org/web/20261016071405/https://www.largsandmillportnews.com/sport/26640534.largs-thistle-move-two-fixtures-billy-gilmour-stadium/|archivedate=16 October 2026}}</ref>
+| match_LRG_DAL = 1–0
+| match_LRG_GRE = 3–2
+| match_LRG_JOB = 1–0
+| match_LRG_KWN = 
+| match_LRG_NEW = 2–0
+| match_LRG_PLK = 1–3 |match_LRG_PLK_note=Match played at Billy Gilmour Stadium, [[Ardrossan]], due to a curfew on the use of floodlights at [[Barrfields]].<ref name="Largs floodlights"/>
+| match_LRG_REN = 
+| match_LRG_TRO = 
+
+| match_NEW_ALB = 
+| match_NEW_AUC = 0–9
+| match_NEW_BEI = 3–1
+| match_NEW_CAL = 
+| match_NEW_CEL = 4–0
+| match_NEW_CLY = 
+| match_NEW_CMB = 
+| match_NEW_CMN = 
+| match_NEW_DAL = 2–1
+| match_NEW_GRE = 
+| match_NEW_JOB = 
+| match_NEW_KWN = 1–3
+| match_NEW_LRG = 
+| match_NEW_PLK = 2–2
+| match_NEW_REN = 0–3
+| match_NEW_TRO = 1–5
+
+| match_PLK_ALB = 5–1
+| match_PLK_AUC = 
+| match_PLK_BEI = 2–1
+| match_PLK_CAL = 1–2
+| match_PLK_CEL = 
+| match_PLK_CLY = 
+| match_PLK_CMB = 
+| match_PLK_CMN = 
+| match_PLK_DAL = 
+| match_PLK_GRE = 3–3
+| match_PLK_JOB = 3–1
+| match_PLK_KWN = 4–3
+| match_PLK_LRG = 
+| match_PLK_NEW = 
+| match_PLK_REN = 1–3
+| match_PLK_TRO = 2–0
+
+| match_REN_ALB = 
+| match_REN_AUC = 
+| match_REN_BEI = 3–0
+| match_REN_CAL = 1–3
+| match_REN_CEL = 3–5
+| match_REN_CLY = 1–5
+| match_REN_CMB = 
+| match_REN_CMN = 
+| match_REN_DAL = 
+| match_REN_GRE = 6–1
+| match_REN_JOB = 
+| match_REN_KWN = 2–4
+| match_REN_LRG = 0–3
+| match_REN_NEW = 
+| match_REN_PLK = 1–4
+| match_REN_TRO = 4–5
+
+| match_TRO_ALB = 
+| match_TRO_AUC = 
+| match_TRO_BEI = 
+| match_TRO_CAL = 
+| match_TRO_CEL = 
+| match_TRO_CLY = 
+| match_TRO_CMB = 1–3
+| match_TRO_CMN = 
+| match_TRO_DAL = 2–0
+| match_TRO_GRE = 4–1
+| match_TRO_JOB = 1–2
+| match_TRO_KWN = 2–4
+| match_TRO_LRG = 1–2
+| match_TRO_NEW = 4–0
+| match_TRO_PLK = 
+| match_TRO_REN = 2–0
+
+<!-- Other parameters -->
+| solid_cell = grey
+}}

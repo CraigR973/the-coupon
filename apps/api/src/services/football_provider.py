@@ -162,10 +162,23 @@ class TableRow(BaseModel):
     #: Kept as published; the form The Coupon shows is derived from ``matches``
     #: instead, so a team with no table entry still gets one.
     form: str = ""
+    #: Which part of the league this is, when it is played in several at once and places
+    #: repeat: the Lowland League's East and West. Empty everywhere else. Batch 277.
+    section: str = ""
 
     @property
     def goal_difference(self) -> int:
         return self.goals_for - self.goals_against
+
+
+class TableSource(BaseModel):
+    """Whom a table is credited to, because its licence asks for that. Batch 277."""
+
+    name: str
+    #: The page it was read from.
+    url: str
+    licence: str
+    licence_url: str
 
 
 class LeagueTable(BaseModel):
@@ -174,6 +187,8 @@ class LeagueTable(BaseModel):
     competition: CompetitionKey
     season: int
     rows: list[TableRow]
+    #: ``None`` for a source that asks for no credit.
+    source: TableSource | None = None
 
 
 class MatchResult(BaseModel):

@@ -34,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.models.match import Match
 from src.models.team import Team, TeamAlias
 from src.services.football_provider import MatchResult, TeamRef
-from src.services.team_matching import best_match, normalise_name
+from src.services.team_matching import closest_clubs, normalise_name
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
@@ -160,17 +160,10 @@ async def _recognise(
     # A club that already has an id, or a name in this read, is nobody else.
     taken = set(links.values()) | {team.id for team in found.values()}
     pool = [team for team in teams.values() if team.competition_id == slug and team.id not in taken]
-    close = [
-        (score, key, team)
-        for key, ref in refs.items()
-        if key not in found
-        for team, score in [best_match(normalise_name(ref.name), pool, quiet=True)]
-        if team is not None
-    ]
-    for _, key, team in sorted(close, key=lambda item: (-item[0], item[1])):
-        if team.id not in taken:
-            found[key] = team
-            taken.add(team.id)
+    unknown = {key: [normalise_name(ref.name)] for key, ref in refs.items() if key not in found}
+    close = closest_clubs(unknown, pool)
+    found |= close
+    taken |= {team.id for team in close.values()}
 
     while hits := [hit for result in results if (hit := _by_fixture(result, found, stored, taken))]:
         for key, team_id in hits:

@@ -27,7 +27,7 @@ from apscheduler.schedulers.asyncio import (  # type: ignore[import-untyped,unus
 )
 from sqlalchemy import and_, delete, or_, text
 
-from src.config import settings
+from src.config import FootballDataProviderName, FootballTablesProviderName, settings
 from src.database import AsyncSessionLocal
 from src.models.gameweek import GameweekStatus
 from src.models.league import League
@@ -67,6 +67,7 @@ from src.services.notification_triggers import (
     notify_football_provider_recovered,
     notify_football_provider_trouble,
     notify_picks_open,
+    notify_tables_overdue,
     record_prepared_fanout,
     send_pick_reminders,
 )
@@ -75,12 +76,14 @@ from src.services.odds_session import odds_session
 from src.services.odds_warm import warm_round
 from src.services.payment_notices import prepare_payment_notices
 from src.services.provider_budget import ProviderBudget, provider_category
+from src.services.published_tables import OVERDUE, overdue_tables, sync_published_tables
 from src.services.scoring import (
     settle_gameweeks_via_provider,
     standings,
 )
 from src.services.two_game_discovery import DiscoveryWorker
 from src.services.weekly_fees import bill_all
+from src.services.wikipedia_tables import WikipediaTables
 
 #: How long a dead refresh token is kept before ``run_prune_refresh_tokens`` removes it.
 #: Long enough that a revoked row still serves as evidence for reuse detection in
@@ -898,6 +901,56 @@ async def run_settle_gameweeks() -> bool:
         return False
 
 
+async def _renew_league_tables() -> bool:
+    """Take today's league tables from Wikipedia, and say so when one is being left behind.
+
+    Batch 277, ADR 0010. The second half of :func:`run_sync_football_data`, because a table is
+    only taken when it agrees with the results that job has just read. Each half commits on its
+    own, so neither undoes the other. A table that is refused keeps its last good version, and
+    the run still passes unless every one of them was refused, like the results sweep.
+
+    The check for tables that have stopped being renewed runs even when Wikipedia could not be
+    read, because that is one of the ways they stop.
+    """
+    if FootballTablesProviderName.none is settings.football_tables_provider:
+        return True
+    if FootballDataProviderName.none is settings.football_data_provider:
+        log.warning("league tables skipped: no results are being read to check them against")
+        return True
+    season, today = season_or_default(settings.football_season), _uk_today()
+    renewed = False
+    reader = WikipediaTables()
+    try:
+        async with AsyncSessionLocal() as session:
+            sweep = await sync_published_tables(
+                session,
+                reader,
+                season=season,
+                since=today - timedelta(days=settings.football_results_lookback_days),
+            )
+            await session.commit()
+        renewed = not sweep.carried_nothing
+        log.info(
+            "league tables renewed" if renewed else "league tables: none could be taken",
+            taken=len(sweep.taken),
+            not_started=sweep.not_started,
+            refused=sweep.refused,
+        )
+    except Exception:
+        log.exception("league table sync failed")
+    finally:
+        await reader.close()
+    try:
+        async with AsyncSessionLocal() as session:
+            overdue = await overdue_tables(session, season=season, since=today)
+            await notify_tables_overdue(session, overdue, after=OVERDUE)
+            await session.commit()
+    except Exception:
+        log.exception("league table alert failed")
+        return False
+    return renewed
+
+
 async def run_sync_football_data() -> bool:
     """Top up league tables, results and form for the competitions on the card.
 
@@ -925,7 +978,18 @@ async def run_sync_football_data() -> bool:
     The sweep's own tolerance is untouched. One division the provider dropped must not
     cost the other twenty-nine their tables, and it still does not — the verdict is the
     caller's job, not the sweep's.
+
+    Batch 277: then the league tables, when they come from somewhere else
+    (:func:`_renew_league_tables`). They are tried whatever became of the results, because a
+    table can be checked against results up to a week old.
     """
+    results = await _sync_football_results()
+    tables = await _renew_league_tables()
+    return results and tables
+
+
+async def _sync_football_results() -> bool:
+    """Everything the configured football-data source itself has: the first half of the job."""
     try:
         provider = await football_session.acquire()
         if provider is None:

@@ -35,7 +35,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from src.auth import create_access_token, hash_pin
-from src.config import settings
+from src.config import FootballDataProviderName, settings
 from src.database import AsyncSessionLocal
 from src.main import app
 from src.models.fixture import Fixture
@@ -406,6 +406,17 @@ def test_only_the_jobs_that_reach_odds_api_declare_a_cost() -> None:
     assert costs["open"] == costs["lock"] == costs["remind"] == 0
     assert costs["refresh-slate"] == REQUESTS_PER_SLATE_WALK
     assert costs["discover-fixtures"] >= REQUESTS_PER_SLATE_WALK
+
+
+def test_syncing_football_from_the_odds_provider_is_charged_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Batch 273 made it one request for each competition, out of what members' prices use."""
+    monkeypatch.setattr(settings, "football_data_provider", FootballDataProviderName.oddsapi)
+    job = job_by_key("sync-football")
+    assert job is not None
+    assert job.provider_requests == settings.football_competitions_per_run
+    assert job.spends_budget
 
 
 def test_a_job_that_walks_the_card_twice_is_charged_twice() -> None:

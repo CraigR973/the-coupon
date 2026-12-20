@@ -28,7 +28,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import structlog
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Date, cast, func, or_, select
+from sqlalchemy import ColumnElement, Date, cast, delete, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -46,6 +46,7 @@ from src.services.football_provider import (
     LeagueTable,
     MatchResult,
     MatchState,
+    TableSource,
     TeamRef,
     current_season,
     form_result,
@@ -136,6 +137,9 @@ class TableEntry(BaseModel):
     form: str
     #: Most recent **first** — the order it is trimmed in. See :func:`league_tables`.
     recent: list[FormMatch] = []
+    #: ``"East"`` or ``"West"`` in a league played in two halves, where places repeat; empty
+    #: everywhere else. Batch 277.
+    section: str = ""
 
 
 class CompetitionTable(BaseModel):
@@ -145,7 +149,10 @@ class CompetitionTable(BaseModel):
     #: When this table was last ingested — shown as "as of", because a stored table is
     #: only as current as the last run.
     updated_at: UtcDatetime | None
+    #: One section after another, in position order within each.
     rows: list[TableEntry]
+    #: Whom the screen credits it to, when the source's licence asks for that. Batch 277.
+    source: TableSource | None = None
 
 
 class ResultEntry(BaseModel):
@@ -303,7 +310,7 @@ async def pooled_competitions(
         )
     )
     last_synced: dict[str, datetime] = {row[0]: row[1] for row in freshness.all() if row[1]}
-    last_synced |= await _results_read_at(db, [slug for slug, _ in rows])
+    last_synced |= await results_read_at(db, [slug for slug, _ in rows])
     never = datetime.min
     return [
         CompetitionKey(slug=slug, name=name)
@@ -317,7 +324,7 @@ async def pooled_competitions(
 _RESULTS_READ = "football-results:v1:"
 
 
-async def _results_read_at(db: AsyncSession, slugs: Iterable[str]) -> dict[str, datetime]:
+async def results_read_at(db: AsyncSession, slugs: Iterable[str]) -> dict[str, datetime]:
     """When each competition's results were last read, for those with a record of it."""
     rows = await db.execute(
         select(ProviderSnapshot.key, ProviderSnapshot.observed_at).where(
@@ -408,6 +415,37 @@ async def upsert_teams(
     return by_id
 
 
+#: In ``provider_snapshots``, one row per table that has something to say about itself: whom
+#: it is credited to, and which section each club is in. Batch 277.
+_TABLE_NOTE = "football-table:v1:"
+
+
+async def _note_table(db: AsyncSession, table: LeagueTable, sections: Mapping[str, str]) -> None:
+    """Keep a table's credit and sections beside it, or drop the ones the last table left."""
+    key = f"{_TABLE_NOTE}{table.season}:{table.competition.slug}"
+    if table.source is None and not sections:
+        await db.execute(delete(ProviderSnapshot).where(ProviderSnapshot.key == key))
+        return
+    statement = insert(ProviderSnapshot).values(
+        key=key,
+        payload={
+            "source": table.source.model_dump() if table.source is not None else None,
+            "sections": dict(sections),
+        },
+        observed_at=_naive_utc(datetime.now(UTC)),
+        expires_at=datetime.max,
+    )
+    await db.execute(
+        statement.on_conflict_do_update(
+            index_elements=["key"],
+            set_={
+                "payload": statement.excluded.payload,
+                "observed_at": statement.excluded.observed_at,
+            },
+        )
+    )
+
+
 async def sync_table(db: AsyncSession, table: LeagueTable) -> int:
     """Replace one competition-season's stored table with the published one.
 
@@ -436,10 +474,13 @@ async def sync_table(db: AsyncSession, table: LeagueTable) -> int:
     by_team: dict[uuid.UUID, Standing] = {row.team_id: row for row in existing.scalars().all()}
 
     kept: set[uuid.UUID] = set()
+    sections: dict[str, str] = {}
     for row in table.rows:
         team = teams.get(row.team.provider_team_id)
         if team is None:
             continue
+        if row.section:
+            sections[str(team.id)] = row.section
         standing = by_team.get(team.id)
         if standing is None:
             standing = Standing(
@@ -465,6 +506,7 @@ async def sync_table(db: AsyncSession, table: LeagueTable) -> int:
         if team_id not in kept:
             await db.delete(standing)
     await db.flush()
+    await _note_table(db, table, sections)
     return len(kept)
 
 
@@ -618,7 +660,7 @@ async def _odds_source_since(
         .group_by(Match.competition_id)
     )
     known_to: dict[str, datetime] = {slug: kickoff for slug, kickoff in newest.all()}
-    known_to |= await _results_read_at(db, slugs)
+    known_to |= await results_read_at(db, slugs)
     usual = day - timedelta(days=lookback_days)
     furthest = min(usual, day - timedelta(days=FIRST_READ_DAYS))
     return {
@@ -654,7 +696,9 @@ async def sync_football_data(
     attempted, so total failure is distinguishable from an empty card. See
     :class:`FootballSweep`. ``competition_spacing_seconds`` spaces the scheduled sweep
     below API-Football's 10-requests/minute cap; it is injected so tests can assert the
-    cadence without waiting.
+    cadence without waiting. The odds source is never made to wait (Batch 277): its limits
+    are by the hour and the day, and the gaps only held a run, and an admin who pressed for
+    one, for six minutes.
 
     A refusal is not one competition's failure (Batch 273). The rest would be refused too,
     each at the price of a request, so the run stops there and keeps what it has; what it
@@ -699,7 +743,8 @@ async def sync_football_data(
             break
         except Exception:
             log.exception("football data sync failed", competition_id=competition.slug)
-        if competition_spacing_seconds > 0 and attempted < len(targets):
+        waits = competition_spacing_seconds > 0 and not provider.is_odds_source
+        if waits and attempted < len(targets):
             await sleeper(competition_spacing_seconds)
     await _record_results_read(db, reports)
     return FootballSweep(attempted=attempted, reports=reports)
@@ -772,24 +817,30 @@ async def league_tables(
     worse than no disclosure. The stored string is still the fallback for a club we hold
     a table line but no matches for — a run of pips with nothing behind them, which the
     client renders inert.
+
+    A table's credit and sections (:func:`_note_table`) come in the same statement.
     """
     slugs = [competition.slug for competition in competitions]
     if not slugs:
         return []
     result = await db.execute(
-        select(Standing, Team.name)
+        select(Standing, Team.name, ProviderSnapshot.payload)
         .join(Team, Team.id == Standing.team_id)
+        .outerjoin(
+            ProviderSnapshot,
+            ProviderSnapshot.key == literal(f"{_TABLE_NOTE}{season}:") + Standing.competition_id,
+        )
         .where(Standing.competition_id.in_(slugs), Standing.season == season)
         .order_by(Standing.competition_id, Standing.position)
     )
     rows = result.all()
     form_by_team = await team_form(
-        db, [standing.team_id for standing, _ in rows], limit=form_matches
+        db, [standing.team_id for standing, _, _ in rows], limit=form_matches
     )
 
     names = {competition.slug: competition.name for competition in competitions}
     tables: dict[str, CompetitionTable] = {}
-    for standing, team_name in rows:
+    for standing, team_name, note in rows:
         table = tables.get(standing.competition_id)
         if table is None:
             table = CompetitionTable(
@@ -798,6 +849,7 @@ async def league_tables(
                 season=season,
                 updated_at=standing.updated_at,
                 rows=[],
+                source=note["source"] if note else None,
             )
             tables[standing.competition_id] = table
         newest = table.updated_at
@@ -819,8 +871,11 @@ async def league_tables(
                 points=standing.points,
                 form=form_string(recent) or standing.form,
                 recent=recent,
+                section=note["sections"].get(str(standing.team_id), "") if note else "",
             )
         )
+    for table in tables.values():
+        table.rows.sort(key=lambda row: (row.section, row.position))
     return [tables[slug] for slug in slugs if slug in tables]
 
 
@@ -1165,7 +1220,7 @@ async def fixture_context(
             if _is_cup(competition_id):
                 division = standing.competition_id if standing is not None else team.competition_id
             judged[competition_id, team.id] = (standing, division)
-    read_at = await _results_read_at(db, {division for _, division in judged.values()})
+    read_at = await results_read_at(db, {division for _, division in judged.values()})
 
     def context_for(competition_id: str, name: str) -> TeamContext | None:
         team = resolved.get(competition_id, {}).get(name)

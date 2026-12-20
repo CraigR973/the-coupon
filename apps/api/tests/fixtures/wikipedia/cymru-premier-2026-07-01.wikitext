@@ -1,0 +1,142 @@
+<!-- Cut to its tables from "2025–26 Cymru Premier" on Wikipedia, as it stood on 1 Jul 2026, by its contributors. CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/ -->
+==League table==
+{{#invoke:Sports table|main|style=WDL
+|section=Regular season
+|source=[https://www.cymrufootball.wales/cymru-premier/table/ Cymru Premier]
+
+<!--Update team positions here-->
+|team_order=TNS, CQN, PEN, CFT, BAR, CBY, CMU, BFL, HAV, BAL, FTU, LLT
+
+<!--Head-to-head-->
+
+<!-- Update team qualifications here (defined below)-->
+|result1=CHA |result2=CHA |result3=CHA |result4=CHA |result5=CHA |result6=CHA |result7=PLA |result8=PLA |result9=PLA |result10=PLA |result11=PLA |result12=PLA
+
+<!--Update team results here and then (if needed) positions above. Don't forget to update the date (update parameter)-->
+|update=complete
+|win_BAL=6 |draw_BAL=5 |loss_BAL=11|gf_BAL=19|ga_BAL=30<!--Bala Town-->
+|win_BAR=7 |draw_BAR=9 |loss_BAR=6 |gf_BAR=33|ga_BAR=25<!--Barry Town United-->
+|win_BFL=6 |draw_BFL=7 |loss_BFL=9 |gf_BFL=32|ga_BFL=40<!--Briton Ferry Llansawel-->
+|win_CFT=9 |draw_CFT=7 |loss_CFT=6 |gf_CFT=44|ga_CFT=32<!--Caernarfon Town-->
+|win_CMU=6 |draw_CMU=10|loss_CMU=6 |gf_CMU=33|ga_CMU=36<!--Cardiff Metropolitan University-->
+|win_CBY=8 |draw_CBY=6 |loss_CBY=8 |gf_CBY=29|ga_CBY=25<!--Colwyn Bay-->
+|win_CQN=14|draw_CQN=5 |loss_CQN=3 |gf_CQN=48|ga_CQN=25<!--Connah's Quay Nomads-->
+|win_FTU=5 |draw_FTU=6 |loss_FTU=11|gf_FTU=34|ga_FTU=48<!--Flint Town United-->
+|win_HAV=6 |draw_HAV=6 |loss_HAV=10|gf_HAV=30|ga_HAV=39<!--Haverfordwest County-->
+|win_LLT=2 |draw_LLT=2 |loss_LLT=18|gf_LLT=12|ga_LLT=59<!--Llanelli Town-->
+|win_PEN=11|draw_PEN=5 |loss_PEN=6 |gf_PEN=36|ga_PEN=31<!--Penybont-->
+|win_TNS=17|draw_TNS=2 |loss_TNS=3 |gf_TNS=59|ga_TNS=19<!--The New Saints-->
+
+<!--Team definitions (wikilinks in table)-->
+|name_BAL=[[Bala Town F.C.|Bala Town]]
+|name_BAR=[[Barry Town United F.C.|Barry Town United]]
+|name_BFL=[[Briton Ferry Llansawel A.F.C.|Briton Ferry Llansawel]]
+|name_CFT=[[Caernarfon Town F.C.|Caernarfon Town]]
+|name_CMU=[[Cardiff Metropolitan University F.C.|Cardiff Metropolitan University]]
+|name_CBY=[[Colwyn Bay F.C.|Colwyn Bay]]
+|name_CQN=[[Connah's Quay Nomads F.C.|Connah's Quay Nomads]]
+|name_FTU=[[Flint Town United F.C.|Flint Town United]]
+|name_HAV=[[Haverfordwest County A.F.C.|Haverfordwest County]]
+|name_LLT=[[Llanelli Town A.F.C.|Llanelli Town]]
+|name_PEN=[[Penybont F.C.|Penybont]]
+|name_TNS=[[The New Saints F.C.|The New Saints]]
+
+<!--Table settings and rules-->
+|show_limit=5
+|class_rules=1) Points; 2) Goal difference; 3) Goals scored; 4) Head-to-head goal difference; 5) Head-to-head goals scored; 6) Head-to-head away goals scored; 7) Matches won; 8) Away matches won.
+
+<!--Qualification and relegation column definitions-->
+|res_col_header=Q
+|col_CHA=green1 |text_CHA=Qualification for the {{nowrap|[[#Championship Conference|Championship Conference]]}}
+|col_PLA=red1 |text_PLA=Qualification for the {{nowrap|[[#Play-Off Conference|Play-Off Conference]]}}
+}}
+
+{{#invoke:Sports table|main|style=WDL
+|source=[https://www.cymrufootball.wales/cymru-premier/table/ Cymru Premier]
+
+<!--Update team positions here-->
+|team_order=TNS, CQN, BAR, CFT, CBY, PEN
+
+<!--Head-to-head-->
+
+<!-- Update team qualifications here (defined below)-->
+|result1=CL1Q |result2=ECL1Q |result3=EUPO |result4=ECL1Qcup |result5=EUPO |result6=EUPO
+
+<!--Update team results here and then (if needed) positions above. Don't forget to update the date (update parameter)-->
+|update=complete
+|win_BAR=12|draw_BAR=10|loss_BAR=10|gf_BAR=43|ga_BAR=33<!--Barry Town United-->
+|win_CFT=12|draw_CFT=9 |loss_CFT=11|gf_CFT=56|ga_CFT=47<!--Caernarfon Town-->
+|win_CBY=12|draw_CBY=9 |loss_CBY=11|gf_CBY=41|ga_CBY=37<!--Colwyn Bay-->
+|win_CQN=16|draw_CQN=10|loss_CQN=6 |gf_CQN=61|ga_CQN=38<!--Connah's Quay Nomads-->
+|win_PEN=11|draw_PEN=8 |loss_PEN=13|gf_PEN=39|ga_PEN=49<!--Penybont-->
+|win_TNS=26|draw_TNS=2 |loss_TNS=4 |gf_TNS=81|ga_TNS=25<!--The New Saints-->
+
+<!--Status-->
+|status_PEN=O
+|status_TNS=C
+
+<!--Team definitions (wikilinks in table)-->
+|name_BAR=[[Barry Town United F.C.|Barry Town United]]
+|name_CFT=[[Caernarfon Town F.C.|Caernarfon Town]]
+|name_CBY=[[Colwyn Bay F.C.|Colwyn Bay]]
+|name_CQN=[[Connah's Quay Nomads F.C.|Connah's Quay Nomads]]
+|name_PEN=[[Penybont F.C.|Penybont]]
+|name_TNS=[[The New Saints F.C.|The New Saints]]
+
+<!--Table settings and rules-->
+|show_limit=5
+|class_rules=1) Points; 2) Goal difference; 3) Goals scored; 4) Head-to-head goal difference; 5) Head-to-head goals scored; 6) Head-to-head away goals scored; 7) Matches won; 8) Away matches won.
+
+<!--Qualification and relegation column definitions-->
+|res_col_header=Q
+|col_CL1Q=green1 |text_CL1Q={{nowrap|Qualification for the [[2026–27 UEFA Champions League#First qualifying round|Champions League first qualifying round]]}}
+|col_ECL1Q=yellow1 |text_ECL1Q={{nowrap|Qualification for the [[2026–27 UEFA Conference League#First qualifying round|Conference League first qualifying round]]}}
+|col_ECL1Qcup=yellow1 |text_ECL1Qcup={{nowrap|Qualification for the [[2026–27 UEFA Conference League#First qualifying round|Conference League first qualifying round]]}}
+|col_EUPO=yellow2 |text_EUPO={{nowrap|Qualification for the Conference League first qualifying round [[#Conference League play-off|play-off]]}}
+
+<!--Qualification notes-->
+|note_res_ECL1Qcup=Caernarfon Town qualified for the Conference League first qualifying round as the [[2025–26 Welsh Cup]] winners.
+}}
+
+{{#invoke:Sports table|main|style=WDL
+|highest_pos=7
+|source=[https://www.cymrufootball.wales/cymru-premier/table/ Cymru Premier]
+
+<!--Update team positions here-->
+|team7=HAV |team8=BFL |team9=CMU |team10=FTU |team11=BAL |team12=LLT
+
+<!--Head-to-head-->
+
+<!-- Update team qualifications here (defined below)-->
+|result7=EUPO |result11=REL |result12=REL
+
+<!--Update team results here and then (if needed) positions above. Don't forget to update the date (update parameter)-->
+|update=complete
+|win_BAL=8 |draw_BAL=8 |loss_BAL=16|gf_BAL=33|ga_BAL=45<!--Bala Town-->
+|win_BFL=12|draw_BFL=9 |loss_BFL=11|gf_BFL=46|ga_BFL=47<!--Briton Ferry Llansawel-->
+|win_CMU=8 |draw_CMU=14|loss_CMU=10|gf_CMU=43|ga_CMU=51<!--Cardiff Metropolitan University-->
+|win_FTU=8 |draw_FTU=11|loss_FTU=13|gf_FTU=48|ga_FTU=59<!--Flint Town United-->
+|win_HAV=14|draw_HAV=6 |loss_HAV=12|gf_HAV=48|ga_HAV=43<!--Haverfordwest County-->
+|win_LLT=3 |draw_LLT=4 |loss_LLT=25|gf_LLT=17|ga_LLT=82<!--Llanelli Town-->
+
+<!--Status-->
+|status_BAL=R
+|status_LLT=R
+
+<!--Team definitions (wikilinks in table)-->
+|name_BAL=[[Bala Town F.C.|Bala Town]]
+|name_BFL=[[Briton Ferry Llansawel A.F.C.|Briton Ferry Llansawel]]
+|name_CMU=[[Cardiff Metropolitan University F.C.|Cardiff Metropolitan University]]
+|name_FTU=[[Flint Town United F.C.|Flint Town United]]
+|name_HAV=[[Haverfordwest County A.F.C.|Haverfordwest County]]
+|name_LLT=[[Llanelli Town A.F.C.|Llanelli Town]]
+
+<!--Table settings and rules-->
+|show_limit=5
+|class_rules=1) Points; 2) Goal difference; 3) Goals scored; 4) Head-to-head goal difference; 5) Head-to-head goals scored; 6) Head-to-head away goals scored; 7) Matches won; 8) Away matches won.
+
+<!--Qualification and relegation column definitions-->
+|res_col_header=QR
+|col_EUPO=yellow3 |text_EUPO={{nowrap|Qualification for the Conference League first qualifying round [[#Conference League play-off|play-off]]}}
+|col_REL=red1 |text_REL=Relegation to the [[2026–27 Cymru North|Cymru North]] or [[2026–27 Cymru South|Cymru South]]
+}}

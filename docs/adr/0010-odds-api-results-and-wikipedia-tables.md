@@ -38,8 +38,22 @@ ADR 0007 rejected Wikipedia for the cost of parsing its HTML. That cost is gone 
 ## Decision
 
 - **Results and form** come from odds-api.io's past results: `FOOTBALL_DATA_PROVIDER=oddsapi`.
-- **Tables** come from Wikipedia, as published, deductions included.
-- Both are read once a day by the 06:30 sync. No request path reaches either.
+- **Tables** come from Wikipedia, as published, deductions included:
+  `FOOTBALL_TABLES_PROVIDER=wikipedia`. They are read straight after the results, because the
+  results are what a table is checked against. With results switched off, so are tables.
+- Both are read once a day by the 06:30 sync. No member's request reaches either.
+
+```text
+06:30 every day
+  1. odds-api.io, past results (about 30 shared requests)
+       -> matches ................ last five on the cards
+  2. Wikipedia, 18 pages (1 free request)
+       -> do they agree with our matches?
+            yes, or 3 scores at most put right
+              -> standings ....... position on the cards, Tables screen with its credit
+            no
+              -> the last good table stays; one admin push after 3 days
+```
 
 ## What follows from using the odds source
 
@@ -60,12 +74,39 @@ ADR 0007 rejected Wikipedia for the cost of parsing its HTML. That cost is gone 
 
 ## What follows from using Wikipedia
 
-- **Anybody can edit it.** A table is accepted only when it agrees with the results we hold;
-  otherwise the last good one stays. Batch 276's 7-day rule hides a position if that lasts.
+- **Anybody can edit it, so a table is taken only when it agrees with the results we hold.**
+  Refusing every page with a fault in it was the first rule, and the history ruled it out: from
+  14 Nov to 19 Dec Serie A's page had a wrong score for Juventus 4-0 Venezia on 27 of 36 mornings.
+  So the pages that list every score are corrected: our result replaces one that differs, and a
+  score for a match that has not kicked off is dropped, then the table is worked out again by the
+  page's own rules. More than 3 of those and the page is refused. Where the figures are typed in
+  there is no single match to correct, so they must add up, follow their own order and differ from
+  ours for no more than 2 clubs. A score the page has a note on is left alone: that is how a match
+  the league decided is shown. Either way every club must be known, none may be missing, and no
+  result older than 4 days may be.
+- **A refused table leaves the last good one, under its own date.** Batch 276's 7-day rule takes
+  its positions off the cards if that lasts. The admins get one push after 3 days, once for each
+  table until it is renewed.
+- **Nothing on a page is shown as written.** Clubs keep the names we store, and the Lowland
+  League's two halves are called East and West by us.
 - **The credit line is a condition of the licence** (CC BY-SA 4.0). Every table carries it and the
-  Tables screen shows it.
+  Tables screen shows it. It is kept with the sections in `provider_snapshots`, so there is no
+  migration.
 - **Its API asks callers to say who they are.** The app names its own web address, never a person's
   email address.
+
+### What the check cannot see
+
+- A points deduction somebody made up. Our results say nothing about points taken away. The 18
+  pages had 3 deductions in five months, each explained on its page and two with a press report.
+- A match brought forward whose result we have not read: it looks unplayed, so its score waits
+  for ours. The results are read first, so this needs a morning when that read failed.
+- Next season there will be no fixtures stored in advance, as FotMob left for this one. A made-up
+  score for an unplayed match could show until it is played, and a new season's table appears once
+  every club has a result.
+- The Lowland League's matches before about 18 Sep 2026, which no source of ours has.
+- A club that withdraws stops its league's table, because we still hold its results. The push says
+  so.
 
 ## Consequences
 

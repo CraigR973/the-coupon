@@ -70,6 +70,19 @@ class FootballDataProviderName(StrEnum):
     none = "none"
 
 
+class FootballTablesProviderName(StrEnum):
+    """Where league tables come from when the football-data source has none (Batch 277).
+
+    ``wikipedia`` reads each division's page after the daily results and stores its table
+    once the two agree (ADR 0010). It needs no key. ``none``, the default, leaves whatever is
+    in ``standings`` alone. Neither does anything while ``football_data_provider`` is
+    ``none``, because a table is only taken when it can be checked against results.
+    """
+
+    wikipedia = "wikipedia"
+    none = "none"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -291,6 +304,7 @@ class Settings(BaseSettings):
     # starving its tail. `tests/test_football_data.py` asserts this against a counting
     # provider.
     football_data_provider: FootballDataProviderName = FootballDataProviderName.none
+    football_tables_provider: FootballTablesProviderName = FootballTablesProviderName.none
     football_api_key: str = ""
     football_api_base_url: str = "https://v3.football.api-sports.io"
     # Which season to ingest. `None` derives it from today (August-May, named by the
