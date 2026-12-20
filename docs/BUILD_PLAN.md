@@ -3286,8 +3286,8 @@ of the exact lines, asked once per batch before its gate.
   and sections on the Tables screen. No migration. **API and web: one `/ship-prod` with 273, scheduled by the owner before
   the close-out push.**
 
-- [ ] **Batch 278 — A cup tie settles on its score after 90 minutes** — found on 19 Dec 2026 in
-  273's test replies. **Owner decision, 20 Dec 2026, 15:07:46 UTC: yes, from now on; the pick
+- [x] **Batch 278 — A cup tie settles on its score after 90 minutes** ✅ 2026-12-20 — found on 19 Dec
+  2026 in 273's test replies. **Owner decision, 20 Dec 2026, 15:07:46 UTC: yes, from now on; the pick
   already paid stays paid.** Settlement reads the odds source's
   headline score, which includes extra time, while the price a member takes is for 90 minutes. The
   same reply carries the 90-minute score. Of the 26 picks ever made on cup ties, one was settled
@@ -3301,6 +3301,57 @@ of the exact lines, asked once per batch before its gate.
   - Nothing already settled changes. The 5 Dec pick keeps its 27 points.
 
   Scope boundary: the odds adapter's settlement verdict. **API-only: `/ship-prod` owed.**
+
+- [ ] **Batch 279 — A match the odds source lists twice counts once** — found on 20 Dec 2026 by
+  comparing every stored match before and after the first read in production. Cove Rangers v East
+  Kilbride was abandoned, then played on 15 Dec, and the source lists it under two ids. The second
+  listing found its row taken, fell to the clubs' next meeting still to be played and was written over
+  their fixture of 1 May. It was the only one of 1,339 matches. It counts twice in both clubs' last
+  five, and from 24 Dec it makes the League One table look out of date, so the table would be
+  refused for days at a time.
+
+  - Of two results for the same clubs, the same way round, within 36 hours, one is used: the one
+    already stored, otherwise the first listed. The log names the other.
+  - The 1 May fixture goes back in production from the copy taken on 19 Dec, after this has shipped:
+    the daily read covers 30 days and would write over it again before then. **Waits for the owner's
+    go.**
+
+  Scope boundary: joining results to stored matches. **API-only: `/ship-prod` owed**, in one release
+  with 278.
+
+- [ ] **Batch 280 — The rules screen describes the two games and the 90-minute rule** — found on
+  20 Dec 2026 while building 278. **Waits for the owner's go: the wording is for members.**
+  Settings → About & scoring rules still describes the one-pick game: one selection a week, first
+  come first served, the 14:30 lock. The sign-in screen says the same: "One pick. One coupon. Every
+  Saturday." 2-1 Hibs has played two games a week since 28 Nov. Nothing in the app tells a member
+  that extra time and penalties never count (Batch 278).
+
+  - A member of a two-game league reads how the Group pick and the Fantasy picks work, when each
+    locks, how Fantasy scores, and that a cup tie counts its score after 90 minutes. A member only
+    in leagues on the old format keeps today's text, with the 90-minute line.
+  - Admin → Results asks for the score after 90 minutes where it asks for the final score today: a
+    result typed in settles as typed.
+  - The sign-in screen describes the game 2-1 Hibs plays.
+
+  Scope boundary: words on three screens. **Web-only.**
+
+- [ ] **Batch 281 — A Lowland League club is one club in its league and in the cups** — found on
+  20 Dec 2026 by looking for clubs stored twice after the first read in production. The odds source
+  gives a Lowland club one id in the league and another in the Scottish Cup (Brechin City:
+  `10004039451067` and `2378`), and FotMob had filed these clubs under the cup. So 30 of the 33 have
+  two records. Today the last five of 13 of them leaves out a Scottish Cup match, mostly the 28 Nov
+  round. On a Scottish Cup card a Lowland club would show no position and no last five, although it
+  has both in its league: Brechin City, Cumbernauld Colts and Johnstone Burgh play in the fourth
+  round on 16 Jan.
+
+  - A club whose id is new is also looked for by its exact name in the country's other competitions,
+    never between a men's and a women's one (Falkirk and Montrose have both), and only when exactly
+    one club has that name.
+  - The two records become one: results, table line, names and ids move to the older record. Rehearsed
+    on a copy of production first, with the affected rows saved beforehand.
+
+  Scope boundary: recognising clubs, and joining two records of one club. No migration. **API-only:
+  `/ship-prod` owed. It changes stored data, so it waits for the owner's go.**
 
 - [ ] **Batch 274 — Football results by week, in the API** — owner decision 3: after the new
   source (273 and 277). `GET /api/v1/football/results` returns the 3 newest days with

@@ -11076,3 +11076,37 @@ https://github.com/CraigR973/the-coupon/actions/runs/50641792929 PASS for
   27 points already paid for 5 Dec stay.
 
 **Next:** the `/ship-prod` for 273 and 277 and the switch-on, then Batch 278.
+
+## Batch 278 — A cup tie settles on its score after 90 minutes
+**Commits:** `0fb4144` (implementation) · verified: `scripts/ci-local.sh` PASS (12 checks, 2,380
+backend, 1,673 frontend, 1 seeded journey, zero skips, tree `d4360d87`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/50648263510 PASS for
+`0fb4144b96f072f244f57451b8caad2cfab58417`
+
+### Key facts for future sessions
+- Both markets settle on `scores.periods.ft`, the score after 90 minutes, in either game and in
+  legacy rounds. The headline score, which includes extra time, is used only when a reply has no
+  `ft`; the log then warns if the match went to extra time. ADR 0002 carries the rule.
+- The first production read (20 Dec) covered 1,339 settled matches. All nine ties with extra time
+  carried `ft`, different from the headline in eight. No match without extra time had an `ft` that
+  differed, and 83 had none.
+- Settlement reads `/events/<id>`, which answered 404 for matches three days old, so no tie with
+  extra time has been seen there. Read one within two days of kick-off in the first cup round of
+  January, before the FA Cup third round if possible.
+- Nothing already settled changed. The owner kept the 27 points paid on 5 Dec. A result typed in by
+  an admin settles as typed, so a tie with extra time needs its score after 90 minutes.
+- The gate's first attempt failed 1 of 2,380: a new test read the log through structlog's own
+  capture, which sees nothing once an earlier test file has used that logger. It patches the
+  module's logger now.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- `/ship-prod` for this batch, in one release with Batch 279, on the owner's go.
+- Batch 279 (new row): the source lists a match twice, and the second listing was written over
+  another fixture in production. Found checking the release of 273 and 277.
+- Batch 280 (new row): the rules screen still describes the one-pick game, and nothing in the app
+  says that extra time never counts. Its wording is for members, so it waits for the owner.
+- Batch 281 (new row): 30 of the 33 Lowland clubs are stored twice, because the source's ids for the
+  league and the cups differ. It changes stored data, so it waits for the owner.
+
+**Next:** Batch 279.
