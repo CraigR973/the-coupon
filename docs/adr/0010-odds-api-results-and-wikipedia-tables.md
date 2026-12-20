@@ -70,7 +70,7 @@ ADR 0007 rejected Wikipedia for the cost of parsing its HTML. That cost is gone 
   matches that only this source knows are stored under its ids with an `oa:` prefix. That keeps
   the two id spaces apart without a migration.
 - **The headline score includes extra time**, never a shoot-out. Football data stores it, as it
-  stored FotMob's. Settlement is a separate question: Batch 278.
+  stored FotMob's. Picks settle on the score after 90 minutes instead (ADR 0002, 20 Dec 2026).
 
 ## What follows from using Wikipedia
 

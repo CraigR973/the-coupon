@@ -1,7 +1,31 @@
 # ADR 0002 — Replace the Betfair Exchange with odds-api.io, priced by Bet365
 
 Status: **accepted**, 2026-08-04, and implemented by Batch 7 the same day. Amended on
-2026-10-31: Betfair Sportsbook replaces Bet365 as the price basis (below).
+2026-10-31: Betfair Sportsbook replaces Bet365 as the price basis (below). Amended on
+2026-12-20: a cup tie settles on its score after 90 minutes (below).
+
+## Amendment — 20 Dec 2026: a cup tie settles on its score after 90 minutes
+
+Owner decision, 2026-12-20 (Craig Robinson), implemented by Batch 278:
+
+- A bookmaker's price on either market is for 90 minutes and stoppage time. The score this ADR
+  settles on, the event's headline, includes extra time. On 5 Dec Rochdale v Newport County was
+  2-2 after 90 minutes and 2-3 after extra time, and a pick on Newport at 2.70 was paid 27 points.
+- Both markets now settle on the score after 90 minutes, the `ft` entry of `scores.periods` in the
+  same reply. Extra time and penalties never count, in either game and in legacy rounds.
+- When a reply has no 90-minute score, the headline settles the match as before, with a warning in
+  the log if the match went to extra time.
+- Nothing already settled changes. The owner left the 27 points where they are.
+- A result an admin types in settles on the score as typed, so for a tie with extra time that has
+  to be the score after 90 minutes.
+
+On 20 Dec the first read of football data covered 1,339 settled matches in 30 competitions. All nine
+ties with extra time carried a 90-minute score, different from the headline in eight. No match
+without extra time had a 90-minute score that differed from its headline. 83 had no 90-minute score,
+and a match like that settles on its headline.
+
+Those reads use `/historical/events`. Settlement reads `/events/{id}`, which answered 404 for matches
+three days old, so a tie with extra time has not been seen there yet.
 
 ## Amendment — 31 Oct 2026: Betfair Sportsbook replaces Bet365
 

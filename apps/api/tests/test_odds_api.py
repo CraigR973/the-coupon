@@ -19,14 +19,17 @@ Everything runs over ``httpx.MockTransport``; nothing here touches the live API.
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
 
+from src.models.pick import PickMarket, PickOutcome, PickStatus
 from src.services.odds_api import (
     DEFAULT_BASE_URL,
     OALeague,
@@ -51,6 +54,7 @@ from src.services.odds_provider import (
     is_void_status,
     odds_failure,
 )
+from src.services.scoring import resolve_pick
 
 SATURDAY = date(2026, 8, 8)
 
@@ -765,6 +769,109 @@ class TestSettle:
 
         assert len(settlements) == 1
         assert len(record) == 1
+
+
+#: FA Cup second-round ties as the provider served them on 19 Dec 2026, by home club.
+CUP_TIES: dict[str, dict[str, Any]] = {
+    event["home"]: event
+    for event in json.loads(
+        (Path(__file__).parent / "fixtures" / "odds_api_past_results.json").read_text()
+    )["england-fa-cup"]
+}
+
+
+async def _settle_tie(event: dict[str, Any]) -> Any:
+    event_id = str(event["id"])
+    [settlement] = await _provider(_routed({("event", event_id): event})).settle([event_id])
+    return settlement
+
+
+class TestExtraTimeNeverCounts:
+    """Both markets are priced for 90 minutes and the headline goals go on past them
+    (Batch 278)."""
+
+    @pytest.mark.parametrize(
+        ("home", "won"),
+        [
+            # 2-2 after 90 minutes and 2-3 after extra time.
+            ("Rochdale AFC", {Outcome.DRAW, Outcome.YES}),
+            # 2-2 after both, then penalties.
+            ("Port Vale", {Outcome.DRAW, Outcome.YES}),
+            # 0-2, with no extra time played.
+            ("Wimborne Town", {Outcome.AWAY, Outcome.NO}),
+        ],
+    )
+    async def test_a_recorded_tie_settles_on_90_minutes(self, home: str, won: set[Outcome]) -> None:
+        settlement = await _settle_tie(CUP_TIES[home])
+
+        assert settlement.settled is True and settlement.void is False
+        assert {o.outcome for o in settlement.outcomes if o.won} == won
+        assert len(settlement.outcomes) == 5
+
+    async def test_the_winner_in_extra_time_loses_and_the_draw_wins(self) -> None:
+        """The Newport pick of 5 Dec, which the headline score paid 27 points."""
+        settlement = await _settle_tie(CUP_TIES["Rochdale AFC"])
+
+        def priced(outcome: PickOutcome, odds: str) -> tuple[PickStatus, int] | None:
+            resolved = resolve_pick(PickMarket.MATCH_ODDS, outcome, Decimal(odds), settlement)
+            return resolved and (resolved.status, resolved.points)
+
+        assert priced(PickOutcome.AWAY, "2.70") == (PickStatus.lost, 0)
+        assert priced(PickOutcome.DRAW, "3.40") == (PickStatus.won, 34)
+
+    async def test_goals_in_extra_time_are_not_both_teams_scoring(self) -> None:
+        settlement = await _settle_one(
+            _event(
+                "settled",
+                {
+                    "home": 1,
+                    "away": 1,
+                    "periods": {"ft": {"home": 0, "away": 0}, "ot": {"home": 1, "away": 1}},
+                },
+            )
+        )
+        assert {o.outcome for o in settlement.outcomes if o.won} == {Outcome.DRAW, Outcome.NO}
+
+    async def test_a_tie_still_in_extra_time_is_not_settled(self) -> None:
+        playing = {**CUP_TIES["Rochdale AFC"], "status": "live"}
+        assert (await _settle_tie(playing)).settled is False
+
+    @pytest.mark.parametrize(
+        "periods",
+        [
+            None,
+            {},
+            [],
+            "2-2",
+            {"p1": {"home": 1, "away": 1}},
+            {"ft": None},
+            {"ft": "2-2"},
+            {"ft": {"home": 2}},
+            {"ft": {"home": 2, "away": None}},
+        ],
+    )
+    async def test_without_a_90_minute_score_the_headline_settles_it(self, periods: Any) -> None:
+        with patch("src.services.odds_api.log") as log:
+            settlement = await _settle_one(
+                _event("settled", {"home": 2, "away": 3, "periods": periods})
+            )
+
+        assert {o.outcome for o in settlement.outcomes if o.won} == {Outcome.AWAY, Outcome.YES}
+        log.warning.assert_not_called()
+
+    async def test_a_tie_with_no_90_minute_score_says_so(self) -> None:
+        with patch("src.services.odds_api.log") as log:
+            settlement = await _settle_one(
+                _event(
+                    "settled",
+                    {"home": 2, "away": 3, "periods": {"ot": {"home": 2, "away": 3}}},
+                )
+            )
+
+        assert {o.outcome for o in settlement.outcomes if o.won} == {Outcome.AWAY, Outcome.YES}
+        log.warning.assert_called_once_with(
+            "odds-api tie settled on its score after extra time", event_id="72203846"
+        )
 
 
 # ── Transport ──────────────────────────────────────────────────────────────────

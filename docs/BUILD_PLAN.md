@@ -24,6 +24,9 @@ The following contract remains the default and preserves existing rounds:
   submitted.
 - A winning pick scores `round(odds × 10)`; a losing pick scores zero; a void
   pick scores nothing rather than counting as a loss.
+- Both markets settle on the score after 90 minutes and stoppage time, which is what
+  the odds are for. Extra time and penalties never count, in either format (owner,
+  20 Dec 2026; Batch 278).
 - Standings are the season sum of settled pick points within a league. Across
   leagues, points and win rate aggregate; rank does not.
 - The combined coupon multiplies every member's frozen odds for one league's

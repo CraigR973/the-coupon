@@ -20,9 +20,11 @@ Three differences from the Exchange shape the code here:
   they are frozen onto ``picks.odds_at_pick`` and multiplied to award points.
 * **There is no settlement feed.** ``/events/{id}`` reports ``status`` and ``scores``, so
   Match Odds is derived by comparing the two numbers and Both Teams To Score from both
-  being non-zero (:func:`~src.services.odds_provider.outcomes_from_score`). Settlement
-  reads the *events* endpoint, never the odds ones — those carry only what is still
-  priced and drop the scores the moment a fixture finishes.
+  being non-zero (:func:`~src.services.odds_provider.outcomes_from_score`). The numbers are
+  the score after 90 minutes, which is what the prices are for, so extra time in a cup tie
+  never counts (:func:`_score_after_90`). Settlement reads the *events* endpoint, never the
+  odds ones — those carry only what is still priced and drop the scores the moment a
+  fixture finishes.
 * **Requests are rate-limited** — 100/hour and 500/day on the free plan — so odds are
   fetched in batches and served through :class:`~src.services.odds_cache.CachingOddsProvider`
   rather than hitting the API once per pick-page load.
@@ -188,10 +190,25 @@ class OALeague(BaseModel):
 
 
 class OAScore(BaseModel):
-    """Full-time goals. The payload also carries a ``periods`` breakdown, which we ignore."""
+    """The headline goals, and the score at each stage of the match.
+
+    The headline includes extra time and never a shoot-out. ``periods`` carries the goals of
+    each half (``p1``, ``p2``) and the running score after 90 minutes (``ft``), after extra
+    time (``ot``) and after penalties (``ap``), the last two only when they were played. It is
+    read as it comes, because a breakdown in a shape nobody expected must not stop an ordinary
+    match settling on its headline.
+    """
 
     home: int = 0
     away: int = 0
+    periods: Any = None
+
+
+class OAGoals(BaseModel):
+    """The goals in one entry of ``periods``. Both are required: half a score is none."""
+
+    home: int
+    away: int
 
 
 class OAEvent(BaseModel):
@@ -702,7 +719,7 @@ class OddsApiProvider(OddsProvider):
         return odds
 
     async def settle(self, event_ids: Sequence[str]) -> list[EventSettlement]:
-        """Derive each event's result from its final score.
+        """Derive each event's result from its score after 90 minutes.
 
         The provider has no settlement feed, so a fixture is settled once its status is
         terminal *and* a score is present; both markets then resolve from that score. A
@@ -1090,6 +1107,25 @@ def _bookmaker_markets(bookmakers: Mapping[str, list[OAMarket]], wanted: str) ->
     return variants[0][1]
 
 
+def _score_after_90(event: OAEvent, scores: OAScore) -> tuple[int, int]:
+    """The score both markets are priced on: 90 minutes, never extra time (Batch 278).
+
+    A bookmaker's price on either market stops at 90 minutes and the headline goals do not.
+    Rochdale 2-2 Newport became 2-3 in extra time, and a pick on Newport was paid although the
+    90 minutes it was priced on were drawn. Without a 90-minute score to read, the headline
+    settles the match, as it always did. That is worth a warning only when the match says it
+    went to extra time.
+    """
+    periods = scores.periods if isinstance(scores.periods, dict) else {}
+    try:
+        after_90 = OAGoals.model_validate(periods.get("ft"))
+    except ValidationError:
+        if "ot" in periods:
+            log.warning("odds-api tie settled on its score after extra time", event_id=event.id)
+        return scores.home, scores.away
+    return after_90.home, after_90.away
+
+
 def _settlement_for(payload: OAEvent) -> EventSettlement:
     """Turn one event payload into a settlement verdict.
 
@@ -1110,7 +1146,7 @@ def _settlement_for(payload: OAEvent) -> EventSettlement:
             status=status,
             settled=True,
             settled_markets=[Market.MATCH_ODDS, Market.BOTH_TEAMS_TO_SCORE],
-            outcomes=outcomes_from_score(payload.scores.home, payload.scores.away),
+            outcomes=outcomes_from_score(*_score_after_90(payload, payload.scores)),
         )
 
     if folded and folded not in _FINISHED_STATUSES:
