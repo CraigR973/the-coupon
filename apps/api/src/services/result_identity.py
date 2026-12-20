@@ -19,6 +19,10 @@ recognise it must be free to.
 **A match**: the row already stored under its odds-api.io id; the same two clubs, same way
 round, at about that hour; or their nearest match not yet played, which is how a match that
 was postponed stays one match. Otherwise it is new.
+
+Now and then the source lists a match twice, under two ids. Only one listing is used: the
+other would find its own row taken and be written over the next meeting of the same two
+clubs (Batch 279).
 """
 
 from __future__ import annotations
@@ -49,13 +53,13 @@ SAME_MATCH = timedelta(hours=36)
 async def adopt_identities(db: AsyncSession, results: Sequence[MatchResult]) -> list[MatchResult]:
     """One competition's ``results``, under the ids the store already uses.
 
-    Leaves out a result with a club it cannot recognise and has no id to store it under, and
-    one whose two sides come out as the same club. Writes down what it learned about club
-    names and ids. Flushes but does not commit.
+    Leaves out a result with a club it cannot recognise and has no id to store it under, one
+    whose two sides come out as the same club, and the second listing of a match. Writes down
+    what it learned about club names and ids. Flushes but does not commit.
     """
     if not results:
         return []
-    ordered = sorted(results, key=lambda result: result.kickoff_utc)
+    ordered = sorted(results, key=lambda result: (result.kickoff_utc, result.provider_match_id))
     stored = list(
         (
             await db.scalars(
@@ -73,7 +77,9 @@ async def adopt_identities(db: AsyncSession, results: Sequence[MatchResult]) -> 
     }
     free = [match for match in stored if match.provider_match_id not in already_ours]
     adopted: list[MatchResult] = []
-    for result in ordered:
+    unrecognised = 0
+    # A match stored under its own id goes first, so that another listing of it is the second.
+    for result in sorted(ordered, key=lambda result: result.provider_match_id not in already_ours):
         home, away = clubs.get(_key(result.home)), clubs.get(_key(result.away))
         home_ref, away_ref = _stored_ref(result.home, home), _stored_ref(result.away, away)
         if (
@@ -81,6 +87,18 @@ async def adopt_identities(db: AsyncSession, results: Sequence[MatchResult]) -> 
             or not away_ref.provider_team_id
             or home_ref.provider_team_id == away_ref.provider_team_id
         ):
+            unrecognised += 1
+            continue
+        result = result.model_copy(update={"home": home_ref, "away": away_ref})
+        twin = next((other for other in adopted if _is_one_match(other, result)), None)
+        if twin is not None:
+            log.info(
+                "a match listed twice by the source",
+                competition_id=result.competition.slug,
+                match=f"{home_ref.name} v {away_ref.name}",
+                used=f"{twin.home_goals}-{twin.away_goals}",
+                left_out=f"{result.home_goals}-{result.away_goals}",
+            )
             continue
         match_id = result.provider_match_id
         if match_id not in already_ours and home is not None and away is not None:
@@ -88,16 +106,12 @@ async def adopt_identities(db: AsyncSession, results: Sequence[MatchResult]) -> 
             if row is not None:
                 free.remove(row)
                 match_id = row.provider_match_id
-        adopted.append(
-            result.model_copy(
-                update={"provider_match_id": match_id, "home": home_ref, "away": away_ref}
-            )
-        )
-    if len(adopted) < len(ordered):
+        adopted.append(result.model_copy(update={"provider_match_id": match_id}))
+    if unrecognised:
         log.warning(
             "past results left out: a club was not recognised",
             competition_id=ordered[0].competition.slug,
-            left_out=len(ordered) - len(adopted),
+            left_out=unrecognised,
             seen=len(ordered),
         )
     return adopted
@@ -114,6 +128,15 @@ def _stored_ref(ref: TeamRef, team: Team | None) -> TeamRef:
         return ref
     return TeamRef(
         provider_team_id=team.provider_team_id, name=team.name, short_name=team.short_name
+    )
+
+
+def _is_one_match(one: MatchResult, other: MatchResult) -> bool:
+    """Whether two results, their clubs already named as stored, are the same match."""
+    return (
+        one.home.provider_team_id == other.home.provider_team_id
+        and one.away.provider_team_id == other.away.provider_team_id
+        and abs(one.kickoff_utc - other.kickoff_utc) <= SAME_MATCH
     )
 
 

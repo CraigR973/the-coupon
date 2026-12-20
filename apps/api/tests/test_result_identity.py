@@ -11,6 +11,7 @@ import uuid
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime, timedelta
 
+import pytest
 import pytest_asyncio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
@@ -229,6 +230,85 @@ async def test_a_match_stored_under_its_own_id_never_takes_another_row(
     played, waiting = await _matches(db)
     assert (played.provider_match_id, played.state) == ("oa:1", "finished")
     assert (waiting.id, waiting.state) == (spring.id, "scheduled")
+
+
+async def test_a_match_listed_twice_leaves_the_return_fixture_alone(db: AsyncSession) -> None:
+    """Cove Rangers v East Kilbride was abandoned, played on 15 Dec 2026 and listed under two
+    ids. The second listing was written over the fixture they had on 1 May."""
+    vale, orient = await _club(db, "Port Vale"), await _club(db, "Leyton Orient")
+    due = await _fixture(db, vale, orient, SATURDAY, state="postponed")
+    may = SATURDAY + timedelta(days=137)
+    spring = await _fixture(db, vale, orient, may)
+    listings = [
+        _result(event, (31, "Port Vale"), (45, "Leyton Orient"), (1, 2)) for event in (1, 2)
+    ]
+
+    for _ in range(2):
+        await _read(db, *listings)
+
+        played, waiting = await _matches(db)
+        assert (played.id, played.state) == (due.id, "finished")
+        assert (waiting.id, waiting.state, waiting.kickoff_utc) == (spring.id, "scheduled", may)
+        assert waiting.home_goals is None
+        assert await _form(db, vale) == [("Leyton Orient", 1, 2)]
+
+
+@pytest.mark.parametrize("apart", [timedelta(0), timedelta(hours=3), timedelta(days=1)])
+async def test_a_match_new_to_the_store_is_added_once_however_it_is_listed(
+    db: AsyncSession, apart: timedelta
+) -> None:
+    """Both listings, then only the second, then both again with the second one first."""
+    vale = await _club(db, "Port Vale")
+    first = _result(1, (31, "Port Vale"), (45, "Leyton Orient"), (2, 1))
+    second = _result(2, (31, "Port Vale"), (45, "Leyton Orient"), (2, 1), kickoff=SATURDAY + apart)
+
+    for listings in ([first, second], [second], [second, first]):
+        await _read(db, *listings)
+
+        assert [match.provider_match_id for match in await _matches(db)] == ["oa:1"]
+        assert await _form(db, vale) == [("Leyton Orient", 2, 1)]
+
+
+async def test_different_matches_in_one_read_are_all_kept(db: AsyncSession) -> None:
+    """Both of a season's meetings at one ground, and each club against somebody else."""
+    vale = await _club(db, "Port Vale")
+    next_day = SATURDAY + timedelta(days=1)
+
+    await _read(
+        db,
+        _result(
+            1,
+            (31, "Port Vale"),
+            (45, "Leyton Orient"),
+            (1, 0),
+            kickoff=SATURDAY - timedelta(days=90),
+        ),
+        _result(2, (31, "Port Vale"), (45, "Leyton Orient"), (0, 2)),
+        _result(3, (31, "Port Vale"), (7, "Barnet"), (3, 3), kickoff=next_day),
+        _result(4, (7, "Barnet"), (45, "Leyton Orient"), (1, 1), kickoff=next_day),
+    )
+
+    assert len(await _matches(db)) == 4
+    assert await _form(db, vale) == [
+        ("Barnet", 3, 3),
+        ("Leyton Orient", 0, 2),
+        ("Leyton Orient", 1, 0),
+    ]
+
+
+async def test_the_listing_already_held_is_the_one_used(db: AsyncSession) -> None:
+    """Even when the other has a lower id, an earlier kick-off and another score."""
+    vale = await _club(db, "Port Vale")
+    held = _result(5, (31, "Port Vale"), (45, "Leyton Orient"), (2, 1))
+    other = _result(
+        4, (31, "Port Vale"), (45, "Leyton Orient"), (0, 0), kickoff=SATURDAY - timedelta(hours=2)
+    )
+    await _read(db, held)
+
+    await _read(db, other, held)
+
+    assert [match.provider_match_id for match in await _matches(db)] == ["oa:5"]
+    assert await _form(db, vale) == [("Leyton Orient", 2, 1)]
 
 
 # ── Clubs ─────────────────────────────────────────────────────────────────────

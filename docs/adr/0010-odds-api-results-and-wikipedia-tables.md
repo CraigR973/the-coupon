@@ -69,6 +69,12 @@ ADR 0007 rejected Wikipedia for the cost of parsing its HTML. That cost is gone 
   kick-off, or every match would exist twice and count twice in a club's last five. Clubs and
   matches that only this source knows are stored under its ids with an `oa:` prefix. That keeps
   the two id spaces apart without a migration.
+- **Now and then it lists a match twice, under two ids.** Cove Rangers v East Kilbride was
+  abandoned, then played on 15 Dec, and came twice with one score: the only case in the 1,339
+  matches of the first read in production. The second listing was written over the fixture those
+  clubs had on 1 May, so the match counted twice in both clubs' last five. Of two results for the
+  same clubs, the same way round, within 36 hours, only one is used now: the one already stored,
+  otherwise the first listed (Batch 279).
 - **The headline score includes extra time**, never a shoot-out. Football data stores it, as it
   stored FotMob's. Picks settle on the score after 90 minutes instead (ADR 0002, 20 Dec 2026).
 
