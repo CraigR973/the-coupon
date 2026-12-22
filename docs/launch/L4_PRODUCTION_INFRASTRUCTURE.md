@@ -5110,3 +5110,44 @@ Rollback: API `2a6b894b-3ead-4cb4-8bd4-edbd555a938b` and payments
 `ffc0e2e7-70b1-4021-986c-10a712d78a7e` (both `7979862`, `032`); no migration, so an image rollback is
 clean. An image rollback does not undo the joins: `.local/batch-281/undo.py` puts back every row
 from a `ROWS` copy (the Welsh one first, then the 30), rehearsed exactly on the copy.
+
+### 2026-12-22 — `959ec6f`, Batch 274 (no migration)
+
+Approved in chat: the owner answered "Yes, ship it" (22 Dec, about 23:16 UTC) to a message ending
+"Shall I run /ship-prod for Batch 274 now? It deploys the API and payments (no migration, about 5
+minutes), and nothing members see changes." Batch 274: `GET /api/v1/football/results/week` returns one
+Monday-to-Sunday London week, named by its Saturday, and the season's weeks that have results.
+Source: clean `main` at `959ec6f7861af1c3715bf6119c082d9bd237bb18` (Batch 274's close-out of
+`18fc003`), uploaded from the shared checkout, which was clean. Checks before upload: Quality runs
+`51187296935` (`18fc003`) and `51190174101` (`959ec6f`) green; local gate 12 of 12 (2,477 backend,
+1,681 frontend, journey 1, zero skips, tree `87b276f48783addca9f5bff10bed166c5f1f6e85`), confirmed by
+the batch-274 worktree's stamp guard for the close-out tree (only `STATUS.md`, `docs/BUILD_PLAN.md`
+and `session-log.md` differ; the shared checkout's own stamp is older and refused, as expected);
+migration recovery PASS (no migration, `032`). The pinned IaC plan had 0 additions, the usual 4
+changes and 0 deletions, and was not destructive.
+
+- IaC applied about 23:18 UTC; it redeployed both `5b2e267` images (API `a2268b2e`, payments
+  `ec55fce7`), both `SUCCESS` by 23:19:55.
+- API stamped `959ec6f`, then `1931c873-a09f-48ad-882b-c0f29481e642` uploaded at the first attempt
+  (with `RAILWAY_HTTP_TIMEOUT=1500`): `SUCCESS` by 23:21:30; health `200`, `959ec6f`, `032`;
+  readiness `ok`. Boot log: no traceback, no app error, no credential pattern; the scheduler started.
+- Payments stamped, then `fb261db8-9b41-4987-b213-d5528cc01bda` uploaded at the first attempt:
+  `SUCCESS` by 23:23:07; health `200`, `service: payments`, `959ec6f`, `032`; readiness `ok`; boot
+  log clean. Drift in sync for both.
+- API manifest unchanged: one replica in `europe-west4-drams3a`, no sleep, IPv6 egress,
+  `ON_FAILURE` with three retries, 300-second readiness timeout, 0.25 vCPU / 500 MB. Every required
+  variable name present on both services, no `MONZO_*` on the API and no API credential on
+  payments; Vercel's `VITE_API_URL` and `VITE_VAPID_PUBLIC_KEY` production-scoped and encrypted.
+- Read-only audit after, inside the API container: `032`, RLS forced on 42 of 42, no
+  anon/authenticated/public table privilege or schema usage.
+- The new route answers `401` without sign-in (an unknown path beside it answers `404`). Called
+  read-only in the container on production data: with nothing asked it opens on the 26 Dec week
+  (2 results), 25 weeks from 11 Jul to 26 Dec; the 19 Dec week returns 186 rows in 110 ms; the
+  empty 4 Jul week returns no rows with 11 Jul as the next week.
+- Web: no deployment needed by hand; API-only, and the bundle is unchanged. Smoke: `/` and
+  `/standings` `200` with bundle `index-BM2Fw9DG.js` and 6 of 6 security headers; an exact-origin
+  preflight `200` with credentials.
+
+Rollback: API `a2268b2e-ddb1-4b8d-b083-818989a3b913` and payments
+`ec55fce7-9477-4c12-94c8-a473554f95f2` (both `5b2e267`, `032`); no migration, so an image rollback is
+clean. The only loss would be the new route, which nothing calls yet.
