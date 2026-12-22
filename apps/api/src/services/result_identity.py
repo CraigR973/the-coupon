@@ -6,10 +6,19 @@ match it reports would sit beside the row already there and count twice in a clu
 five, so its results are first rewritten to the stored ids.
 
 **A club**, best evidence first: its odds-api.io id, once that has been linked; its name as
-already known in the competition; a close enough name there
+already known in the competition; for an id never seen before, its exact name in the
+country's other competitions (Batch 281); a close enough name in this one
 (:mod:`src.services.team_matching`); then the fixture list, since the club that a known club
-played at that hour is the one its stored fixture names. Only when all four fail is it a
+played at that hour is the one its stored fixture names. Only when all five fail is it a
 club this store has never held.
+
+The source does not give a club one id everywhere. A Lowland League club has one in the
+league and another in the Scottish Cup (Brechin City: 10004039451067 and 2378), so read by
+competition alone it became two clubs, and each half's last five missed the other's matches.
+A new id is therefore also looked for by name across the country, but only by the exact name
+(after :func:`~src.services.team_matching.normalise_name`), never between a men's and a
+women's club, and only when exactly one club has that name: Falkirk and Montrose have a
+women's side of the same name, and a guess here would merge two clubs for good.
 
 Every link is one row in ``team_aliases`` under :data:`LINKS`, visible and correctable like
 every other spelling there. A club stored under its odds-api.io id gets no such row: it may
@@ -23,21 +32,29 @@ was postponed stays one match. Otherwise it is new.
 Now and then the source lists a match twice, under two ids. Only one listing is used: the
 other would find its own row taken and be written over the next meeting of the same two
 clubs (Batch 279).
+
+**Two records of one club** become one with :func:`join_clubs`: the newer one's matches, table
+lines, names and id move to the older, and the newer goes. A read does this when it finds that
+a club stored under its own id is a club it already knew; :func:`doubled_clubs` finds the
+pairs stored before Batch 281, which ``python -m src.join_doubled_clubs`` joins.
 """
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, timedelta
 
 import structlog
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.match import Match
+from src.models.standing import Standing
 from src.models.team import Team, TeamAlias
-from src.services.football_provider import MatchResult, TeamRef
+from src.models.two_game import ProviderSnapshot
+from src.services.football_provider import CompetitionKey, MatchResult, TeamRef
 from src.services.team_matching import closest_clubs, normalise_name
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
@@ -48,6 +65,10 @@ LINKS = "odds-api.io"
 
 #: How far apart two sources may put the kick-off of one match.
 SAME_MATCH = timedelta(hours=36)
+
+#: Words in a competition's slug that make it a women's one ("scotland-premier-league-1-women",
+#: "wales-premier-womens-league"). The source gives a women's side the club's plain name.
+WOMENS = frozenset({"women", "womens", "ladies"})
 
 
 async def adopt_identities(db: AsyncSession, results: Sequence[MatchResult]) -> list[MatchResult]:
@@ -179,6 +200,7 @@ async def _recognise(
         known = links.get(key) or spellings.get(normalise_name(ref.name))
         if known is not None:
             found[key] = teams[known]
+    found |= _by_exact_name(results[0].competition, refs, found, teams.values())
 
     # A club that already has an id, or a name in this read, is nobody else.
     taken = set(links.values()) | {team.id for team in found.values()}
@@ -196,6 +218,64 @@ async def _recognise(
 
     await _remember(db, slug, refs, found, links=links, spellings=spellings, teams=teams)
     return found
+
+
+def _country(name: str) -> str:
+    """A country as compared here. "England Amateur" is England, as the odds adapter reads it."""
+    return name.strip().casefold().removesuffix(" amateur").strip()
+
+
+def _womens(competition_id: str) -> bool:
+    return not WOMENS.isdisjoint(competition_id.split("-"))
+
+
+def club_side(team: Team) -> tuple[str, bool]:
+    """Which country's clubs, and which of its men's or women's, ``team`` is one of."""
+    return _country(team.country), _womens(team.competition_id)
+
+
+def _by_exact_name(
+    competition: CompetitionKey,
+    refs: Mapping[str, TeamRef],
+    found: Mapping[str, Team],
+    teams: Iterable[Team],
+) -> dict[str, Team]:
+    """Each id never seen before, named exactly as one club of the country. Batch 281.
+
+    Never seen means no link and no club stored under it. Only the men's clubs are looked at
+    for a men's competition and only the women's for a women's one, a club recognised under
+    another id in this read is nobody else, and a name two clubs have, or two new ids in this
+    read have, names nobody.
+    """
+    side = (_country(competition.country), _womens(competition.slug))
+    if not side[0]:
+        return {}
+    known = list(teams)
+    own_ids = {team.provider_team_id for team in known}
+    new = {
+        key: normalise_name(ref.name)
+        for key, ref in refs.items()
+        if ref.provider_team_id and key not in found and key not in own_ids
+    }
+    by_name: dict[str, list[Team]] = {}
+    for team in known:
+        if club_side(team) == side:
+            by_name.setdefault(team.normalised_name, []).append(team)
+    asked = Counter(new.values())
+    claimed = {team.id for team in found.values()}
+    joined: dict[str, Team] = {}
+    for key, name in new.items():
+        clubs = by_name.get(name, [])
+        if name and asked[name] == 1 and len(clubs) == 1 and clubs[0].id not in claimed:
+            joined[key] = clubs[0]
+            log.info(
+                "a new id is a club known in another competition",
+                competition_id=competition.slug,
+                club=clubs[0].name,
+                new_id=key,
+                stored_as=clubs[0].provider_team_id,
+            )
+    return joined
 
 
 def _by_fixture(
@@ -250,15 +330,136 @@ async def _remember(
             db.add(_alias(slug, name, ref, team))
         if not ref.provider_team_id or key in links or team.provider_team_id == key:
             continue
-        db.add(_alias(LINKS, key, ref, team))
         stray = by_own_id.get(key)
-        if stray is not None:
-            # Stored as a club of its own by a read that did not recognise it. Its names now
-            # mean the club it always was.
-            await db.execute(
-                update(TeamAlias).where(TeamAlias.team_id == stray.id).values(team_id=team.id)
-            )
+        if stray is None:
+            db.add(_alias(LINKS, key, ref, team))
+        else:
+            # Stored as a club of its own by a read that did not recognise it. Its matches,
+            # table lines and names now belong to the club it always was.
+            await join_clubs(db, keep=team, stray=stray)
+            for other, club in found.items():
+                if club.id == stray.id:
+                    found[other] = team
     await db.flush()
+
+
+async def join_clubs(db: AsyncSession, *, keep: Team, stray: Team) -> None:
+    """Make two records of one club one, ``keep``. Batch 281.
+
+    ``stray``'s matches, table lines, names (and the table's section beside each line) and
+    its id, as a link, move to ``keep``, and ``stray`` is deleted. Where both hold a line in
+    one table, the one read last stays. ``keep`` takes ``stray``'s division when its own
+    competition is a cup, as the next read of that division would have it. Flushes but does
+    not commit.
+    """
+    # Imported here because football_data imports this module.
+    from src.services.football_data import _TABLE_NOTE, _is_cup
+
+    if keep.id == stray.id:
+        raise ValueError("a club cannot be joined to itself")
+    await db.execute(
+        update(Match).where(Match.home_team_id == stray.id).values(home_team_id=keep.id)
+    )
+    await db.execute(
+        update(Match).where(Match.away_team_id == stray.id).values(away_team_id=keep.id)
+    )
+
+    lines = (
+        await db.scalars(select(Standing).where(Standing.team_id.in_((keep.id, stray.id))))
+    ).all()
+    held = {(line.competition_id, line.season): line for line in lines if line.team_id == keep.id}
+    for line in (line for line in lines if line.team_id == stray.id):
+        other = held.get((line.competition_id, line.season))
+        if other is not None and other.updated_at >= line.updated_at:
+            await db.delete(line)
+            continue
+        if other is not None:
+            await db.delete(other)
+            await db.flush()
+        line.team_id = keep.id
+
+    notes = await db.scalars(
+        select(ProviderSnapshot).where(ProviderSnapshot.key.startswith(_TABLE_NOTE))
+    )
+    for note in notes.all():
+        sections = dict(note.payload.get("sections") or {})
+        if str(stray.id) in sections:
+            section = sections.pop(str(stray.id))
+            sections.setdefault(str(keep.id), section)
+            note.payload = {**note.payload, "sections": sections}
+
+    await db.execute(update(TeamAlias).where(TeamAlias.team_id == stray.id).values(team_id=keep.id))
+    link = await db.get(TeamAlias, (LINKS, stray.provider_team_id))
+    if link is None:
+        db.add(
+            TeamAlias(
+                competition_id=LINKS,
+                normalised=stray.provider_team_id,
+                team_id=keep.id,
+                alias=stray.name[:120],
+                source="odds",
+            )
+        )
+    else:
+        link.team_id = keep.id
+    if stray.competition_id and not _is_cup(stray.competition_id):
+        if not keep.competition_id or _is_cup(keep.competition_id):
+            keep.competition_id = stray.competition_id
+            keep.country = stray.country or keep.country
+    await db.delete(stray)
+    await db.flush()
+    log.info(
+        "two records of one club joined",
+        club=keep.name,
+        kept=keep.provider_team_id,
+        joined=stray.provider_team_id,
+    )
+
+
+async def doubled_clubs(db: AsyncSession) -> list[tuple[Team, Team]]:
+    """Each club stored twice, as ``(older, newer)``: the reads before Batch 281 made them.
+
+    :func:`_by_exact_name`'s rule, as if the newer record's id were new: the same name, the
+    same country, both men's or both women's, and no third club with that name. Two records
+    that ever played each other or ever played in one competition are two clubs, however
+    they are named.
+    """
+    teams = (await db.scalars(select(Team).order_by(Team.created_at, Team.id))).all()
+    groups: dict[tuple[str, bool, str], list[Team]] = {}
+    for team in teams:
+        side = club_side(team)
+        if side[0] and team.normalised_name:
+            groups.setdefault((*side, team.normalised_name), []).append(team)
+    pairs = [(group[0], group[1]) for group in groups.values() if len(group) == 2]
+    if not pairs:
+        return []
+    played = await competitions_played(db, [team.id for pair in pairs for team in pair])
+    return [
+        (older, newer)
+        for older, newer in pairs
+        if played.get(older.id, set()).isdisjoint(played.get(newer.id, set()))
+    ]
+
+
+async def competitions_played(
+    db: AsyncSession, team_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, set[str]]:
+    """The competitions each club has a match or a table line in."""
+    played: dict[uuid.UUID, set[str]] = {}
+    matches = await db.execute(
+        select(Match.home_team_id, Match.away_team_id, Match.competition_id).where(
+            or_(Match.home_team_id.in_(team_ids), Match.away_team_id.in_(team_ids))
+        )
+    )
+    for home, away, competition_id in matches.all():
+        played.setdefault(home, set()).add(competition_id)
+        played.setdefault(away, set()).add(competition_id)
+    lines = await db.execute(
+        select(Standing.team_id, Standing.competition_id).where(Standing.team_id.in_(team_ids))
+    )
+    for team_id, competition_id in lines.all():
+        played.setdefault(team_id, set()).add(competition_id)
+    return played
 
 
 def _alias(scope: str, value: str, ref: TeamRef, team: Team) -> TeamAlias:

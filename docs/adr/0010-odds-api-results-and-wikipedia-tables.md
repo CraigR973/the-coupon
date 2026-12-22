@@ -75,6 +75,25 @@ ADR 0007 rejected Wikipedia for the cost of parsing its HTML. That cost is gone 
   clubs had on 1 May, so the match counted twice in both clubs' last five. Of two results for the
   same clubs, the same way round, within 36 hours, only one is used now: the one already stored,
   otherwise the first listed (Batch 279).
+- **It does not give a club one id everywhere.** A Lowland League club has one id in the league and
+  another in the Scottish Cup (Brechin City: 10004039451067 and 2378). A read looked a new id up
+  only inside its own competition, so on 20 Dec 30 of the 33 Lowland clubs gained a second record
+  for the league beside the one FotMob had filed under the cups, and 13 of them showed a last five
+  short of a cup match. Since Batch 281 an id never seen before is also looked for in the
+  country's other competitions, by its **exact** name only (as `normalise_name` folds it, so
+  "Brechin City FC" is "Brechin City"), never between a men's and a women's club (Falkirk and
+  Montrose have a women's side the source calls by the same name), and only when exactly one club
+  has that name. "England Amateur" counts as England. A close name is never enough across
+  competitions: a wrong guess would merge two clubs for good.
+- **Two records of one club become one, the older.** The newer one's matches, table lines (with the
+  table's section beside each), names and id, as a link, move to the older, which takes the newer
+  one's division if its own competition is a cup, and the newer record is deleted. A read does this
+  when it recognises a club stored under its own id; before Batch 281 such a read moved only the
+  names, which is how Rhyl 1879's and Bangor 1876's league matches before 21 Nov were left on a
+  second record. The records stored twice before that are joined by `python -m
+  src.join_doubled_clubs`, which prints every row it will change before it writes, on the owner's
+  go: a release alone joins none of them. Two records named differently are joined only as pairs
+  named by hand (`--pair`).
 - **The headline score includes extra time**, never a shoot-out. Football data stores it, as it
   stored FotMob's. Picks settle on the score after 90 minutes instead (ADR 0002, 20 Dec 2026).
 
