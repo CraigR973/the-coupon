@@ -31,6 +31,10 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 274 is closed and owes `/ship-prod`** (22 Dec, `18fc003`, API-only, no migration; CI
+  green). `GET /api/v1/football/results/week` serves one Monday-to-Sunday week, named by its
+  Saturday, and the season's weeks with results; nothing calls it until Batch 275's Results tab.
+  Production on 22 Dec (read-only): 2026/27 has results in all 25 weeks from Sat 11 Jul.
 - **Batch 280 is live on the web** (22 Dec, `395e9ff`, web-only; deployed 16:25:58 UTC by the push,
   no API change). The rules screen, the sign-in lines and Admin → Results describe the two games
   and the 90-minute rule, in the wording the owner approved on 22 Dec ("Yes, build it").
@@ -471,7 +475,9 @@ Batch 276 (found 18 Dec: the cards showed 2 Dec positions and 29 Nov form, undat
 Wikipedia) are live and switched on (20 Dec). 278 (a cup tie settles on its 90-minute score) and
 279 (a match the source lists twice counts once) are live (22 Dec). 281 (a Lowland club is one
 club in its league and in the cups) is live with its joins done (22 Dec). 280 (the rules screen
-describes the two games and the 90-minute rule) is live on the web (22 Dec). Next: 274 and 275.
+describes the two games and the 90-minute rule) is live on the web (22 Dec). 274 (results by
+football week) is closed and owes `/ship-prod` (22 Dec); 275 follows once it is live. 282 (262
+cup matches from 2025/26 stored as season 2026) waits for the owner's go.
 The owner dropped TheSportsDB's $9 plan on 19 Dec (ADR 0010).
 211 waits for late January, after Monzo's re-approval; 230 stays deferred.
 
@@ -587,7 +593,7 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** Batch 274 (22 Dec). Member weekly history is live on the
+**Next:** `/ship-prod` for Batch 274, then Batch 275 (22 Dec). Member weekly history is live on the
 web (17 Dec), with Release 1's API in sync. Before activating Yer Leagues A Joke, stop the silence alarm firing
 between activation and the first complete card. Confirm a natural payment on the organiser's
 Payments screen. Batch 211 stays deferred; the season-calendar backfill remains owner-gated,

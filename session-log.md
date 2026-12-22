@@ -11215,3 +11215,31 @@ https://github.com/CraigR973/the-coupon/actions/runs/51109017040 PASS for
 - None. The wording was approved by the owner on 22 Dec ("Yes, build it").
 
 **Next:** Batch 274.
+
+## Batch 274 — Football results by week, in the API
+**Commits:** `18fc003` (implementation) · verified: `scripts/ci-local.sh` PASS (12 checks, 2,477
+backend, 1,681 frontend, 1 seeded journey, zero skips, tree `87b276f4`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/51187296935 PASS for `18fc00308175d7232643e86ed446c9f6afde1c0b`
+
+### Key facts for future sessions
+- `GET /api/v1/football/results/week?season=&week=` returns one Monday-to-Sunday London week named
+  by its Saturday, the season's weeks with results (oldest first, with counts), the nearest weeks
+  either side that have results, and the week's rows newest first in `/results`' shape. A week
+  belongs to the season its Saturday is in (the week of Mon 29 Jun 2026 is 2026/27). With nothing
+  asked it opens on the newest week with results anywhere, so 1–10 July shows last season's end.
+  An empty week asked for is a 200 with no rows; a week and season that disagree are a 422.
+- It is not the league's Wednesday-to-Tuesday scoring week (`football_week`, `canonical_saturday`).
+  The backstop is 1,500 rows a week (`football_results_week_max_rows`), with `truncated`.
+- Production, read-only on 22 Dec: 2026/27 has results in all 25 weeks from Sat 11 Jul to Sat 26
+  Dec (no gap; at most 294 a week, 25 competitions), none from 1 to 10 Jul. 262 FA Cup, FA Trophy
+  and Welsh Cup matches from 2025/26 carry season 2026 (FotMob wrote them in Sep); this read goes
+  by date and ignores the stored season. Batch 282 records the fix.
+- 62 new tests catch 26 of 26 planted faults (one missed on the first pass, "next week is the
+  season's last", until the empty-week test held four weeks). The three football modules pass at
+  9 dates from 24 Dec 2026 to 1 Jul 2028 in `.local/date-sweep`.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- One `/ship-prod` for Batch 274, then Batch 275 (web) once it is live. Batch 282 (the 262
+  mislabelled cup rows) waits for the owner's go.
+
+**Next:** that `/ship-prod`, then Batch 275.

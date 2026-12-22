@@ -3365,7 +3365,7 @@ of the exact lines, asked once per batch before its gate.
   Scope boundary: recognising clubs, and joining two records of one club. No migration. **API-only:
   `/ship-prod` owed. It changes stored data, so it waits for the owner's go.**
 
-- [ ] **Batch 274 — Football results by week, in the API** — owner decision 3: after the new
+- [x] **Batch 274 — Football results by week, in the API** ✅ 2026-12-22 — owner decision 3: after the new
   source (273 and 277). `GET /api/v1/football/results` returns the 3 newest days with
   finished matches, at most 14 days and 400 rows, which cannot reach a season. A new read
   returns one football week (Monday to Sunday, labelled by its Saturday) and the season's
