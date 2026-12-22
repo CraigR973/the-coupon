@@ -261,6 +261,10 @@ apps/web/src/test/FantasyMemberPicks.test.tsx|expect(within(totals).getByText("B
 apps/web/src/test/HomeTwoGames.test.tsx|expect(within(last).getAllByRole('link')).toHaveLength(2);
 EOF
       ;;
+    280) cat <<'EOF'
+apps/web/src/test/LoginPage.test.tsx|expect(screen.getByText(/one pick\. one coupon\. every saturday/i)).toBeTruthy();
+EOF
+      ;;
   esac
 }
 
@@ -291,6 +295,7 @@ approved_oracle_paths() {
     269) echo "apps/api/tests/test_fotmob_health.py" ;;
     270) echo "apps/api/tests/test_two_game_reads.py" ;;
     272) echo "apps/web/src/test/PlayerProfilePage.test.tsx apps/web/src/test/FantasyMemberPicks.test.tsx apps/web/src/test/HomeTwoGames.test.tsx" ;;
+    280) echo "apps/web/src/test/LoginPage.test.tsx" ;;
   esac
 }
 

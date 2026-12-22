@@ -3335,6 +3335,15 @@ of the exact lines, asked once per batch before its gate.
 
   Scope boundary: words on three screens. **Web-only.**
 
+  **Oracle changes approved (owner, 22 Dec 2026, 09:22:45 UTC):** “1) yes 2) yes, hold until
+  release”, to “Approve the 3 test-line changes and the approval-only main commit, made at release
+  time?” The wording itself was approved at 09:04:02 UTC (“Yes, build it”). In
+  `apps/web/src/test/LoginPage.test.tsx`, the sign-in check for “One pick. One coupon. Every
+  Saturday.” looks for “Two games. One coupon. Every Saturday.” instead. In
+  `apps/web/src/test/AdminOperations.test.tsx`, the two lines that type a corrected score into
+  “Forfar final goals” and “Brechin final goals” type into “Forfar goals after 90 minutes” and
+  “Brechin goals after 90 minutes”. Only the removed sign-in line is fingerprinted in the guard.
+
 - [x] **Batch 281 — A Lowland League club is one club in its league and in the cups** ✅ 2026-12-22 — found on
   20 Dec 2026 by looking for clubs stored twice after the first read in production. The odds source
   gives a Lowland club one id in the league and another in the Scottish Cup (Brechin City:
