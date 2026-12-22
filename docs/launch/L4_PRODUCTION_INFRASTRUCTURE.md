@@ -5057,3 +5057,56 @@ Rollback: API `b46828fa-b7b7-4116-8a82-3f832ff8c7ce` and payments
 `f832ee67-3792-4d04-9e30-f79398516441` (both `3fc9c80`, `032`, football data on); no migration, so
 an image rollback is clean. Cup ties would again settle on the score after extra time, and the next
 daily read would write over the 1 May fixture again while the 15 Dec match is in its 30 days.
+
+### 2026-12-22 — `5b2e267`, Batch 281, and 32 clubs stored twice joined (no migration)
+
+Approved in chat: the owner answered "Yes, ship and join" (22 Dec, about 12:14 UTC) to a message
+ending "Shall I ship Batch 281 to production with /ship-prod today, then join the 30 Lowland club
+pairs and the 2 Welsh pairs (Rhyl 1879 and Bangor 1876) in production's stored data?". Batch 281: a
+club's new odds-api.io id joins a stored club of the same exact name in the same country, and two
+records of one club become one. Source: clean `main` at `5b2e267ece9298d51e3cf579926e6e7ef68e5290`
+(Batch 281's close-out of `f687a7a`), uploaded from the shared checkout, which was clean. Checks
+before upload: Quality runs `51034127930` (`f687a7a`) and `51037716737` (`5b2e267`) green; local
+gate 12 of 12 (2,415 backend, 1,673 frontend, journey 1, zero skips, tree
+`782d1d02dab0eb2d0c86daa0985303e89119fe10`), confirmed by the batch-281 worktree's stamp guard for
+the close-out tree (only `STATUS.md`, `docs/BUILD_PLAN.md` and `session-log.md` differ); migration
+recovery PASS (no migration, `032`). The pinned IaC plan had 0 additions, the usual 4 changes and 0
+deletions, and was not destructive.
+
+- IaC applied 12:16:20 UTC; it redeployed both `7979862` images (API `2a6b894b`, payments
+  `ffc0e2e7`), both `SUCCESS` by 12:17:54.
+- API stamped `5b2e267`, then `bc68175f-c6e6-48a4-a877-964c5ffdedd3` uploaded at the first attempt
+  in 16 s (with `RAILWAY_HTTP_TIMEOUT=1500`): `SUCCESS` by 12:19:43; health `200`, `5b2e267`,
+  `032`; readiness `ok`. Boot log: no traceback, no app error, no credential pattern; the scheduler
+  started.
+- Payments stamped, then `8075d106-5ad5-4de0-837d-7405f101dd03` uploaded at the first attempt:
+  `SUCCESS` by 12:21:27; health `200`, `service: payments`, `5b2e267`, `032`; readiness `ok`; boot
+  log clean. Drift in sync for both.
+- API manifest unchanged: one replica in `europe-west4-drams3a`, no sleep, IPv6 egress,
+  `ON_FAILURE` with three retries, 300-second readiness timeout, 0.25 vCPU / 500 MB. Every required
+  variable name present on both services, no `MONZO_*` on the API and no API credential on
+  payments; Vercel's `VITE_API_URL` and `VITE_VAPID_PUBLIC_KEY` production-scoped and encrypted.
+- Read-only audit after, inside the API container: `032`, RLS forced on 42 of 42, no
+  anon/authenticated/public table privilege or schema usage.
+- Web: no deployment needed by hand; API-only. GitHub's Vercel deployment for `5b2e267` succeeded
+  at 10:46 UTC. Smoke: `/` and `/standings` `200` with bundle `index-b0579W2L.js` and 6 of 6
+  security headers; an exact-origin preflight `200` with credentials.
+- The joins, through `python -m src.join_doubled_clubs` in the API container. Dry runs first: the
+  30 Lowland pairs and the 2 Cymru North pairs, each with its match and table-line counts, were
+  identical to the rehearsal on the copy of 21 Dec 23:36 UTC (rows to change: 60 teams, 79 names,
+  36 table lines, 184 matches and 1 table note; then 4 teams, 10 names and 27 matches). `--apply`
+  at 12:23:47 UTC joined the 30; `--apply --pair 1914729 oa:4914 --pair 1503255 oa:934387` at
+  12:24:13 joined the 2. Each printed its `ROWS` copy of every affected row first; both are kept,
+  owner-only, in `.local/release-281/` (`prod-apply.txt`, `prod-apply-wales.txt`). A dry run after
+  finds no club stored twice.
+- After: Lowland clubs short a match on the four open cards (26 Dec and 2 Jan, both games) 0, from
+  13, 12, 12 and 12. A Scottish Cup card for 16 Jan shows Brechin City 3rd WDWLL, Johnstone Burgh
+  8th WWWLL, Cumbernauld Colts 13th DDWLW and Clydebank 1st WLWWW (none had a position or form
+  before). Rhyl 1879's last five ends on 14 Nov, not the 19 Sep cup tie. Lowland table 33 lines,
+  33 East/West sections, all on a line's club. Teams 649 to 617, matches 9,577 unchanged, no match
+  points at a missing club.
+
+Rollback: API `2a6b894b-3ead-4cb4-8bd4-edbd555a938b` and payments
+`ffc0e2e7-70b1-4021-986c-10a712d78a7e` (both `7979862`, `032`); no migration, so an image rollback is
+clean. An image rollback does not undo the joins: `.local/batch-281/undo.py` puts back every row
+from a `ROWS` copy (the Welsh one first, then the 30), rehearsed exactly on the copy.

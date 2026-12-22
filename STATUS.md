@@ -13,9 +13,9 @@ Checked 2026-10-10 unless a line says otherwise.
 
 | | |
 | --- | --- |
-| API | `api-production-109b1.up.railway.app` serves `7979862` at migration `032` (Batches 278 and 279, 22 Dec: a cup tie settles on its score after 90 minutes, and a match the odds source lists twice counts once), with Batches 273 and 277 from 20 Dec: each club's last five from odds-api.io's past results and league tables from Wikipedia), with Batch 276 from 19 Dec: the cards show a club's division position and form only while its table was read within 7 days, never a cup's table, and Release 1 from 16 Dec: Batch 269's football data alert, which pushes once per outage, and Batch 270's Fantasy picks from the lock and one member's every week, on top of Batch 261's first result read 125 minutes after kick-off (with Batches 253, 254 and 260 from 2 Dec); 241 and 268 changed only tests |
-| API deployment | Railway `6f02bcbc-a2ad-40ec-8984-60413cd6d797` succeeded 10:00:22 UTC, one replica, `europe-west4` (22 Dec); rollback `b46828fa` (`3fc9c80`, football data on; no migration between). Any rollback to a deployment from before 9 Dec also restores `fotmob`, so set it back to `none` afterwards (9 Dec) |
-| Payments | `payments-production-0aa1.up.railway.app` serves `7979862` at `032`, Railway `9bc2f8b0-f7a6-4e9c-abf7-8694c41215f9` (22 Dec; rollback `f832ee67`, `3fc9c80`), one replica, `europe-west4`, no access log; **Monzo connected** at 21:32 UTC (owner's account, confidential client, webhook registered); payments count from 21:29 UTC (16 Oct); **2-1 Hibs moved to a new payment link and pot on 25 Nov**: link id `unipaylink_0000BCfe…` and the new Pay URL set at 09:55 UTC by a guarded database write at the owner's request (audited as `league_updated`); its first payment (09:50 UTC) was matched automatically by the 09:59 read, which also learned the new pot; payments through the old link no longer count, and the owner is closing it (25 Nov); before that, all 20 link payments from members were read and matched through the five-minute read in the 24 Oct observation; retained logs also prove a webhook-matched payment, and a 9 Nov probe confirms selective `400 bad_request.app_version_outdated` refusals; the owner's own top-ups into the pot are matched since Batch 216 (the pot's `pot_…` name learned from Monzo's filings), and the first one waits in the queue once; Monzo's approval lapses about 14 Jan 2027 (25 Oct) |
+| API | `api-production-109b1.up.railway.app` serves `5b2e267` at migration `032` (Batch 281, 22 Dec: a club is one club in its league and in the cups), with Batches 278 and 279 from 22 Dec: a cup tie settles on its score after 90 minutes, and a match the odds source lists twice counts once), with Batches 273 and 277 from 20 Dec: each club's last five from odds-api.io's past results and league tables from Wikipedia), with Batch 276 from 19 Dec: the cards show a club's division position and form only while its table was read within 7 days, never a cup's table, and Release 1 from 16 Dec: Batch 269's football data alert, which pushes once per outage, and Batch 270's Fantasy picks from the lock and one member's every week, on top of Batch 261's first result read 125 minutes after kick-off (with Batches 253, 254 and 260 from 2 Dec); 241 and 268 changed only tests |
+| API deployment | Railway `bc68175f-c6e6-48a4-a877-964c5ffdedd3` succeeded 12:19:43 UTC, one replica, `europe-west4` (22 Dec); rollback `2a6b894b` (`7979862`; no migration between; it does not undo the club joins). Any rollback to a deployment from before 9 Dec also restores `fotmob`, so set it back to `none` afterwards (9 Dec) |
+| Payments | `payments-production-0aa1.up.railway.app` serves `5b2e267` at `032`, Railway `8075d106-5ad5-4de0-837d-7405f101dd03` (22 Dec; rollback `ffc0e2e7`, `7979862`), one replica, `europe-west4`, no access log; **Monzo connected** at 21:32 UTC (owner's account, confidential client, webhook registered); payments count from 21:29 UTC (16 Oct); **2-1 Hibs moved to a new payment link and pot on 25 Nov**: link id `unipaylink_0000BCfe…` and the new Pay URL set at 09:55 UTC by a guarded database write at the owner's request (audited as `league_updated`); its first payment (09:50 UTC) was matched automatically by the 09:59 read, which also learned the new pot; payments through the old link no longer count, and the owner is closing it (25 Nov); before that, all 20 link payments from members were read and matched through the five-minute read in the 24 Oct observation; retained logs also prove a webhook-matched payment, and a 9 Nov probe confirms selective `400 bad_request.app_version_outdated` refusals; the owner's own top-ups into the pot are matched since Batch 216 (the pot's `pot_…` name learned from Monzo's filings), and the first one waits in the queue once; Monzo's approval lapses about 14 Jan 2027 (25 Oct) |
 | Web | `the-coupon-production.vercel.app` builds every push to `main`. Since 15:09 UTC on 20 Dec (Batch 277) the Tables screen credits each Wikipedia table under it and shows the Lowland League as East and West (bundle `index-b0579W2L.js`; its Football chunk equals the batch's build). Batch 272 went live at 18:43 UTC on 17 Dec from `2e60c52` (deployment `the-coupon-production-2y1fk82io`, bundle `index-D759oEDC.js`). Member names in standings, Group, Fantasy and Home's Last result open their league's weekly history. The production alias served `MemberWeeksPage-Cr8KRwPz.js` and its deep link (17 Dec). Since 23:55 UTC on 14 Dec (Batch 267), a star on each fixture row of both game screens keeps a shortlist on that phone, shown with "Shortlist · N" and forgotten when the week locks or at sign-out. Since 21:22 UTC on 11 Dec (Batch 264) Football → Tables starts with every table folded, and a tap opens only that one; a `?competition=` link, such as the way back from a club's season, still opens the division it names; the live Football chunk equals the batch's build (11 Dec). Since 20:19 UTC on 11 Dec (Batch 263), in the app installed on an iPhone or iPad, the top bar sits 32px lower, clear of the blur iOS draws below the status bar (phone layout only). Since 19:41 UTC on 11 Dec (Batch 262) a tap anywhere on a two-game Home row opens that week's game, and each Last result line opens its game. Since 14:37 UTC on 28 Nov (Batch 259) every competition on both game screens starts folded unless the week has only one, and its header, its jump chip or Group's Change opens it. Since 01:04 UTC on 27 Nov the four European leagues sit after the eight named British divisions (Batch 256). On 26 Nov: a moved Fantasy price is confirmed on the row that was tapped ("Price moved: Home is now 3.25", Pick or Cancel; Batch 251, 11:51 UTC), the moved price at 2 dp (Batch 250, 10:59 UTC) and, from Batch 249 (09:49 UTC), plain words on both game screens ("2 of 4 picked", "Waiting on …", "Your pick", "Copy for chat", "Waiting for results") and each Fantasy pick's price at 2 dp. On 25 Nov: Fantasy's picks as one card of six tiles with a slim bar, and Group's status card leading with the member's pick before one coupon card (Batch 246, 23:46 UTC); both games' fixtures as compact rows under sticky competition headers with jump chips (Batch 245, 22:12 UTC; it opened every competition, folded again since Batch 259), the game screens' week bar above the Group | Fantasy switch (Batch 244, 20:05 UTC), Home showing one football week per league, with a countdown, both games as rows, the week's £1 once and one button (Batch 243, 18:34 UTC), labels in the app font, colours that render on won and lost results and the bell in the top bar (Batch 242, 15:25 UTC), a paid week's payment strip on one line (Batch 247, 14:33 UTC) and badges that no longer fade (Batch 248, 14:06 UTC). Both games' fixtures show club form, position and competition names (Batch 235). The API has served the two-game screens to 2-1 Hibs since its activation at 17:08 UTC on 23 Nov. |
 | Database | Supabase `pugujiiojitstkilphrz`, London, owned by `postgres`; RLS forced on 42 of 42 tables, no public-role table or schema grants; the two-game tables hold 2-1 Hibs' rollout, its four games and 12 dues since 17:08 UTC (23 Nov) |
 | League data | 1 live league, 13 active accounts, 7 active push subscriptions (2026-09-24) |
@@ -31,6 +31,14 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 281 is live and its joins are done** (22 Dec, `f687a7a`; shipped as `5b2e267`, no
+  migration; API 12:19:43 UTC and payments 12:21:27 UTC, as the owner scheduled: "Yes, ship and
+  join", 22 Dec, about 12:14 UTC). A club's new odds-api.io id joins a stored club of the same exact
+  name in its country. At 12:23–12:24 UTC the 30 Lowland clubs stored twice and the 2 Cymru North
+  pairs (Rhyl 1879, Bangor 1876) became one record each, matching the rehearsal row for row. The
+  four open cards now show no Lowland club short a match (13 before), the 16 Jan Scottish Cup ties
+  show position and form, and Rhyl 1879's last five ends on 14 Nov. The saved rows for an undo are
+  in `.local/release-281/` (owner-only).
 - **Batches 278 and 279 are live** (22 Dec, `0fb4144` and `7c8afaf`; shipped as `7979862`, no
   migration; API 10:00:22 UTC and payments 10:01:42 UTC, as the owner scheduled: "Yes, ship now",
   22 Dec 09:03:28 UTC). A cup tie settles on its score after 90 minutes, in both games and in legacy
@@ -47,15 +55,8 @@ Checked 2026-10-10 unless a line says otherwise.
   nothing. On the 26 Dec cards all 98 Group fixtures show both clubs' position and form; all 139
   Fantasy fixtures show form and 124 show positions (the other 15 are Cymru North and South, which
   have no table).
-- **One thing is still wrong in that form** (found 20 Dec by checking every stored match; the
-  other, a match listed twice, was fixed by Batch 279 on 22 Dec). 30 of the 33 Lowland clubs are
-  stored twice, once for the league and once for the cups, so the last five of 13 leaves out a
-  Scottish Cup match. Batch 281 is merged (22 Dec, `f687a7a`) and not shipped: its code stops new
-  doubles, and `python -m src.join_doubled_clubs` joins the 30 stored ones (rehearsed on the copy
-  of 21 Dec 23:36 UTC: 13 short last fives to 0, undo exact). The two Cymru North pairs were found
-  half-joined on that copy: their newer ids already point at Rhyl 1879 and Bangor 1876, but their
-  matches did not move, so Rhyl 1879's last five shows a 19 Sep cup tie, not the 14 Nov league
-  match. `--pair` joins them by hand. Release and joins wait for the owner's go.
+- **The two faults found in that form on 20 Dec are fixed** (by checking every stored match): a
+  match listed twice (Batch 279) and clubs stored twice (Batch 281), both 22 Dec.
 - **Batch 276 is live** (19 Dec, `21b1e8f`, API-only; shipped as `ddf87d0`, no migration; API
   00:39 UTC and payments 00:41 UTC, as the owner scheduled: "Yes, ship tonight", 18 Dec,
   17:16:34 UTC). On both cards a club's position comes from
@@ -466,8 +467,7 @@ Batch 276 (found 18 Dec: the cards showed 2 Dec positions and 29 Nov form, undat
 (19 Dec). 273 (last five from odds-api.io's past results) and 277 (league tables from
 Wikipedia) are live and switched on (20 Dec). 278 (a cup tie settles on its 90-minute score) and
 279 (a match the source lists twice counts once) are live (22 Dec). 281 (a Lowland club is one
-club in its league and in the cups) is merged and owes `/ship-prod`, then the join of stored
-clubs, on the owner's go (22 Dec). Next: 274 and 275. 280 (the rules screen describes the two
+club in its league and in the cups) is live with its joins done (22 Dec). Next: 274 and 275. 280 (the rules screen describes the two
 games and the 90-minute rule) waits for the owner's go.
 The owner dropped TheSportsDB's $9 plan on 19 Dec (ADR 0010).
 211 waits for late January, after Monzo's re-approval; 230 stays deferred.
@@ -584,7 +584,7 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** one `/ship-prod` for Batch 281, then the join of the 30 Lowland and 2 Cymru North club pairs, on the owner's go (22 Dec), then 274. Member weekly history is live on the
+**Next:** Batch 274 (22 Dec). Member weekly history is live on the
 web (17 Dec), with Release 1's API in sync. Before activating Yer Leagues A Joke, stop the silence alarm firing
 between activation and the first complete card. Confirm a natural payment on the organiser's
 Payments screen. Batch 211 stays deferred; the season-calendar backfill remains owner-gated,
