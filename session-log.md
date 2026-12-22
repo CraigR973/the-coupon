@@ -11136,3 +11136,34 @@ https://github.com/CraigR973/the-coupon/actions/runs/50651189049 PASS for
 - One `/ship-prod` for Batches 278 and 279, then the fixture's repair, on the owner's go.
 
 **Next:** that `/ship-prod`, then Batch 274.
+
+## Batch 281 — A Lowland League club is one club in its league and in the cups
+**Commits:** `f687a7a` (implementation) · verified: `scripts/ci-local.sh` PASS (12 checks, 2,415
+backend, 1,673 frontend, 1 seeded journey, zero skips, tree `782d1d02`; first run on `90741ae`,
+rerun after rebasing onto the 278/279 shipment record) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/51034127930 PASS for
+`f687a7ae6f26d83bedc2e4b8f344ee7694151acb`
+
+### Key facts for future sessions
+- The odds source gives a club one id per competition. A new id now joins a stored club only by
+  exact name (after `normalise_name`), within one country ("England Amateur" counts as England),
+  never men's to women's (slug word women, womens or ladies), and only when one club has the name.
+- Releasing the code joins none of the 30 stored Lowland doubles. `python -m src.join_doubled_clubs`
+  (`--dry-run`, then `--apply` on the owner's go) prints every affected row as one `ROWS` line
+  first; the older record keeps everything and the newer one's id stays as an odds-api.io link.
+  Runbook, undo script and the production copy are in `.local/batch-281/` (git-ignored; the copy
+  holds member data: delete it after the join).
+- Rehearsed on the copy of 21 Dec 23:36 UTC: 30 joined, Lowland clubs short a match on the four
+  open cards 13 to 0, the 16 Jan cup ties gain position and form, a replayed next read adds no
+  club and moves no match, and the undo from `ROWS` restored all 42 tables exactly.
+- The two Cymru North pairs were already half-joined on that copy by the old code: their newer ids
+  point at Rhyl 1879 and Bangor 1876, their matches did not move, and Rhyl 1879's last five shows
+  a 19 Sep cup tie instead of 14 Nov. `--pair 1914729 oa:4914 --pair 1503255 oa:934387` joins them.
+- 29 new tests catch 31 of 31 planted faults.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- One `/ship-prod` for Batch 281, then the join of the 30 Lowland and 2 Cymru North pairs, on the
+  owner's go.
+
+**Next:** that `/ship-prod` and join, then Batch 274.

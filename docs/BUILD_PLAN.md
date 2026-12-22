@@ -3335,7 +3335,7 @@ of the exact lines, asked once per batch before its gate.
 
   Scope boundary: words on three screens. **Web-only.**
 
-- [ ] **Batch 281 — A Lowland League club is one club in its league and in the cups** — found on
+- [x] **Batch 281 — A Lowland League club is one club in its league and in the cups** ✅ 2026-12-22 — found on
   20 Dec 2026 by looking for clubs stored twice after the first read in production. The odds source
   gives a Lowland club one id in the league and another in the Scottish Cup (Brechin City:
   `10004039451067` and `2378`), and FotMob had filed these clubs under the cup. So 30 of the 33 have

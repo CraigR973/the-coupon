@@ -50,7 +50,12 @@ Checked 2026-10-10 unless a line says otherwise.
 - **One thing is still wrong in that form** (found 20 Dec by checking every stored match; the
   other, a match listed twice, was fixed by Batch 279 on 22 Dec). 30 of the 33 Lowland clubs are
   stored twice, once for the league and once for the cups, so the last five of 13 leaves out a
-  Scottish Cup match: Batch 281.
+  Scottish Cup match. Batch 281 is merged (22 Dec, `f687a7a`) and not shipped: its code stops new
+  doubles, and `python -m src.join_doubled_clubs` joins the 30 stored ones (rehearsed on the copy
+  of 21 Dec 23:36 UTC: 13 short last fives to 0, undo exact). The two Cymru North pairs were found
+  half-joined on that copy: their newer ids already point at Rhyl 1879 and Bangor 1876, but their
+  matches did not move, so Rhyl 1879's last five shows a 19 Sep cup tie, not the 14 Nov league
+  match. `--pair` joins them by hand. Release and joins wait for the owner's go.
 - **Batch 276 is live** (19 Dec, `21b1e8f`, API-only; shipped as `ddf87d0`, no migration; API
   00:39 UTC and payments 00:41 UTC, as the owner scheduled: "Yes, ship tonight", 18 Dec,
   17:16:34 UTC). On both cards a club's position comes from
@@ -459,11 +464,11 @@ phone shortlist, is live (14 Dec); 241, 268, 269 and 270 are live (Release 1, 16
 Batches 271 and 272, the locked Fantasy member picks and member weekly history, are live (17 Dec).
 Batch 276 (found 18 Dec: the cards showed 2 Dec positions and 29 Nov form, undated) is live
 (19 Dec). 273 (last five from odds-api.io's past results) and 277 (league tables from
-Wikipedia) are live and switched on (20 Dec). 278
-(a cup tie settles on its 90-minute score; the owner said yes on 20 Dec) is merged and owes
-`/ship-prod`, and so does 279 (a match the source lists twice counts once): one release, on the
-owner's go. Next: 274 and 275. 280 (the rules screen describes the two games and the 90-minute
-rule) and 281 (a Lowland club is one club in its league and in the cups) wait for the owner's go.
+Wikipedia) are live and switched on (20 Dec). 278 (a cup tie settles on its 90-minute score) and
+279 (a match the source lists twice counts once) are live (22 Dec). 281 (a Lowland club is one
+club in its league and in the cups) is merged and owes `/ship-prod`, then the join of stored
+clubs, on the owner's go (22 Dec). Next: 274 and 275. 280 (the rules screen describes the two
+games and the 90-minute rule) waits for the owner's go.
 The owner dropped TheSportsDB's $9 plan on 19 Dec (ADR 0010).
 211 waits for late January, after Monzo's re-approval; 230 stays deferred.
 
@@ -579,7 +584,7 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** one `/ship-prod` for Batches 278 and 279 and the repair of one fixture, on the owner's go, then 274. Member weekly history is live on the
+**Next:** one `/ship-prod` for Batch 281, then the join of the 30 Lowland and 2 Cymru North club pairs, on the owner's go (22 Dec), then 274. Member weekly history is live on the
 web (17 Dec), with Release 1's API in sync. Before activating Yer Leagues A Joke, stop the silence alarm firing
 between activation and the first complete card. Confirm a natural payment on the organiser's
 Payments screen. Batch 211 stays deferred; the season-calendar backfill remains owner-gated,
