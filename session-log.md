@@ -11187,3 +11187,31 @@ expected at the old-trusted-guard comparison (the commit changes
 - No application code, API contract, database schema or production data changed.
 
 **Next:** Batch 280 from this attestation state.
+
+## Batch 280 — The rules screen describes the two games and the 90-minute rule
+**Commits:** `2434d27` (oracle approval), `099492a` (attestation), `395e9ff` (implementation) ·
+verified: `scripts/ci-local.sh` PASS (12 checks, 2,415 backend, 1,681 frontend, 1 seeded journey,
+zero skips, tree `297ebe50`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/51109017040 PASS for
+`395e9ffef1291b2570763c9b389f38136e779403`
+
+### Key facts for future sessions
+- Settings → About & scoring rules reads the same league list as Home (`/api/v1/me/games`). A
+  member of a two-game league reads the Group pick and the Fantasy picks; a member only on the old
+  format keeps the one-pick rules; a member of both sees the one-pick rules under "Your other
+  leagues". Everyone reads the 90-minute rule. If the list fails (or the format is off site-wide),
+  the page shows the one-pick rules, as before.
+- The sign-in line "Two games. One coupon. Every Saturday." shows to every visitor (nobody's league
+  is known before sign-in), on the sign-in, register, join and first-open screens.
+- Admin → Results asks for the score after 90 minutes; its boxes are "<club> goals after 90
+  minutes", and a correction with no score says "Enter the score after 90 minutes, or mark it not
+  played".
+- Built and held from 09:23 UTC until no API release was owed (owner: "hold until release"); the
+  owner said "Close out 280" at 15:43 UTC. The live About and Admin Results chunks equal the gate's
+  build once hashes are normalised.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- None. The wording was approved by the owner on 22 Dec ("Yes, build it").
+
+**Next:** Batch 274.

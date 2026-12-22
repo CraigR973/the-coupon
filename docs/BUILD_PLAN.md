@@ -3319,7 +3319,7 @@ of the exact lines, asked once per batch before its gate.
   Scope boundary: joining results to stored matches. **API-only: `/ship-prod` owed**, in one release
   with 278.
 
-- [ ] **Batch 280 — The rules screen describes the two games and the 90-minute rule** — found on
+- [x] **Batch 280 — The rules screen describes the two games and the 90-minute rule** ✅ 2026-12-22 — found on
   20 Dec 2026 while building 278. **Waits for the owner's go: the wording is for members.**
   Settings → About & scoring rules still describes the one-pick game: one selection a week, first
   come first served, the 14:30 lock. The sign-in screen says the same: "One pick. One coupon. Every
