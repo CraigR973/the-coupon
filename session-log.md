@@ -11167,3 +11167,23 @@ https://github.com/CraigR973/the-coupon/actions/runs/51034127930 PASS for
   owner's go.
 
 **Next:** that `/ship-prod` and join, then Batch 274.
+
+## Gate maintenance — Batch 280 oracle approval
+**Commit:** `2434d27` · owner-approved 22 Dec 2026 ("1) yes 2) yes, hold until release",
+09:22:45 UTC) · CI: https://github.com/CraigR973/the-coupon/actions/runs/51100090041 failed as
+expected at the old-trusted-guard comparison (the commit changes
+`scripts/assert-quality-guardrails.sh`), as the approval commits for Batches 264 and 272 did
+
+### Key facts for future sessions
+- Batch 280 may remove only the one oracle line fingerprinted in the guard: the sign-in check for
+  "One pick. One coupon. Every Saturday." in `LoginPage.test.tsx`, which looks for "Two games. One
+  coupon. Every Saturday." instead. The two `AdminOperations.test.tsx` lines that type into the
+  renamed score boxes are quoted in the row; neither is an oracle. Every other removed oracle stays
+  blocked.
+- The owner asked for the approval to wait until no API release was owed; 278, 279 and 281 were
+  live by 12:21 UTC, and the owner said "Close out 280" at 15:43 UTC.
+- Main's guard replayed on the rebased 280 worktree: PASS, "owner-approved exact oracle
+  replacements applied".
+- No application code, API contract, database schema or production data changed.
+
+**Next:** Batch 280 from this attestation state.
