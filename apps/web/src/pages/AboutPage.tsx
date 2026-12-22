@@ -1,4 +1,7 @@
 import { PageHeader } from '../components/PageHeader';
+import { Skeleton } from '../components/ui/skeleton';
+import { useAuth } from '../contexts/AuthContext';
+import { useHomeGames } from '../hooks/useHomeGames';
 import { potentialPoints } from '../lib/coupon';
 
 const EXAMPLES: ReadonlyArray<{ odds: number; note: string }> = [
@@ -17,37 +20,139 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export function AboutPage() {
+/** Every format settles on this score (Batch 278), so both views carry the line. */
+function NinetyMinuteRule() {
   return (
-    <div className="max-w-xl space-y-6">
-      <PageHeader title="About & scoring rules" back={{ to: '/settings' }} />
+    <li>
+      <strong className="text-text-primary">A match counts the score after 90 minutes</strong> and
+      stoppage time. In a cup tie, extra time and penalties never count.
+    </li>
+  );
+}
 
-      <Section title="How it works">
+/** The one-pick format: today's five rules, unchanged, and the 90-minute rule. */
+function OnePickRules() {
+  return (
+    <ul className="space-y-2 text-sm font-sans leading-snug text-text-secondary">
+      <li>
+        <strong className="text-text-primary">One pick a week.</strong> Choose a single selection — a
+        match result (1X2) or Both Teams to Score — from this Saturday's slate.
+      </li>
+      <li>
+        <strong className="text-text-primary">First come, first served.</strong> No two members of a
+        leaderboard can hold the same selection. Once it's taken, it's gone.
+      </li>
+      <li>
+        <strong className="text-text-primary">Odds freeze when you pick.</strong> Your price is locked in
+        the moment you grab it, even if it drifts later.
+      </li>
+      <li>
+        <strong className="text-warning">Picks lock at 14:30</strong> on Saturday. After that you can't
+        change your selection.
+      </li>
+      <li>
+        <strong className="text-text-primary">Win → odds × 10 points</strong> (rounded). Longer odds pay
+        more. Lose or void → nothing. Season total is cumulative.
+      </li>
+      <NinetyMinuteRule />
+    </ul>
+  );
+}
+
+function TwoGameRules() {
+  return (
+    <>
+      <Section title="Two games a week">
+        <p className="text-sm font-sans leading-snug text-text-secondary">
+          Each week has two games: a Group pick for the coupon, and up to six Fantasy picks for
+          points. Pay your £1 for the week before you pick in either.
+        </p>
+      </Section>
+
+      <Section title="Group pick (locks Sat 14:30)">
         <ul className="space-y-2 text-sm font-sans leading-snug text-text-secondary">
           <li>
-            <strong className="text-text-primary">One pick a week.</strong> Choose a single selection — a
-            match result (1X2) or Both Teams to Score — from this Saturday's slate.
+            <strong className="text-text-primary">One pick each</strong> from Saturday's 15:00 games: a
+            match result or Both Teams to Score.
           </li>
           <li>
-            <strong className="text-text-primary">First come, first served.</strong> No two members of a
-            leaderboard can hold the same selection. Once it's taken, it's gone.
+            <strong className="text-text-primary">One match, one member.</strong> Once someone picks a
+            match, nobody else can pick from it. Everyone can see who has picked what.
           </li>
           <li>
-            <strong className="text-text-primary">Odds freeze when you pick.</strong> Your price is locked in
-            the moment you grab it, even if it drifts later.
+            <strong className="text-text-primary">No prices, no points.</strong> Every member's pick goes
+            on one coupon, which lands if no pick loses. A void pick doesn't count against it.
           </li>
           <li>
-            <strong className="text-warning">Picks lock at 14:30</strong> on Saturday. After that you can't
-            change your selection.
-          </li>
-          <li>
-            <strong className="text-text-primary">Win → odds × 10 points</strong> (rounded). Longer odds pay
-            more. Lose or void → nothing. Season total is cumulative.
+            <strong className="text-text-primary">You can change your pick</strong> until 14:30.
           </li>
         </ul>
       </Section>
 
-      <Section title="If your pick wins">
+      <Section title="Fantasy picks (locks Sat 12:00)">
+        <ul className="space-y-2 text-sm font-sans leading-snug text-text-secondary">
+          <li>
+            <strong className="text-text-primary">Up to six picks</strong> from games kicking off between
+            Saturday 12:30 and Sunday night, including Spain, Italy, Germany and France. Each pick must
+            be from a different match.
+          </li>
+          <li>
+            <strong className="text-text-primary">Others can pick the same as you</strong>, and your Group
+            pick can be one of them. Nobody sees your picks until 12:00.
+          </li>
+          <li>
+            <strong className="text-text-primary">Your price freezes when you save.</strong> If you change
+            a pick, you take the price at that moment.
+          </li>
+          <li>
+            <strong className="text-text-primary">Each winner scores price × 10</strong>, rounded. Losing
+            and void picks score nothing. Your points go into the season table, and the highest total
+            wins the week.
+          </li>
+        </ul>
+      </Section>
+
+      <Section title="Every match">
+        <ul className="space-y-2 text-sm font-sans leading-snug text-text-secondary">
+          <NinetyMinuteRule />
+        </ul>
+      </Section>
+    </>
+  );
+}
+
+export function AboutPage() {
+  const { player } = useAuth();
+  // The same query Home reads (cached): one row per league the member plays, legacy included.
+  // A failed read falls back to the one-pick rules, which is what this page showed before.
+  const { data, isPending, isError } = useHomeGames(player?.id);
+  const leagues = data?.leagues ?? [];
+  const twoGame = !isError && leagues.some((league) => league.two_games_enabled);
+  const alsoOnePick = twoGame && leagues.some((league) => !league.two_games_enabled);
+  const waiting = !!player && isPending;
+
+  return (
+    <div className="max-w-xl space-y-6">
+      <PageHeader title="About & scoring rules" back={{ to: '/settings' }} />
+
+      {waiting ? (
+        <Skeleton className="h-48 w-full" aria-label="Loading the rules" />
+      ) : twoGame ? (
+        <>
+          <TwoGameRules />
+          {alsoOnePick && (
+            <Section title="Your other leagues">
+              <OnePickRules />
+            </Section>
+          )}
+        </>
+      ) : (
+        <Section title="How it works">
+          <OnePickRules />
+        </Section>
+      )}
+
+      <Section title={twoGame ? 'If a Fantasy pick wins' : 'If your pick wins'}>
         <table className="w-full border-collapse text-xs font-sans" aria-label="Odds to points examples">
           <thead>
             <tr className="border-b border-border">

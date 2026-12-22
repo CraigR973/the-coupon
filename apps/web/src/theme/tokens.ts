@@ -106,6 +106,6 @@ export const brand = {
   short: 'The Coupon',
   wordmarkTop: 'The',
   wordmarkBottom: 'Coupon',
-  tagline: 'One pick. One coupon. Every Saturday.',
-  taglineSub: 'Grab your selection before 14:30 — no two the same.',
+  tagline: 'Two games. One coupon. Every Saturday.',
+  taglineSub: 'Fantasy picks by 12:00, your Group pick by 14:30.',
 } as const;

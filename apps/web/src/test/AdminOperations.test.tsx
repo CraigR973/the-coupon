@@ -282,6 +282,18 @@ describe('the manual results screen', () => {
     expect(screen.getByLabelText(/not played/i)).toBeTruthy();
   });
 
+  // Batch 278 settles on 90 minutes, and a typed result settles exactly as typed (Batch 280).
+  it('asks for the score after 90 minutes, never extra time or penalties', async () => {
+    apiFetch.mockResolvedValue(PENDING);
+
+    renderPage(<AdminResultsPage />);
+
+    expect(
+      await screen.findByText(/type the score after 90 minutes and stoppage time, never extra time or penalties/i),
+    ).toBeTruthy();
+    expect(screen.getByText(/a result settles exactly as typed/i)).toBeTruthy();
+  });
+
   it('sends the score it was given', async () => {
     apiFetch.mockImplementation(async (path: string) =>
       path.endsWith('/settle') ? { picks_resolved: 2, settled: true } : PENDING,
@@ -391,8 +403,8 @@ describe('correcting a settled result', () => {
 
     renderPage(<AdminResultsPage />);
     fireEvent.click(await screen.findByRole('button', { name: /find a match to correct/i }));
-    fireEvent.change(await screen.findByLabelText('Forfar final goals'), { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText('Brechin final goals'), { target: { value: '1' } });
+    fireEvent.change(await screen.findByLabelText('Forfar goals after 90 minutes'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Brechin goals after 90 minutes'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText(/why forfar v brechin is being corrected/i), {
       target: { value: 'Finished 1-1, not 2-1' },
     });
@@ -409,6 +421,22 @@ describe('correcting a settled result', () => {
     expect(toastSuccess).toHaveBeenCalledWith(
       '3 pick(s) re-scored across 2 league(s) · 3 member(s) told',
     );
+  });
+
+  it('asks for the score after 90 minutes when a correction has no score', async () => {
+    correctionApi();
+
+    renderPage(<AdminResultsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /find a match to correct/i }));
+    fireEvent.change(await screen.findByLabelText(/why forfar v brechin is being corrected/i), {
+      target: { value: 'Went to extra time' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /correct result/i }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith('Enter the score after 90 minutes, or mark it not played'),
+    );
+    expect(apiFetch.mock.calls.some(([path]) => String(path).endsWith('/correct'))).toBe(false);
   });
 
   it('will not send a correction without a reason', async () => {

@@ -101,6 +101,10 @@ export function OddsGuide({ storageKey = DEFAULT_STORAGE_KEY, defaultOpen = fals
               <strong className="text-text-primary">Win → odds × 10 points</strong> (rounded). Longer odds pay
               more. Lose or void → nothing. Season total is cumulative.
             </li>
+            <li>
+              <strong className="text-text-primary">A match counts the score after 90 minutes</strong> and
+              stoppage time. In a cup tie, extra time and penalties never count.
+            </li>
           </ul>
 
           <div className="px-4 pb-4">

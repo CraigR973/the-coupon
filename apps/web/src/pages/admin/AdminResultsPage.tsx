@@ -96,6 +96,12 @@ export function AdminResultsPage() {
       <PageHeader eyebrow="Site admin" title="Results" />
       <AdminNav />
 
+      {/* Batch 278 settles on 90 minutes; a typed result settles exactly as typed. */}
+      <p className="mb-4 font-sans text-sm text-text-secondary">
+        Type the score after 90 minutes and stoppage time, never extra time or penalties. A result
+        settles exactly as typed.
+      </p>
+
       {isLoading ? (
         <div className="space-y-2">
           {[0, 1].map((i) => (
@@ -246,7 +252,7 @@ function CorrectSettledResult() {
   async function correct(fixture: AdminSettledFixture) {
     const entry = entryFor(fixture.fixture_id);
     if (!entry.void && (entry.home === '' || entry.away === '')) {
-      toast.error('Enter the final score, or mark it not played');
+      toast.error('Enter the score after 90 minutes, or mark it not played');
       return;
     }
     if (entry.reason.trim().length < 3) {
@@ -316,7 +322,7 @@ function CorrectSettledResult() {
                     </p>
                     <div className="flex items-center gap-2">
                       <Input
-                        aria-label={`${fixture.home} final goals`}
+                        aria-label={`${fixture.home} goals after 90 minutes`}
                         inputMode="numeric"
                         className="w-16"
                         disabled={entry.void}
@@ -329,7 +335,7 @@ function CorrectSettledResult() {
                       />
                       <span className="font-mono text-text-muted">–</span>
                       <Input
-                        aria-label={`${fixture.away} final goals`}
+                        aria-label={`${fixture.away} goals after 90 minutes`}
                         inputMode="numeric"
                         className="w-16"
                         disabled={entry.void}
