@@ -50,8 +50,10 @@ from src.services.football_provider import (
     TeamRef,
     current_season,
     form_result,
+    season_for,
 )
 from src.services.result_identity import adopt_identities
+from src.services.season_calendar import season_bounds, season_label
 from src.services.team_matching import (
     normalise_name,
     record_alias,
@@ -164,6 +166,48 @@ class ResultEntry(BaseModel):
     away: str
     home_goals: int
     away_goals: int
+
+
+class ResultsWeekSummary(BaseModel):
+    """One Monday-to-Sunday football week, named by its Saturday (Batch 274)."""
+
+    #: The week's name: a member says "Saturday the 19th", not "the week of the 14th".
+    saturday: date
+    #: Monday, the week's first London calendar day.
+    starts_on: date
+    #: Sunday, its last.
+    ends_on: date
+    #: Finished matches in it, across the whole pool.
+    matches: int
+
+
+class ResultsWeek(BaseModel):
+    """One football week of results and the season's weeks that have any (Batch 274).
+
+    Shaped for the Results tab stepping through a season with ‹ › (Batch 275): one
+    request answers the week on screen, where the arrows go, and the whole list, so a step
+    is one round trip and the screen never has to guess which weeks exist.
+    """
+
+    #: The season by its starting year (2026-27 is ``2026``); a week belongs to the season
+    #: its Saturday falls in, so a week is never split between two seasons.
+    season: int
+    #: How the season is written on a screen: ``2026/27``.
+    season_label: str
+    #: The week on screen. ``None`` only when nothing was asked for and the season holds
+    #: no results at all; a week that was asked for always comes back, empty or not.
+    week: ResultsWeekSummary | None
+    #: The nearest earlier and later weeks *in this season* that have results — where ‹
+    #: and › go. ``None`` at either end of the season's results.
+    previous_week: date | None
+    next_week: date | None
+    #: Every week of the season with at least one result, oldest first.
+    weeks: list[ResultsWeekSummary]
+    #: The week's finished matches, newest first — the same rows and order as
+    #: ``GET /football/results``, so one screen groups both the same way.
+    results: list[ResultEntry]
+    #: True when the week held more rows than the backstop and some were left off.
+    truncated: bool
 
 
 class TeamSeasonMatch(BaseModel):
@@ -958,6 +1002,178 @@ async def recent_results(
         )
         for match, home, away in rows.all()
     ]
+
+
+# ── Results by football week (Batch 274) ───────────────────────────────────────
+#
+# **A different week from the game's.** :func:`~src.services.season_calendar.canonical_saturday`
+# and :func:`~src.services.football_week.football_week` are the league's Wednesday-to-Tuesday
+# *scoring* week, which exists so a Tuesday night round and the Saturday before it never
+# score twice. A member reading results means the calendar week instead: Monday to Sunday,
+# named by its Saturday. Reusing the scoring week here would file Monday night's match
+# under the previous Saturday and Wednesday's under the next one.
+
+
+def results_week(day: date) -> ResultsWeekSummary:
+    """The Monday-to-Sunday week ``day`` falls in, with no matches counted yet."""
+    monday = day - timedelta(days=day.weekday())
+    return ResultsWeekSummary(
+        saturday=monday + timedelta(days=5),
+        starts_on=monday,
+        ends_on=monday + timedelta(days=6),
+        matches=0,
+    )
+
+
+def results_week_season(saturday: date) -> int:
+    """The season a week belongs to: the one its Saturday falls in (1 July to 30 June).
+
+    By the Saturday rather than by each day, so the week of Monday 29 June 2026 to Sunday
+    5 July is wholly 2026/27 and no week is ever split across two seasons.
+    """
+    return season_for(saturday)
+
+
+def season_week_span(season: int) -> tuple[date, date]:
+    """The first Monday and last Sunday of the weeks whose Saturday is in ``season``.
+
+    Consecutive seasons' spans meet exactly: 2026/27 runs from Monday 29 June 2026 to
+    Sunday 27 June 2027, and 2027/28 starts on Monday 28 June 2027.
+    """
+    first, last = season_bounds(season)
+    first_saturday = first + timedelta(days=(5 - first.weekday()) % 7)
+    last_saturday = last - timedelta(days=(last.weekday() - 5) % 7)
+    return first_saturday - timedelta(days=5), last_saturday + timedelta(days=1)
+
+
+def _uk_week_monday() -> ColumnElement[date]:
+    """The Monday of a match's London week, on the same double conversion as the day.
+
+    ``date_trunc('week', …)`` truncates to Monday in PostgreSQL (ISO weeks). It is applied
+    to the *London* wall-clock time, so a Sunday 23:30 kick-off in British Summer Time —
+    22:30 UTC — stays on Sunday, and a Sunday 23:30 GMT kick-off is not pushed into Monday.
+    """
+    local = Match.kickoff_utc.op("AT TIME ZONE")("UTC").op("AT TIME ZONE")(UK_TZ_NAME)
+    return cast(func.date_trunc("week", local), Date)
+
+
+async def results_by_week(
+    db: AsyncSession,
+    competitions: Sequence[CompetitionKey],
+    *,
+    season: int | None,
+    week: date | None,
+    max_rows: int,
+) -> ResultsWeek:
+    """One football week of finished matches, and the season's weeks that have any.
+
+    ``week`` is any date in the wanted week; it is read as the Monday-to-Sunday London
+    week around it. ``season`` defaults to that week's season. With neither, the answer
+    opens on the newest week that has results anywhere in the pool, which is what the
+    Results tab shows first — and on 1 July, before a ball is kicked in the new season, that
+    is the end of the last one rather than an empty screen.
+
+    **Empty is an answer, not an error.** Stored history does not reach every week: in
+    production on 22 Dec 2026 the 2026/27 season had results in each of its 25 weeks from
+    Saturday 11 July, none from 1 to 10 July, and only two cups' worth for 2025/26. A week
+    asked for with nothing in it comes back with no rows and the nearest weeks that do have
+    results, so the screen can step past it.
+
+    The caller checks that ``week`` is in ``season``; here a mismatch is a programming
+    error, so it raises rather than answering with a week from another season.
+
+    ``max_rows`` is a backstop like :func:`recent_results`'s, but sized for a week: the
+    busiest production week so far held 294 finished matches across 23 competitions.
+    """
+    slugs = [competition.slug for competition in competitions]
+    played = (
+        Match.competition_id.in_(slugs),
+        Match.finished.is_(True),
+        Match.home_goals.is_not(None),
+        Match.away_goals.is_not(None),
+    )
+    match_day = _uk_match_day()
+
+    if week is None and season is None and slugs:
+        newest = (await db.execute(select(func.max(match_day)).where(*played))).scalar()
+        if newest is not None:
+            week = newest
+    wanted = results_week(week) if week is not None else None
+    if season is None:
+        season = results_week_season(wanted.saturday) if wanted is not None else current_season()
+    elif wanted is not None and results_week_season(wanted.saturday) != season:
+        raise ValueError(f"week of {wanted.saturday} is not in season {season}")
+
+    first_monday, last_sunday = season_week_span(season)
+    weeks: list[ResultsWeekSummary] = []
+    if slugs:
+        monday = _uk_week_monday()
+        counted = await db.execute(
+            select(monday.label("monday"), func.count().label("matches"))
+            .where(*played, match_day.between(first_monday, last_sunday))
+            .group_by(monday)
+            .order_by(monday)
+        )
+        for starts_on, matches in counted.all():
+            weeks.append(results_week(starts_on).model_copy(update={"matches": matches}))
+
+    if wanted is None and weeks:
+        wanted = weeks[-1]
+    elif wanted is not None:
+        held = next((each for each in weeks if each.saturday == wanted.saturday), None)
+        wanted = held or wanted
+
+    results: list[ResultEntry] = []
+    truncated = False
+    if wanted is not None and wanted.matches > 0 and max_rows > 0:
+        home_team = Team.__table__.alias("home_team")
+        away_team = Team.__table__.alias("away_team")
+        # The UTC range only lets the kick-off index narrow the scan; the London day
+        # decides. London is never more than an hour from UTC, so a day either side is
+        # ample.
+        near_start = datetime.combine(wanted.starts_on - timedelta(days=1), datetime.min.time())
+        near_end = datetime.combine(wanted.ends_on + timedelta(days=2), datetime.min.time())
+        rows = await db.execute(
+            select(Match, home_team.c.name, away_team.c.name)
+            .join(home_team, home_team.c.id == Match.home_team_id)
+            .join(away_team, away_team.c.id == Match.away_team_id)
+            .where(
+                *played,
+                Match.kickoff_utc >= near_start,
+                Match.kickoff_utc < near_end,
+                match_day.between(wanted.starts_on, wanted.ends_on),
+            )
+            .order_by(Match.kickoff_utc.desc(), Match.provider_match_id)
+            .limit(max_rows + 1)
+        )
+        found = rows.all()
+        truncated = len(found) > max_rows
+        results = [
+            ResultEntry(
+                match_id=str(match.id),
+                competition_id=match.competition_id,
+                competition=match.competition,
+                kickoff_utc=match.kickoff_utc,
+                home=home,
+                away=away,
+                home_goals=match.home_goals or 0,
+                away_goals=match.away_goals or 0,
+            )
+            for match, home, away in found[:max_rows]
+        ]
+
+    earlier = [each.saturday for each in weeks if wanted and each.saturday < wanted.saturday]
+    later = [each.saturday for each in weeks if wanted and each.saturday > wanted.saturday]
+    return ResultsWeek(
+        season=season,
+        season_label=season_label(season),
+        week=wanted,
+        previous_week=earlier[-1] if earlier else None,
+        next_week=later[0] if later else None,
+        weeks=weeks,
+        results=results,
+        truncated=truncated,
+    )
 
 
 async def team_season_matches(

@@ -2,6 +2,8 @@
 
 ``GET /api/v1/football/tables``  — a table per competition we hold data for.
 ``GET /api/v1/football/results`` — the latest finished matches across them.
+``GET /api/v1/football/results/week`` — one football week of results, and the season's
+weeks that have any (Batch 274).
 ``GET /api/v1/football/teams/{team_id}/season`` — one club's whole season (Batch 110).
 
 The other half of Batch 16 is inline rather than here: each fixture on the pick screen
@@ -25,6 +27,7 @@ configuration left to protect.
 """
 
 import uuid
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
@@ -36,13 +39,18 @@ from src.database import get_db
 from src.services.football_data import (
     CompetitionTable,
     ResultEntry,
+    ResultsWeek,
     TeamSeason,
     league_tables,
     pooled_competitions,
     recent_results,
+    results_by_week,
+    results_week,
+    results_week_season,
     season_or_default,
     team_season_matches,
 )
+from src.services.season_calendar import season_label
 
 router = APIRouter(prefix="/api/v1/football", tags=["football"])
 
@@ -99,6 +107,71 @@ async def previous_results(
         competitions,
         days=days or settings.football_results_days,
         max_rows=settings.football_results_max_rows,
+    )
+
+
+#: Seasons the weekly read will name. Wide enough for any real one, and narrow enough that
+#: date arithmetic at either end of it can never overflow into a server error.
+FIRST_SEASON = 1900
+LAST_SEASON = 2999
+
+
+@router.get("/results/week", response_model=ResultsWeek)
+async def results_for_a_week(
+    player: CurrentUser,
+    db: Db,
+    season: Annotated[int | None, Query(ge=FIRST_SEASON, le=LAST_SEASON)] = None,
+    week: Annotated[
+        date | None,
+        Query(description="Any date in the wanted Monday-to-Sunday week; its Saturday names it."),
+    ] = None,
+) -> ResultsWeek:
+    """One football week of finished matches, and the season's weeks that have any.
+
+    **The week is Monday to Sunday in London, named by its Saturday** (Batch 274) — not
+    the league's Wednesday-to-Tuesday scoring week. ``week`` may be any day in it; the
+    answer names the week by its Saturday either way. ``season`` (by starting year) and
+    ``week`` are both optional:
+
+    * neither — the newest week with results anywhere in the pool, in its season (the
+      configured season, when one is set, narrows this to that season);
+    * ``season`` alone — that season's newest week with results;
+    * ``week`` — that week, in the season its Saturday falls in. With ``season`` too, the
+      two must agree, or the request is refused with a 422.
+
+    A week with no results is answered, not refused: no rows, and the nearest weeks in
+    the season that have some. ``weeks`` lists every week of the season with results,
+    oldest first, so the screen can step through them.
+
+    **Never reaches a provider**, like every route in this module, and it reads the whole
+    shared pool, as ``/results`` does. ``/results`` itself is unchanged.
+    """
+    if week is not None:
+        # Checked on the date itself first, so the week's arithmetic cannot run off the
+        # end of the calendar (a week in December 9999 has no Sunday).
+        if not FIRST_SEASON <= week.year <= LAST_SEASON:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="That week is outside the seasons we name.",
+            )
+        saturday = results_week(week).saturday
+        if season is not None and results_week_season(saturday) != season:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=(
+                    f"The week of Saturday {saturday.day} {saturday:%b %Y} "
+                    f"is not in {season_label(season)}."
+                ),
+            )
+    competitions = await pooled_competitions(db)
+    return await results_by_week(
+        db,
+        competitions,
+        # The configured season only narrows a read that names neither; a week that
+        # was asked for always answers in its own season.
+        season=season if season is not None or week is not None else settings.football_season,
+        week=week,
+        max_rows=settings.football_results_week_max_rows,
     )
 
 

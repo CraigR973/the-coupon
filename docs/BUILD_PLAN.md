@@ -3375,6 +3375,15 @@ of the exact lines, asked once per batch before its gate.
   3; needs Batch 274 live. The Results tab opens on the latest week with results, with ‹ ›
   through every week of the season. Scope boundary: the Results tab. **Web-only.**
 
+- [ ] **Batch 282 — Last season's cup matches are stored as this season** — found by Batch 274's
+  production read (22 Dec, read-only): 262 FA Cup, FA Trophy and Welsh Cup matches played from
+  24 Oct 2025 to 17 May 2026 carry season 2026. FotMob wrote them (5 and 19 Sep 2026, before it was
+  blocked); the odds-api.io reader names a season by the match date and writes none like this. A
+  club's FA Cup, FA Trophy or Welsh Cup season page for 2026/27 can therefore show last season's ties
+  too. Batch 274's weekly read goes by date and is unaffected. Correct the stored season of those
+  rows to 2025, with the rows saved first. Scope boundary: those stored rows. **Changes production
+  data, so it waits for the owner's go.**
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,

@@ -36,6 +36,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import create_access_token, hash_pin
+from src.config import settings
 from src.database import AsyncSessionLocal
 from src.main import app
 from src.models.fixture import Fixture
@@ -58,6 +59,7 @@ SL2_NAME = f"Scotland - {SAMPLE_SL2}"
 
 TABLES_URL = "/api/v1/football/tables"
 RESULTS_URL = "/api/v1/football/results"
+WEEK_URL = "/api/v1/football/results/week"
 
 
 def season_url(team_id: object, competition: str, season: int = SAMPLE_SEASON) -> str:
@@ -505,3 +507,261 @@ async def test_an_anonymous_caller_gets_no_season(client: AsyncClient, seed: See
     response = await client.get(season_url(await _arsenal_id(seed), seed.played.slug))
 
     assert response.status_code in (401, 403)
+
+
+# ── Results by football week (Batch 274) ───────────────────────────────────────
+#
+# Committed, like everything in this module, so the rows sit in a season nothing else
+# reads (2062/63) under fixed ids, and are removed afterwards. Saturdays 2, 9 and 16
+# September 2062; the 9th's week is left empty on purpose.
+
+WEEK_COMPETITIONS = (
+    CompetitionKey(slug="b274-http-league", name="Scotland - Week League"),
+    CompetitionKey(slug="b274-http-cup", name="Scotland - Week Cup"),
+)
+
+
+class WeekSeed:
+    def __init__(self, reader: Profile) -> None:
+        self.reader = reader
+
+    def auth(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {create_access_token(self.reader.id, self.reader.role)}"}
+
+
+@pytest_asyncio.fixture
+async def week_seed() -> AsyncIterator[WeekSeed]:
+    league, cup = WEEK_COMPETITIONS
+    slugs = [competition.slug for competition in WEEK_COMPETITIONS]
+    async with AsyncSessionLocal() as session:
+        reader = Profile(
+            display_name="b274-reader", pin_hash=hash_pin("1234"), role=UserRole.player
+        )
+        home = Team(
+            provider_team_id="b274-http-home",
+            name="Week Rovers",
+            normalised_name="week rovers",
+            competition_id=league.slug,
+        )
+        away = Team(
+            provider_team_id="b274-http-away",
+            name="Week Athletic",
+            normalised_name="week athletic",
+            competition_id=league.slug,
+        )
+        session.add_all([reader, home, away])
+        await session.flush()
+        session.add_all(
+            [
+                Fixture(
+                    provider_event_id=f"b274-http-{competition.slug}",
+                    home="Week Rovers",
+                    away="Week Athletic",
+                    kickoff_utc=datetime(2062, 9, 23, 14, 0),
+                    competition=competition.name,
+                    competition_id=competition.slug,
+                )
+                for competition in WEEK_COMPETITIONS
+            ]
+        )
+        played = [
+            (league, datetime(2062, 9, 2, 14, 0), 1, 0),
+            (league, datetime(2062, 9, 12, 18, 45), 3, 3),  # Tuesday
+            (cup, datetime(2062, 9, 16, 14, 0), 0, 2),
+            (league, datetime(2062, 9, 17, 22, 30), 1, 1),  # Sunday 23:30 in London
+        ]
+        session.add_all(
+            [
+                Match(
+                    provider_match_id=f"b274-http-{index}",
+                    competition_id=competition.slug,
+                    competition=competition.name,
+                    season=2062,
+                    kickoff_utc=kickoff,
+                    home_team_id=home.id,
+                    away_team_id=away.id,
+                    home_goals=home_goals,
+                    away_goals=away_goals,
+                    finished=True,
+                    state="finished",
+                )
+                for index, (competition, kickoff, home_goals, away_goals) in enumerate(played)
+            ]
+        )
+        await session.commit()
+        await session.refresh(reader)
+
+    try:
+        yield WeekSeed(reader)
+    finally:
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(Match).where(Match.competition_id.in_(slugs)))
+            await session.execute(delete(Team).where(Team.competition_id.in_(slugs)))
+            await session.execute(delete(Fixture).where(Fixture.competition_id.in_(slugs)))
+            await session.execute(delete(Profile).where(Profile.id == reader.id))
+            await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_the_weekly_read_opens_on_the_newest_week_in_the_pool(
+    client: AsyncClient, week_seed: WeekSeed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shape Batch 275's screen is built on, pinned field by field."""
+    monkeypatch.setattr(settings, "football_season", None)
+
+    response = await client.get(WEEK_URL, headers=week_seed.auth())
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {
+        "season",
+        "season_label",
+        "week",
+        "previous_week",
+        "next_week",
+        "weeks",
+        "results",
+        "truncated",
+    }
+    assert (body["season"], body["season_label"]) == (2062, "2062/63")
+    assert body["week"] == {
+        "saturday": "2062-09-16",
+        "starts_on": "2062-09-11",
+        "ends_on": "2062-09-17",
+        "matches": 3,
+    }
+    assert (body["previous_week"], body["next_week"]) == ("2062-09-02", None)
+    assert [(week["saturday"], week["matches"]) for week in body["weeks"]] == [
+        ("2062-09-02", 1),
+        ("2062-09-16", 3),
+    ]
+    assert body["truncated"] is False
+    newest = body["results"][0]
+    assert set(newest) == {
+        "match_id",
+        "competition_id",
+        "competition",
+        "kickoff_utc",
+        "home",
+        "away",
+        "home_goals",
+        "away_goals",
+    }
+    assert newest["kickoff_utc"].startswith("2062-09-17T22:30:00")
+    assert [entry["competition_id"] for entry in body["results"]] == [
+        "b274-http-league",
+        "b274-http-cup",
+        "b274-http-league",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_any_day_asked_for_answers_the_week_named_by_its_saturday(
+    client: AsyncClient, week_seed: WeekSeed
+) -> None:
+    for day in ("2062-09-11", "2062-09-13", "2062-09-17"):
+        response = await client.get(WEEK_URL, params={"week": day}, headers=week_seed.auth())
+
+        assert response.status_code == 200
+        assert response.json()["week"]["saturday"] == "2062-09-16"
+        assert len(response.json()["results"]) == 3
+
+
+@pytest.mark.asyncio
+async def test_an_empty_week_asked_for_is_answered_not_refused(
+    client: AsyncClient, week_seed: WeekSeed
+) -> None:
+    response = await client.get(
+        WEEK_URL, params={"season": 2062, "week": "2062-09-09"}, headers=week_seed.auth()
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["week"] == {
+        "saturday": "2062-09-09",
+        "starts_on": "2062-09-04",
+        "ends_on": "2062-09-10",
+        "matches": 0,
+    }
+    assert body["results"] == []
+    assert (body["previous_week"], body["next_week"]) == ("2062-09-02", "2062-09-16")
+
+
+@pytest.mark.asyncio
+async def test_a_season_alone_opens_on_its_newest_week_and_an_empty_one_on_none(
+    client: AsyncClient, week_seed: WeekSeed
+) -> None:
+    held = await client.get(WEEK_URL, params={"season": 2062}, headers=week_seed.auth())
+    empty = await client.get(WEEK_URL, params={"season": 2064}, headers=week_seed.auth())
+
+    assert held.json()["week"]["saturday"] == "2062-09-16"
+    assert empty.status_code == 200
+    assert (empty.json()["season_label"], empty.json()["week"]) == ("2064/65", None)
+    assert empty.json()["weeks"] == []
+
+
+@pytest.mark.asyncio
+async def test_a_week_and_a_season_that_disagree_are_refused(
+    client: AsyncClient, week_seed: WeekSeed
+) -> None:
+    response = await client.get(
+        WEEK_URL, params={"season": 2061, "week": "2062-09-16"}, headers=week_seed.auth()
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "The week of Saturday 16 Sep 2062 is not in 2061/62."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"season": 1899},
+        {"season": 3000},
+        {"week": "9999-12-31"},
+        {"week": "1899-12-31"},
+        {"week": "16-09-2062"},
+        {"week": "next"},
+    ],
+)
+async def test_a_season_or_week_out_of_reach_is_refused(
+    client: AsyncClient, week_seed: WeekSeed, params: dict[str, object]
+) -> None:
+    response = await client.get(WEEK_URL, params=params, headers=week_seed.auth())
+
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_an_anonymous_caller_gets_no_week(client: AsyncClient, week_seed: WeekSeed) -> None:
+    assert (await client.get(WEEK_URL)).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_the_weekly_read_never_reaches_a_provider(
+    client: AsyncClient, week_seed: WeekSeed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.services import football_session as session_module
+
+    async def forbidden() -> None:
+        raise AssertionError("the football read path must never acquire a provider")
+
+    monkeypatch.setattr(session_module.football_session, "acquire", forbidden)
+
+    response = await client.get(WEEK_URL, params={"week": "2062-09-16"}, headers=week_seed.auth())
+
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_a_configured_season_narrows_only_a_read_that_names_no_week(
+    client: AsyncClient, week_seed: WeekSeed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "football_season", 2064)
+
+    opened = await client.get(WEEK_URL, headers=week_seed.auth())
+    asked = await client.get(WEEK_URL, params={"week": "2062-09-16"}, headers=week_seed.auth())
+
+    assert (opened.json()["season"], opened.json()["week"]) == (2064, None)
+    assert asked.status_code == 200
+    assert (asked.json()["season"], asked.json()["week"]["matches"]) == (2062, 3)

@@ -57,6 +57,7 @@ from src.services.football_data import (
     league_tables,
     pooled_competitions,
     recent_results,
+    results_by_week,
     season_or_default,
     sync_competition,
     sync_football_data,
@@ -2043,3 +2044,359 @@ async def test_a_club_with_nothing_stored_is_an_empty_season_not_a_missing_one(
 @pytest.mark.asyncio
 async def test_a_club_we_do_not_hold_is_not_a_season_at_all(session: AsyncSession) -> None:
     assert await team_season_matches(session, uuid.uuid4(), "england-premier-league", 2026) is None
+
+
+# ── Results by football week (Batch 274) ───────────────────────────────────────
+#
+# Season 2059 and fixed ids, so nothing here can meet another module's rows: the read is
+# narrowed to these two competitions, and the session rolls back. 1 July 2059 is a Tuesday,
+# so the week of Monday 30 June 2059 belongs to 2059/60; 13 September 2059 is a Saturday in
+# British Summer Time; Saturday 3 January 2060 names the week across the new year.
+
+WEEK_LEAGUE = CompetitionKey(slug="b274-week-league", name="Scotland - Week League")
+WEEK_CUP = CompetitionKey(slug="b274-week-cup", name="Scotland - Week Cup")
+
+
+async def _week_clubs(session: AsyncSession) -> tuple[uuid.UUID, uuid.UUID]:
+    home = Team(
+        provider_team_id="b274-home",
+        name="Week Rovers",
+        normalised_name="week rovers",
+        competition_id=WEEK_LEAGUE.slug,
+    )
+    away = Team(
+        provider_team_id="b274-away",
+        name="Week Athletic",
+        normalised_name="week athletic",
+        competition_id=WEEK_LEAGUE.slug,
+    )
+    session.add_all([home, away])
+    await session.flush()
+    return home.id, away.id
+
+
+async def _week_matches(
+    session: AsyncSession,
+    kickoffs: Sequence[datetime],
+    *,
+    competition: CompetitionKey = WEEK_LEAGUE,
+    finished: bool = True,
+    goals: tuple[int | None, int | None] = (2, 1),
+    tag: str = "m",
+) -> None:
+    """Finished matches at naive-UTC kick-offs, the way the store keeps them."""
+    found = await session.execute(select(Team.id).where(Team.provider_team_id == "b274-home"))
+    home = found.scalar_one_or_none()
+    if home is None:
+        home, away = await _week_clubs(session)
+    else:
+        away = (
+            await session.execute(select(Team.id).where(Team.provider_team_id == "b274-away"))
+        ).scalar_one()
+    session.add_all(
+        [
+            Match(
+                provider_match_id=f"b274-{competition.slug}-{tag}-{index}",
+                competition_id=competition.slug,
+                competition=competition.name,
+                season=2059,
+                kickoff_utc=kickoff,
+                home_team_id=home,
+                away_team_id=away,
+                home_goals=goals[0],
+                away_goals=goals[1],
+                finished=finished,
+                state="finished",
+            )
+            for index, kickoff in enumerate(kickoffs)
+        ]
+    )
+    await session.flush()
+
+
+async def _week(session: AsyncSession, **kwargs: Any) -> Any:
+    kwargs.setdefault("season", None)
+    kwargs.setdefault("week", None)
+    kwargs.setdefault("max_rows", 100)
+    return await results_by_week(session, [WEEK_LEAGUE, WEEK_CUP], **kwargs)
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_results_week_runs_monday_to_sunday_on_the_london_clock(
+    session: AsyncSession,
+) -> None:
+    """Both edges of a summer-time week, each an hour from the UTC date line.
+
+    Monday 00:30 in London is still Sunday in UTC, and Sunday 23:30 in London is 22:30 UTC.
+    Read with one time-zone conversion, or with the UTC date, each lands in the wrong week.
+    """
+    await _week_matches(
+        session,
+        [
+            datetime(2059, 9, 7, 22, 30),  # Sunday 7 Sep 23:30 London: the week before
+            datetime(2059, 9, 7, 23, 30),  # Monday 8 Sep 00:30 London: this week
+            datetime(2059, 9, 13, 14, 0),  # Saturday 13 Sep 15:00
+            datetime(2059, 9, 14, 22, 30),  # Sunday 14 Sep 23:30 London: still this week
+            datetime(2059, 9, 14, 23, 30),  # Monday 15 Sep 00:30 London: the week after
+        ],
+    )
+
+    week = await _week(session, week=date(2059, 9, 13))
+
+    assert week.week.saturday == date(2059, 9, 13)
+    assert (week.week.starts_on, week.week.ends_on) == (date(2059, 9, 8), date(2059, 9, 14))
+    assert week.week.matches == 3
+    assert [entry.kickoff_utc.replace(tzinfo=None) for entry in week.results] == [
+        datetime(2059, 9, 14, 22, 30),
+        datetime(2059, 9, 13, 14, 0),
+        datetime(2059, 9, 7, 23, 30),
+    ]
+    assert [(each.saturday, each.matches) for each in week.weeks] == [
+        (date(2059, 9, 6), 1),
+        (date(2059, 9, 13), 3),
+        (date(2059, 9, 20), 1),
+    ]
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_results_week_is_not_the_leagues_wednesday_to_tuesday_week(
+    session: AsyncSession,
+) -> None:
+    """Monday and Tuesday belong to the Saturday after them, Wednesday too.
+
+    The scoring week would file Monday 8 and Tuesday 9 September under Saturday the 6th.
+    """
+    await _week_matches(
+        session,
+        [
+            datetime(2059, 9, 8, 18, 45),  # Monday
+            datetime(2059, 9, 9, 18, 45),  # Tuesday
+            datetime(2059, 9, 10, 18, 45),  # Wednesday
+            datetime(2059, 9, 6, 14, 0),  # Saturday the 6th
+        ],
+    )
+
+    week = await _week(session, week=date(2059, 9, 9))
+
+    assert week.week.saturday == date(2059, 9, 13)
+    assert week.week.matches == 3
+    assert [(each.saturday, each.matches) for each in week.weeks] == [
+        (date(2059, 9, 6), 1),
+        (date(2059, 9, 13), 3),
+    ]
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_week_belongs_to_the_season_its_saturday_is_in(session: AsyncSession) -> None:
+    """Monday 30 June 2059 is in 2058/59 by its date, but its Saturday is 5 July."""
+    await _week_matches(
+        session,
+        [
+            datetime(2059, 6, 28, 14, 0),  # Saturday 28 June: 2058/59's last week
+            datetime(2059, 6, 30, 18, 45),  # Monday 30 June: 2059/60's first week
+            datetime(2060, 6, 26, 14, 0),  # Saturday 26 June 2060: 2059/60's last week
+            datetime(2060, 6, 29, 18, 45),  # Tuesday 29 June 2060: 2060/61's first week
+        ],
+    )
+
+    this = await _week(session, season=2059)
+    before = await _week(session, season=2058)
+    after = await _week(session, season=2060)
+
+    assert (this.season, this.season_label) == (2059, "2059/60")
+    assert [each.saturday for each in this.weeks] == [date(2059, 7, 5), date(2060, 6, 26)]
+    assert [each.saturday for each in before.weeks] == [date(2059, 6, 28)]
+    assert [each.saturday for each in after.weeks] == [date(2060, 7, 3)]
+    first = await _week(session, week=date(2059, 6, 30))
+    assert (first.season, first.week.saturday, first.week.matches) == (2059, date(2059, 7, 5), 1)
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_the_week_across_the_new_year_is_one_week_of_its_season(
+    session: AsyncSession,
+) -> None:
+    await _week_matches(
+        session,
+        [
+            datetime(2059, 12, 27, 15, 0),  # Saturday 27 December
+            datetime(2059, 12, 31, 19, 45),  # Wednesday 31 December
+            datetime(2060, 1, 2, 15, 0),  # Friday 2 January
+            datetime(2060, 1, 3, 15, 0),  # Saturday 3 January
+        ],
+    )
+
+    week = await _week(session, week=date(2060, 1, 1))
+
+    assert week.season == 2059
+    assert (week.week.saturday, week.week.matches) == (date(2060, 1, 3), 3)
+    assert (week.week.starts_on, week.week.ends_on) == (date(2059, 12, 29), date(2060, 1, 4))
+    assert [each.saturday for each in week.weeks] == [date(2059, 12, 27), date(2060, 1, 3)]
+    assert week.previous_week == date(2059, 12, 27)
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_with_nothing_asked_the_read_opens_on_the_newest_week_with_results(
+    session: AsyncSession,
+) -> None:
+    await _week_matches(
+        session,
+        [
+            datetime(2059, 9, 6, 14, 0),
+            datetime(2059, 9, 13, 14, 0),
+            datetime(2059, 10, 4, 14, 0),
+        ],
+    )
+
+    newest = await _week(session)
+    in_season = await _week(session, season=2059)
+
+    for answer in (newest, in_season):
+        assert answer.season == 2059
+        assert answer.week.saturday == date(2059, 10, 4)
+        assert answer.previous_week == date(2059, 9, 13)
+        assert answer.next_week is None
+        assert len(answer.results) == 1
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_on_1_july_the_read_opens_on_the_end_of_the_season_just_gone(
+    session: AsyncSession,
+) -> None:
+    """Before a ball is kicked in the new season, the newest results are last season's."""
+    await _week_matches(session, [datetime(2060, 5, 22, 14, 0)])
+
+    opened = await _week(session)
+
+    assert (opened.season, opened.week.saturday) == (2059, date(2060, 5, 22))
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_an_empty_week_is_answered_with_where_the_results_are(
+    session: AsyncSession,
+) -> None:
+    await _week_matches(
+        session,
+        [
+            datetime(2059, 8, 30, 14, 0),
+            datetime(2059, 9, 6, 14, 0),
+            datetime(2059, 10, 4, 14, 0),
+            datetime(2059, 10, 11, 14, 0),
+        ],
+    )
+
+    gap = await _week(session, week=date(2059, 9, 20))
+
+    assert (gap.week.saturday, gap.week.matches) == (date(2059, 9, 20), 0)
+    assert gap.results == []
+    assert (gap.previous_week, gap.next_week) == (date(2059, 9, 6), date(2059, 10, 4))
+    assert [each.saturday for each in gap.weeks] == [
+        date(2059, 8, 30),
+        date(2059, 9, 6),
+        date(2059, 10, 4),
+        date(2059, 10, 11),
+    ]
+    assert gap.truncated is False
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_the_arrows_stop_at_the_seasons_edges(session: AsyncSession) -> None:
+    """The week before a season's first is last season's, so ‹ has nowhere to go."""
+    await _week_matches(
+        session,
+        [
+            datetime(2059, 6, 28, 14, 0),  # 2058/59
+            datetime(2059, 7, 12, 14, 0),
+            datetime(2060, 7, 3, 14, 0),  # 2060/61
+        ],
+    )
+
+    first = await _week(session, week=date(2059, 7, 12))
+
+    assert (first.previous_week, first.next_week) == (None, None)
+    assert [each.saturday for each in first.weeks] == [date(2059, 7, 12)]
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_season_with_no_results_has_no_week_to_open_on(session: AsyncSession) -> None:
+    await _week_matches(session, [datetime(2059, 9, 6, 14, 0)])
+
+    empty = await _week(session, season=2063)
+
+    assert (empty.season, empty.season_label) == (2063, "2063/64")
+    assert (empty.week, empty.weeks, empty.results) == (None, [], [])
+    assert (empty.previous_week, empty.next_week) == (None, None)
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_results_week_counts_only_finished_scored_matches_in_its_pool(
+    session: AsyncSession,
+) -> None:
+    saturday = datetime(2059, 9, 13, 14, 0)
+    await _week_matches(session, [saturday], tag="played")
+    await _week_matches(session, [saturday], competition=WEEK_CUP, tag="cup")
+    await _week_matches(session, [saturday], finished=False, tag="live")
+    await _week_matches(session, [saturday], goals=(None, None), tag="noscore")
+    outside = CompetitionKey(slug="b274-not-asked", name="Scotland - Not Asked")
+    await _week_matches(session, [saturday], competition=outside, tag="outside")
+
+    week = await _week(session, week=date(2059, 9, 13))
+
+    assert week.week.matches == 2
+    assert sorted(entry.competition_id for entry in week.results) == [
+        WEEK_CUP.slug,
+        WEEK_LEAGUE.slug,
+    ]
+    first = next(entry for entry in week.results if entry.competition_id == WEEK_LEAGUE.slug)
+    assert (first.home, first.away, first.home_goals, first.away_goals) == (
+        "Week Rovers",
+        "Week Athletic",
+        2,
+        1,
+    )
+    assert first.competition == WEEK_LEAGUE.name
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_week_past_the_backstop_is_cut_newest_first_and_says_so(
+    session: AsyncSession,
+) -> None:
+    await _week_matches(
+        session,
+        [datetime(2059, 9, 12, 19, 45), datetime(2059, 9, 13, 14, 0), datetime(2059, 9, 14, 14, 0)],
+    )
+
+    cut = await _week(session, week=date(2059, 9, 13), max_rows=2)
+    whole = await _week(session, week=date(2059, 9, 13), max_rows=3)
+
+    assert cut.truncated is True
+    assert [entry.kickoff_utc.day for entry in cut.results] == [14, 13]
+    assert cut.week.matches == 3
+    assert whole.truncated is False
+    assert len(whole.results) == 3
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_week_from_another_season_is_refused_by_the_read(session: AsyncSession) -> None:
+    with pytest.raises(ValueError):
+        await _week(session, season=2058, week=date(2059, 9, 13))
+
+
+@pytest_db
+@pytest.mark.asyncio
+async def test_a_results_week_with_no_pool_is_empty(session: AsyncSession) -> None:
+    week = await results_by_week(session, [], season=2059, week=date(2059, 9, 13), max_rows=10)
+
+    assert (week.week.saturday, week.week.matches) == (date(2059, 9, 13), 0)
+    assert (week.weeks, week.results) == ([], [])

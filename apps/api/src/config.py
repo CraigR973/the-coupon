@@ -339,6 +339,11 @@ class Settings(BaseSettings):
     # A backstop, not a page size. Nothing observed comes close to it; it is here so a
     # pathological ingestion cannot turn one request into an unbounded response.
     football_results_max_rows: int = 400
+    # The same backstop for one football week of results (Batch 274). Sized from
+    # production on 2026-12-22: the busiest Monday-to-Sunday week of 2026/27 held 294
+    # finished matches across 23 competitions, and a week is the unit the screen shows,
+    # so 400 would be too close. A week past it is served truncated and says so.
+    football_results_week_max_rows: int = 1500
     # How many competitions one live-score poll may walk (Batch 72). FotMob needs no key
     # and has no rate limit to protect, so this is politeness and a blast-radius bound
     # rather than a budget: a poll only ever runs while some league has a round in play,
