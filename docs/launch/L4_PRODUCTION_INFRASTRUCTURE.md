@@ -5010,3 +5010,50 @@ stay. To take the code back as well, API `78d36e34-38ca-41c2-afc9-653dbfbb5111` 
 `9d5a9a8f-b47f-4e13-8216-7e1201963b58` (both `ddf87d0`, `032`, taken after 9 Dec, so football data
 stays `none`); no migration, so an image rollback is clean. Cards would again show no position or
 form. Never set `oddsapi` on an image from before Batch 273: it does not know the value.
+
+### 2026-12-22 — `7979862`, Batches 278 and 279, and one fixture put back (no migration)
+
+Approved in chat: the owner answered "Yes, ship now" (22 Dec, 09:03:28 UTC) to a message ending "Ship
+Batches 278 and 279 to production now (API and payments to 7979862, then put back the Cove Rangers v
+East Kilbride fixture of 1 May)?". Batch 278: a cup tie settles on its score after 90 minutes. Batch
+279: a match the odds source lists twice counts once. Source: clean `main` at
+`79798625a9346643b0989391ce570bc3b863f4b2` (Batch 279's close-out of `7c8afaf`), uploaded from the
+shared checkout, which was clean. Checks before upload: Quality runs `50648263510` (`0fb4144`),
+`50651189049` (`7c8afaf`) and `50652684382` (`7979862`) green; local gate 12 of 12 (2,386 backend,
+1,673 frontend, journey 1, zero skips, tree `2625d6f89ebc04a7811b8de494505b60a1c178ec`), confirmed
+by its stamp guard for the close-out tree (only `STATUS.md`, `docs/BUILD_PLAN.md` and
+`session-log.md` differ); migration recovery PASS (no migration, `032`). The pinned IaC plan had 0
+additions, the usual 4 changes and 0 deletions, and was not destructive.
+
+- IaC applied 09:04:06 UTC; it redeployed both `3fc9c80` images (API `b46828fa`, payments
+  `f832ee67`), both `SUCCESS` by 09:05:23.
+- API stamped `7979862` at about 09:05 UTC. The upload failed six times between 09:05 and 09:44
+  UTC on this Mac's connection (about 60 KB/s up for a 40 MB archive): five timed out or were
+  reset in the code snapshot step and the sixth lost its network address after 27 minutes, each
+  leaving a `FAILED` deployment that never built (`9f98c13a`, `bace89bb`, `f18d931d`, `7db2c450`,
+  `09deb43d`, `e99b0199`), while production kept serving `3fc9c80`. With
+  `RAILWAY_HTTP_TIMEOUT=1500` the seventh, `6f02bcbc-a2ad-40ec-8984-60413cd6d797`, uploaded by
+  09:59:50: `SUCCESS` by 10:00:22; health
+  `200`, `7979862`, `032`; readiness `ok`. Boot log: no traceback, no app error, no credential
+  pattern; the scheduler started.
+- Payments stamped, then `9bc2f8b0-f7a6-4e9c-abf7-8694c41215f9` uploaded at the first attempt by
+  10:00:48: `SUCCESS` by 10:01:42; health `200`, `service: payments`, `7979862`, `032`; readiness
+  `ok`; boot log clean. Drift in sync for both. Both football settings unchanged (`oddsapi`,
+  `wikipedia`).
+- The fixture: read-only first, two rows as expected (`5794569` and `5794688`, both 15 Dec 1-2).
+  At 10:02 UTC the guarded one-row update set `5794688` back to 1 May 2027 14:00 UTC, scheduled,
+  no score. After it, the 26 Dec and 2 Jan cards show Cove Rangers 5th, LWDLW, and East Kilbride
+  3rd, WDWWW, as expected; each club's stored results hold the 15 Dec match once.
+- API manifest unchanged: one replica in `europe-west4-drams3a`, no sleep, IPv6 egress,
+  `ON_FAILURE` with three retries, 300-second readiness timeout, 0.25 vCPU / 500 MB. Every required
+  variable name present on both services, no `MONZO_*` on the API and no API credential on
+  payments; Vercel's `VITE_API_URL` and `VITE_VAPID_PUBLIC_KEY` production-scoped and encrypted.
+- Read-only audit after, inside the API container: `032`, RLS forced on 42 of 42, no
+  anon/authenticated/public table privilege or schema usage.
+- Web: no deployment needed by hand; API-only. Smoke: `/` and `/standings` `200` with bundle
+  `index-b0579W2L.js` and 6 of 6 security headers; an exact-origin preflight `200` with credentials.
+
+Rollback: API `b46828fa-b7b7-4116-8a82-3f832ff8c7ce` and payments
+`f832ee67-3792-4d04-9e30-f79398516441` (both `3fc9c80`, `032`, football data on); no migration, so
+an image rollback is clean. Cup ties would again settle on the score after extra time, and the next
+daily read would write over the 1 May fixture again while the 15 Dec match is in its 30 days.
