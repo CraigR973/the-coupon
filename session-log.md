@@ -11288,3 +11288,28 @@ journey, zero skips, tree `15e6e450`) · CI: https://github.com/CraigR973/the-co
 - None from this batch. Batch 282 (the 262 mislabelled cup rows) still waits for the owner's go.
 
 **Next:** Batch 282, on the owner's go.
+
+## Batch 282 — Last season's cup matches are stored as this season
+**Commits:** `a8da5e1` (verification record; no application code) · verified: `scripts/ci-local.sh` PASS
+first run (12 checks, 2,477 backend, 1,750 frontend, 1 seeded journey, zero skips, tree `cc542261`) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/51365735562 PASS for `a8da5e1083b23cc6d38a45ed77b72ebb6ac27f3b`
+
+### Key facts for future sessions
+- **Production written 23 Dec 2026, 15:11:30 UTC**, on the owner's go ("Yes, run it now"): `matches.season`
+  2026 → 2025 on 262 rows (FA Trophy 136, FA Cup 123, Welsh Cup 3; kicked off 24 Oct 2025 – 17 May 2026;
+  written by FotMob 5 and 19 Sep 2026). Only `season` changed; `updated_at` kept. One transaction that
+  refused anything but exactly 262 rows; the dry run, the apply and the rehearsal agreed row for row.
+- Every row as it was is in `.local/release-282/rows-saved.txt` (owner-only). Undo:
+  `.local/release-282/run_prod.sh undo-dry`, then `undo-apply` (rehearsed: all 42 tables restored exactly).
+  The production copy used for the rehearsal was deleted after the write.
+- After the write, through the app's own season read: 2026/27 pages in the three cups show 0 ties from
+  2025/26 (524 before); Port Vale's FA Cup 2026/27 page shows 7 Nov and 5 Dec 2026 only. No row in the
+  table now carries a season other than its kick-off date's.
+- Before the fix, a read of a 2025/26 tie by the odds-api.io reader would have stored a second copy:
+  `adopt_identities` looks for the stored row within the season of the result's date (replayed on the copy).
+- **Close-out safety:** PASS — tooling/docs; pre-push deployed-API drift in sync; no application half changed
+
+### Follow-ups
+- None. No `/ship-prod` owed by this batch.
+
+**Next:** the owner's next pick; Batches 211 and 230 are the only unchecked rows.

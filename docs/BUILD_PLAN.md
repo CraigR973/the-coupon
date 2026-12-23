@@ -3409,7 +3409,7 @@ of the exact lines, asked once per batch before its gate.
   unused day picker `resolveResultDay` and its 4 tests go. 95 removed lines in 3 files, 29
   distinct lines fingerprinted in the guard; every other existing assertion stays word for word.
 
-- [ ] **Batch 282 — Last season's cup matches are stored as this season** — found by Batch 274's
+- [x] **Batch 282 — Last season's cup matches are stored as this season** ✅ 2026-12-23 — found by Batch 274's
   production read (22 Dec, read-only): 262 FA Cup, FA Trophy and Welsh Cup matches played from
   24 Oct 2025 to 17 May 2026 carry season 2026. FotMob wrote them (5 and 19 Sep 2026, before it was
   blocked); the odds-api.io reader names a season by the match date and writes none like this. A

@@ -31,6 +31,11 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 282's data fix is done** (23 Dec, 15:11:30 UTC, on the owner's go: "Yes, run it now"; no code,
+  no `/ship-prod`). 262 FA Cup, FA Trophy and Welsh Cup matches from 2025/26 that FotMob had stored as season
+  2026 now carry season 2025, so a club's 2026/27 cup page shows only this season's ties (0 from last season;
+  524 before). No stored match now carries a season other than its kick-off date's. The saved rows and the
+  undo are in `.local/release-282/` (owner-only); the production copy used for the rehearsal was deleted.
 - **Batch 275 is live on the web** (23 Dec, `a8942bb`, web-only; deployed 12:37:22 UTC by the push, no
   API change). Football → Results steps through the season by week from Batch 274's week read, opening
   on the week the owner chose on 23 Dec (last weekend's Monday to Friday, this weekend's on Saturday and
