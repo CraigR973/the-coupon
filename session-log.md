@@ -11336,3 +11336,24 @@ passed on the rerun at load 5) · CI: https://github.com/CraigR973/the-coupon/ac
 
 **Next:** `/ship-prod` of `206eabd`'s close-out with `FANTASY_RESERVE_FROM=2027-01-09` (owner: "ship it when the gate's green"), then Batch 284.
 
+## Batch 284 — The Fantasy reserve on the web
+**Commits:** `a23d301` · verified: `scripts/ci-local.sh` PASS first run (12 checks, 2,502 backend, 1,773
+frontend, 1 seeded journey, zero skips, tree `0f59223e`) and `scripts/verify-two-game-web.py` PASS32 ·
+CI: https://github.com/CraigR973/the-coupon/actions/runs/51449792937 PASS for `a23d301623ee3052cdf1c317dfed7c1423c5eac0`
+
+### Key facts for future sessions
+- The reserve UI keys off the week read's `reserve_available` only; slot 7 is read and written through the
+  same slot routes and intent engine, and a tap with six starters in lands on slot 7 before the swap sheet.
+- The swap is one `POST …/fantasy/swap` outside the intent engine; a retry of the same slots and revisions
+  reuses its operation id, so an unconfirmed swap cannot run twice.
+- There was no Fantasy Copy for chat before this batch; it now exists on the Fantasy picks card, only in
+  reserve weeks, listing the member's picks with the reserve last as "(reserve)".
+- The two-game browser launcher sets `FANTASY_RESERVE_FROM=2026-11-28`, so the seed's second week takes a
+  reserve and the first still plays six picks. A scan right after a save or swap must wait for the prices
+  to re-enable: `press-down` fades opacity for 80 ms and axe catches it (three local runs hit this).
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- None: the switch stays `FANTASY_RESERVE_FROM=2027-01-09`; the first reserve week opens Sat 2 Jan 12:00.
+
+**Next:** no batch is open to build: 211 waits for late January (Monzo re-approval) and 230 stays deferred.

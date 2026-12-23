@@ -3504,7 +3504,7 @@ of the exact lines, asked once per batch before its gate.
   migrate()` become `await migrate("032")` (head is now 033). No assert or test is removed.
   Scope boundary: the API and the migration. **API-only: `/ship-prod` owed, then the switch.**
 
-- [ ] **Batch 284 — The Fantasy reserve on the web** — needs Batch 283 live in production.
+- [x] **Batch 284 — The Fantasy reserve on the web** ✅ 2026-12-23 — needs Batch 283 live in production.
   Shows nothing new until the week read says `reserve_available`.
 
   - A 7th tile after the six, marked **Reserve**, with one line: "Comes in if a starter's match is
