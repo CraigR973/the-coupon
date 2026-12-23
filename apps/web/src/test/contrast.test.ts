@@ -501,8 +501,8 @@ describe.each([
   const GROUNDS: [string, () => string][] = [
     // A selected chip in the season strip: `bg-primary/15` inside that panel.
     ['the selected season chip', () => over(palette['primary'], 0.15, strip())],
-    // A selected chip in the results-day carousel, which has no panel behind it.
-    ['the selected result-day chip', () => over(palette['primary'], 0.15, palette['bg'])],
+    // A selected chip in the results-week carousel, which has no panel behind it.
+    ['the selected result-week chip', () => over(palette['primary'], 0.15, palette['bg'])],
     // A team-season row for the next fixture: `bg-primary/10` on a card.
     ['the next-fixture row', () => over(palette['primary'], 0.1, palette['surface'])],
   ];
@@ -577,7 +577,7 @@ describe('the components that dimmed text with opacity', () => {
   // So the rule is not "no opacity" but "no opacity on anything still active".
   it.each([
     'src/components/SeasonStrip.tsx',
-    'src/components/ResultDayCarousel.tsx',
+    'src/components/ResultWeekCarousel.tsx',
     'src/pages/TeamSeasonPage.tsx',
   ])('%s dims live text with a token, not an opacity utility', (path) => {
     const source = readFileSync(resolve(process.cwd(), path), 'utf8')

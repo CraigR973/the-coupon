@@ -3375,6 +3375,31 @@ of the exact lines, asked once per batch before its gate.
   3; needs Batch 274 live. The Results tab opens on the latest week with results, with ‹ ›
   through every week of the season. Scope boundary: the Results tab. **Web-only.**
 
+  **Owner decision (23 Dec 2026), replacing “opens on the latest week with results”:** Monday to
+  Friday (London time) the tab opens on last weekend’s week, the one whose Saturday has just gone;
+  on Saturday and Sunday, on this weekend’s week. If the chosen week has no results (the summer
+  break or a gap), it opens on the newest week with results. Results only: no fixtures, no API
+  change.
+
+  Verification (proposed before the build, 23 Dec 2026):
+  - The opening week is worked out on the London clock from an instant the tests can name: last
+    weekend’s on Monday 00:00, Wednesday and Friday 23:59 London; this weekend’s on Saturday 00:30
+    London (still Friday in UTC) and Sunday 23:30; right across both clock changes (25 Oct 2026,
+    28 Mar 2027) and from a browser set to another zone.
+  - ‹ and › go only to weeks with results in the season on screen: disabled at its first and last
+    such week, an empty week between two stepped over, a newer week in another season out of reach.
+  - An empty chosen week, or an empty week a link names, opens on the newest week with results; a
+    season with no results anywhere says “No results yet”.
+  - Wednesday 1 July opens on Saturday 27 June in the season before, with › stopped at that
+    season’s end; mid-July in the summer break opens on last season’s newest week.
+  - The week is in the address as `?week=<Saturday>`, pushed so the back button walks out; a Batch
+    109 `?date=` link opens the week that day is in; an unusable value opens by the clock.
+  - Captures at 390 and 1280, light and dark: the Wednesday opening, the Saturday opening, one week
+    back and the season’s first week; axe clean in the browser and in jsdom.
+  - Planted faults are caught: a wrong weekday cut-over (Saturday, Sunday, Friday, Monday), UTC or
+    the browser’s zone instead of London, either arrow not stopping, no empty-week fallback.
+  - `.local/date-sweep` runs the web suite at pretend dates either side of the cut-overs.
+
   **Oracle changes approved (owner, 23 Dec 2026, 12:03:10 UTC):** “1) yes 2) yes”, to “Test
   lines: approve the changed test lines and the approval-only main commit?” In
   `apps/web/src/test/FootballPage.test.tsx`, the strip, its arrows and its chips step by week, so

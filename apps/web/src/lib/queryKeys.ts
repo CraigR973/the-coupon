@@ -67,7 +67,8 @@ export const keys = {
   },
   football: {
     tables: (season?: number) => ['football', 'tables', season ?? 'default'] as const,
-    results: () => ['football', 'results'] as const,
+    /** One football week by its asked-for Saturday, or `'newest'` for the newest with results. */
+    resultsWeek: (week: string) => ['football', 'results-week', week] as const,
     teamSeason: (teamId: string, competition: string, season?: number) =>
       ['football', 'team-season', teamId, competition, season ?? 'default'] as const,
   },

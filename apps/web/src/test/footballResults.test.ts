@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { groupResultDays, resolveResultDay } from '@/lib/footballResults';
+import { groupResultDays } from '@/lib/footballResults';
 import type { ResultEntry } from '@/lib/types';
 
 function result(overrides: Partial<ResultEntry> & Pick<ResultEntry, 'match_id'>): ResultEntry {
@@ -89,32 +89,5 @@ describe('groupResultDays', () => {
     );
     expect(days).toHaveLength(2);
     expect(days.map((day) => day.matchCount)).toEqual([1, 1]);
-  });
-});
-
-describe('resolveResultDay', () => {
-  const days = groupResultDays(
-    [
-      result({ match_id: 'a', kickoff_utc: '2026-05-02T14:00:00Z' }),
-      result({ match_id: 'b', kickoff_utc: '2026-04-25T14:00:00Z' }),
-    ],
-    'UTC',
-  );
-
-  it('defaults to the latest day we hold', () => {
-    expect(resolveResultDay(days, undefined)?.date).toBe('2026-05-02');
-  });
-
-  it('opens the day a link names', () => {
-    expect(resolveResultDay(days, '2026-04-25')?.date).toBe('2026-04-25');
-  });
-
-  it('falls back to the latest day for a date with no results, or no date at all', () => {
-    expect(resolveResultDay(days, '2026-04-26')?.date).toBe('2026-05-02');
-    expect(resolveResultDay(days, 'banana')?.date).toBe('2026-05-02');
-  });
-
-  it('has nothing to resolve before any results are held', () => {
-    expect(resolveResultDay([], '2026-05-02')).toBeUndefined();
   });
 });

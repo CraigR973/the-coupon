@@ -1,12 +1,18 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'jest-axe';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { LeagueProvider } from '@/contexts/LeagueContext';
 import { FootballPage } from '@/pages/FootballPage';
-import type { CompetitionTable, FormMatch, ResultEntry } from '@/lib/types';
+import type {
+  CompetitionTable,
+  FormMatch,
+  ResultEntry,
+  ResultsWeek,
+  ResultsWeekSummary,
+} from '@/lib/types';
 
 const MOCK_LEAGUE = {
   slug: 'the-coupon',
@@ -134,16 +140,92 @@ function stubAuth() {
   });
 }
 
+// ── A stand-in for GET /football/results/week (Batch 274) ──────────────────
+//
+// Written here from the API's documented rule rather than from the screen's helpers, so
+// the screen is checked against the contract and not against itself: a week is Monday to
+// Sunday on the London calendar, named by its Saturday; it belongs to the season its
+// Saturday falls in (1 July to 30 June); `weeks` is that season's weeks with results,
+// oldest first; with no `week` asked, it answers the newest week with any result.
+
+/** The London calendar day of an instant, `YYYY-MM-DD`. */
+function londonDayOf(iso: string): string {
+  const at = new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}Z`);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/London',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+}
+
+function shiftDay(day: string, days: number): string {
+  const at = new Date(`${day}T00:00:00Z`);
+  at.setUTCDate(at.getUTCDate() + days);
+  return at.toISOString().slice(0, 10);
+}
+
+function saturdayOf(day: string): string {
+  const sinceMonday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return shiftDay(day, 5 - sinceMonday);
+}
+
+function seasonOf(saturday: string): number {
+  const year = Number(saturday.slice(0, 4));
+  return Number(saturday.slice(5, 7)) >= 7 ? year : year - 1;
+}
+
+function summaryOf(saturday: string, matches: number): ResultsWeekSummary {
+  return { saturday, starts_on: shiftDay(saturday, -5), ends_on: shiftDay(saturday, 1), matches };
+}
+
+function weekAnswer(results: ResultEntry[], url: string, truncateTo?: number): ResultsWeek {
+  const asked = new URL(url, 'http://test.invalid').searchParams.get('week');
+  const bySaturday = new Map<string, ResultEntry[]>();
+  for (const result of results) {
+    const saturday = saturdayOf(londonDayOf(result.kickoff_utc));
+    bySaturday.set(saturday, [...(bySaturday.get(saturday) ?? []), result]);
+  }
+  const held = [...bySaturday.keys()].sort();
+  const saturday = asked ? saturdayOf(asked) : (held[held.length - 1] ?? null);
+  const season = saturday ? seasonOf(saturday) : 2026;
+  const weeks = held
+    .filter((each) => seasonOf(each) === season)
+    .map((each) => summaryOf(each, bySaturday.get(each)?.length ?? 0));
+  const rows = [...((saturday && bySaturday.get(saturday)) || [])].sort((a, b) =>
+    b.kickoff_utc.localeCompare(a.kickoff_utc),
+  );
+  const earlier = weeks.filter((each) => saturday && each.saturday < saturday);
+  const later = weeks.filter((each) => saturday && each.saturday > saturday);
+  return {
+    season,
+    season_label: `${season}/${String((season + 1) % 100).padStart(2, '0')}`,
+    week: saturday ? summaryOf(saturday, rows.length) : null,
+    previous_week: earlier[earlier.length - 1]?.saturday ?? null,
+    next_week: later[0]?.saturday ?? null,
+    weeks,
+    results: truncateTo === undefined ? rows : rows.slice(0, truncateTo),
+    truncated: truncateTo !== undefined && rows.length > truncateTo,
+  };
+}
+
+/** Every football URL the page asked for, in order, since the last `stubFetch`. */
+let footballRequests: string[] = [];
+
 function stubFetch({
   tables = TABLES,
   results = RESULTS,
-}: { tables?: CompetitionTable[]; results?: ResultEntry[] } = {}) {
+  truncateTo,
+}: { tables?: CompetitionTable[]; results?: ResultEntry[]; truncateTo?: number } = {}) {
+  footballRequests = [];
   vi.stubGlobal('fetch', (url: string) => {
+    if (String(url).includes('/football/')) footballRequests.push(String(url));
     if (String(url).includes('/football/tables')) {
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(tables) });
     }
-    if (String(url).includes('/football/results')) {
-      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(results) });
+    if (String(url).includes('/football/results/week')) {
+      const answer = weekAnswer(results, String(url), truncateTo);
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(answer) });
     }
     if (String(url).includes('/leagues/mine')) {
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([MOCK_LEAGUE]) });
@@ -173,6 +255,12 @@ function HistoryProbe() {
   );
 }
 
+/** The address the page has put in the URL bar, for the tests that read it. */
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{location.search}</output>;
+}
+
 function renderPage(path = '/football') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -181,6 +269,7 @@ function renderPage(path = '/football') {
         <AuthProvider>
           <LeagueProvider>
             <HistoryProbe />
+            <LocationProbe />
             <Routes>
               <Route path="/football" element={<FootballPage />} />
             </Routes>
@@ -512,13 +601,28 @@ describe('FootballPage — the open division is in the address', () => {
   });
 });
 
-// ── Results: one matchday at a time (Batch 109) ───────────────────────────
+// ── Results: one football week at a time (Batch 275) ──────────────────────
 //
-// This screen used to be the whole archive in one column, and these tests used to
-// assert that shape — two day headings, newest first. Batch 109 respecifies it: the
-// job is moving *between* matchdays, so one day is on screen and the rest are in the
-// strip above it. The day-grouping and competition-grouping assertions survive; the
-// "every day at once" ones are gone because that is no longer the screen.
+// Batch 109 put one matchday on screen with a strip of the others, over a read that held
+// the three newest days. Batch 275 moves the screen to Batch 274's read: one football week
+// (Monday to Sunday in London, named by its Saturday) with a strip of every week of the
+// season. The day and competition grouping survive under the week; the strip, the steps
+// and the address now go by week.
+//
+// The clock is pinned for every test here, because which week opens depends on the day:
+// Wednesday 6 May 2026, 13:00 in London, so last weekend is Saturday 2 May.
+
+/** Pin `Date` — and only `Date` — to one instant, so timers and promises run as normal. */
+function pinClock(iso: string) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(iso));
+}
+
+/** Wednesday 6 May 2026, 13:00 in London: last weekend is Saturday 2 May. */
+function onAWednesdayInMay() {
+  beforeEach(() => pinClock('2026-05-06T12:00:00Z'));
+  afterEach(() => vi.useRealTimers());
+}
 
 /** Land on the Results tab from a cold open. */
 async function showResults(path = '/football'): Promise<HTMLElement> {
@@ -537,10 +641,41 @@ async function followLink(path: string): Promise<HTMLElement> {
 const dayHeading = (list: HTMLElement) =>
   within(list).getByRole('heading', { level: 2 }).textContent;
 
-/** Every chip in the strip, excluding the step buttons that share the prefix. */
-const dayChips = () => screen.getAllByTestId(/^result-day-\d/);
+const dayHeadings = (list: HTMLElement) =>
+  within(list)
+    .getAllByRole('heading', { level: 2 })
+    .map((heading) => heading.textContent);
+
+/** Every week chip in the strip, excluding the step buttons that share the prefix. */
+const weekChips = () => screen.getAllByTestId(/^result-week-\d/);
+
+/** The week the page asked the API for, by its `?week=` value; `null` for a bare ask. */
+const askedWeeks = () =>
+  footballRequests
+    .filter((url) => url.includes('/football/results/week'))
+    .map((url) => new URL(url, 'http://test.invalid').searchParams.get('week'));
+
+function match(
+  match_id: string,
+  kickoff_utc: string,
+  overrides: Partial<ResultEntry> = {},
+): ResultEntry {
+  return {
+    match_id,
+    competition_id: 'england-premier-league',
+    competition: 'England - English Premier League',
+    kickoff_utc,
+    home: 'Arsenal FC',
+    away: 'Chelsea FC',
+    home_goals: 1,
+    away_goals: 0,
+    ...overrides,
+  };
+}
 
 describe('FootballPage — results', () => {
+  onAWednesdayInMay();
+
   it('opens on the latest day with results, not on the whole archive', async () => {
     const list = await showResults();
     expect(dayHeading(list)).toBe('Saturday 2 May 2026');
@@ -550,9 +685,9 @@ describe('FootballPage — results', () => {
     expect(within(list).queryByTestId('result-m105')).toBeNull();
   });
 
-  it('names every result-bearing day in the strip, oldest to newest', async () => {
+  it('names every week with results in the strip, oldest to newest', async () => {
     await showResults();
-    expect(dayChips().map((chip) => chip.getAttribute('data-date'))).toEqual([
+    expect(weekChips().map((chip) => chip.getAttribute('data-date'))).toEqual([
       '2026-04-25',
       '2026-05-02',
     ]);
@@ -577,7 +712,7 @@ describe('FootballPage — results', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('tab', { name: 'Results' }));
     expect(await screen.findByText('No results yet')).toBeTruthy();
-    expect(screen.queryByTestId('result-day-carousel')).toBeNull();
+    expect(screen.queryByTestId('result-week-carousel')).toBeNull();
   });
 
   it('groups two competitions on one day into two competition headings', async () => {
@@ -609,15 +744,202 @@ describe('FootballPage — results', () => {
     expect(within(list).queryAllByRole('heading', { level: 3 })).toHaveLength(0);
   });
 
-  it('hides the carousel when there is only one day to move between', async () => {
+  it('hides the carousel when there is only one week to move between', async () => {
     stubFetch({ results: RESULTS.filter((r) => r.match_id === 'm105') });
     const list = await showResults();
-    expect(screen.queryByTestId('result-day-carousel')).toBeNull();
+    expect(screen.queryByTestId('result-week-carousel')).toBeNull();
     expect(dayHeading(list)).toBe('Saturday 25 April 2026');
+  });
+
+  it('shows the whole week: Sunday, Saturday and midweek, each under its own day', async () => {
+    stubFetch({
+      results: [
+        ...RESULTS,
+        match('sun', '2026-05-03T15:30:00Z'),
+        match('tue', '2026-04-28T18:45:00Z'),
+        // Monday 4 May is the next week's, even at 00:30 in London (23:30 UTC on Sunday).
+        match('mon-next', '2026-05-03T23:30:00Z'),
+      ],
+    });
+    const list = await showResults();
+    expect(dayHeadings(list)).toEqual([
+      'Sunday 3 May 2026',
+      'Saturday 2 May 2026',
+      'Tuesday 28 April 2026',
+    ]);
+    expect(within(list).queryByTestId('result-mon-next')).toBeNull();
+  });
+
+  it('files a late Saturday kick-off under Saturday on the London clock, not UTC', async () => {
+    // 23:15 UTC on Saturday 2 May is 00:15 on Sunday 3 May in London (BST).
+    stubFetch({ results: [...RESULTS, match('late', '2026-05-02T23:15:00Z')] });
+    const list = await showResults();
+    const sunday = within(list).getByTestId('result-day-2026-05-03');
+    expect(within(sunday).getByTestId('result-late')).toBeTruthy();
+  });
+
+  it('names the season, the days the week covers and how many results it holds', async () => {
+    const list = await showResults();
+    expect(within(list).getByTestId('result-week-summary').textContent).toBe(
+      '2025/26 · Mon 27 Apr – Sun 3 May 2026 · 2 results',
+    );
+  });
+
+  it('writes the month once for a week inside one month', async () => {
+    stubFetch({ results: [match('nov', '2026-11-28T15:00:00Z')] });
+    pinClock('2026-12-02T12:00:00Z');
+    const list = await showResults();
+    expect(within(list).getByTestId('result-week-summary').textContent).toBe(
+      '2026/27 · Mon 23 – Sun 29 Nov 2026 · 1 result',
+    );
+  });
+
+  it('writes both years for a week across New Year', async () => {
+    stubFetch({ results: [match('new-year', '2027-01-02T15:00:00Z')] });
+    pinClock('2027-01-06T12:00:00Z');
+    const list = await showResults();
+    expect(within(list).getByTestId('result-week-summary').textContent).toBe(
+      '2026/27 · Mon 28 Dec 2026 – Sun 3 Jan 2027 · 1 result',
+    );
+  });
+
+  it('keeps the week on screen, marked busy, while a step loads the next', async () => {
+    await showResults();
+    fireEvent.click(screen.getByTestId('result-week-previous'));
+    const stepping = screen.getByTestId('football-results-stepping');
+    expect(stepping.getAttribute('aria-busy')).toBe('true');
+    expect(within(stepping).getByTestId('result-m107')).toBeTruthy();
+    const arrived = await screen.findByTestId('football-results');
+    expect(arrived.getAttribute('aria-busy')).toBe('false');
+    expect(within(arrived).getByTestId('result-m105')).toBeTruthy();
+  });
+
+  it('says when a week was cut short by the API’s backstop', async () => {
+    stubFetch({ truncateTo: 1 });
+    const list = await showResults();
+    expect(within(list).getByTestId('result-week-truncated').textContent).toBe(
+      'Showing the first 1 of this week’s 2 results.',
+    );
+  });
+
+  it('says nothing about a backstop for a week that was not cut short', async () => {
+    const list = await showResults();
+    expect(within(list).queryByTestId('result-week-truncated')).toBeNull();
+  });
+});
+
+// ── Which week the tab opens on: the owner's rule of 23 Dec 2026 ───────────
+//
+// Monday to Friday, last weekend's week; Saturday and Sunday, this weekend's; and the
+// newest week with results when that week has none. Always the London clock: the instants
+// below are written in UTC on purpose, so a screen that reads UTC opens the wrong week.
+
+describe('FootballPage — the week it opens on', () => {
+  onAWednesdayInMay();
+
+  it.each([
+    ['Monday 4 May, 00:00 in London', '2026-05-03T23:00:00Z'],
+    ['Wednesday 6 May, 13:00 in London', '2026-05-06T12:00:00Z'],
+    ['Friday 8 May, 23:59 in London', '2026-05-08T22:59:00Z'],
+  ])('opens on last weekend’s week on %s', async (_label, instant) => {
+    pinClock(instant);
+    const list = await showResults();
+    expect(askedWeeks()[0]).toBe('2026-05-02');
+    expect(dayHeading(list)).toBe('Saturday 2 May 2026');
+  });
+
+  it.each([
+    ['Saturday 2 May, 00:30 in London (still Friday in UTC)', '2026-05-01T23:30:00Z'],
+    ['Saturday 2 May, 18:00 in London', '2026-05-02T17:00:00Z'],
+    ['Sunday 3 May, 23:30 in London', '2026-05-03T22:30:00Z'],
+  ])('opens on this weekend’s week on %s', async (_label, instant) => {
+    pinClock(instant);
+    const list = await showResults();
+    expect(askedWeeks()[0]).toBe('2026-05-02');
+    expect(dayHeading(list)).toBe('Saturday 2 May 2026');
+  });
+
+  it.each([
+    // British Summer Time: London is an hour ahead of UTC.
+    ['Friday 23 Oct, 23:30 UTC — Saturday 00:30 in London (BST)', '2026-10-23T23:30:00Z', '2026-10-24'],
+    // Greenwich Mean Time from 25 Oct: London is UTC, so 23:30 on a Friday is still Friday.
+    ['Friday 30 Oct, 23:30 UTC — still Friday in London (GMT)', '2026-10-30T23:30:00Z', '2026-10-24'],
+    ['Saturday 31 Oct, 00:30 UTC — Saturday in London (GMT)', '2026-10-31T00:30:00Z', '2026-10-31'],
+    ['Friday 26 Mar 2027, 23:30 UTC — still Friday in London (GMT)', '2027-03-26T23:30:00Z', '2027-03-20'],
+    ['Friday 2 Apr 2027, 23:30 UTC — Saturday 00:30 in London (BST)', '2027-04-02T23:30:00Z', '2027-04-03'],
+  ])('asks for the right week across the clock change: %s', async (_label, instant, saturday) => {
+    stubFetch({ results: [] });
+    pinClock(instant);
+    renderPage('/football');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Results' }));
+    await screen.findByText('No results yet');
+    expect(askedWeeks()[0]).toBe(saturday);
+  });
+
+  it('opens on the newest week with results when last weekend’s has none', async () => {
+    pinClock('2026-05-13T12:00:00Z'); // Wednesday; last weekend is Saturday 9 May
+    const list = await showResults();
+    expect(askedWeeks()).toEqual(['2026-05-09', null]);
+    expect(dayHeading(list)).toBe('Saturday 2 May 2026');
+    // The newest week's own strip and steps: › has nowhere to go.
+    expect(screen.getByTestId('result-week-next')).toBeDisabled();
+    expect(screen.getByTestId('result-week-previous')).not.toBeDisabled();
+  });
+
+  it('opens on last season’s newest week during the summer break', async () => {
+    pinClock('2026-07-15T12:00:00Z'); // last weekend is Saturday 11 July, 2026/27
+    const list = await showResults();
+    expect(askedWeeks()).toEqual(['2026-07-11', null]);
+    expect(dayHeading(list)).toBe('Saturday 2 May 2026');
+    expect(within(list).getByTestId('result-week-summary').textContent).toMatch(/^2025\/26 · /);
+  });
+
+  it('opens in last season on the first days of a new one, and › stops at its end', async () => {
+    stubFetch({
+      results: [
+        ...RESULTS,
+        match('final', '2026-06-27T14:00:00Z'),
+        // Tuesday 30 June is in the week of Saturday 4 July: 2026/27's first.
+        match('new-season', '2026-06-30T18:00:00Z'),
+      ],
+    });
+    pinClock('2026-07-01T09:00:00Z'); // Wednesday; last weekend is Saturday 27 June, 2025/26
+    const list = await showResults();
+    expect(askedWeeks()).toEqual(['2026-06-27']);
+    expect(dayHeading(list)).toBe('Saturday 27 June 2026');
+    expect(within(list).getByTestId('result-week-summary').textContent).toMatch(/^2025\/26 · /);
+    expect(weekChips().map((chip) => chip.getAttribute('data-date'))).toEqual([
+      '2026-04-25',
+      '2026-05-02',
+      '2026-06-27',
+    ]);
+    // A newer week exists, but in another season: the arrows keep to this one.
+    expect(screen.getByTestId('result-week-next')).toBeDisabled();
+  });
+
+  it('says there are no results yet when no season holds any', async () => {
+    stubFetch({ results: [] });
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Results' }));
+    expect(await screen.findByText('No results yet')).toBeTruthy();
+    expect(askedWeeks()).toEqual(['2026-05-02', null]);
+  });
+
+  it('keeps the week it opened on when the clock passes midnight', async () => {
+    pinClock('2026-05-08T22:59:00Z'); // Friday 23:59 in London: last weekend's week
+    const list = await showResults();
+    expect(dayHeading(list)).toBe('Saturday 2 May 2026');
+    vi.setSystemTime(new Date('2026-05-09T09:00:00Z'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Tables' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    expect(dayHeading(await screen.findByTestId('football-results'))).toBe('Saturday 2 May 2026');
+    expect(askedWeeks()).toEqual(['2026-05-02']);
   });
 });
 
 describe('FootballPage — the day in the address', () => {
+  onAWednesdayInMay();
+
   it('opens the day a ?date= link names, on the tab that holds one', async () => {
     const list = await followLink('/football?date=2026-04-25');
     expect(dayHeading(list)).toBe('Saturday 25 April 2026');
@@ -631,10 +953,10 @@ describe('FootballPage — the day in the address', () => {
     expect(screen.getByRole('tab', { name: 'Tables' }).getAttribute('aria-selected')).toBe('true');
   });
 
-  // A date the archive does not hold is a stale link, a postponed card or a typed
-  // guess. All three want the newest day rather than an empty screen.
+  // A week the archive holds nothing for is a stale link, a postponed card or a typed
+  // guess. All three want the newest week rather than an empty screen.
   it('falls back to the latest day for a date it holds no results for', async () => {
-    const list = await followLink('/football?date=2026-04-26');
+    const list = await followLink('/football?date=2026-04-19');
     expect(dayHeading(list)).toBe('Saturday 2 May 2026');
   });
 
@@ -643,9 +965,9 @@ describe('FootballPage — the day in the address', () => {
     expect(dayHeading(list)).toBe('Saturday 2 May 2026');
   });
 
-  it('walks back and forward through the days with the browser buttons', async () => {
+  it('walks back and forward through the weeks with the browser buttons', async () => {
     const list = await showResults();
-    fireEvent.click(within(list).getByTestId('result-day-2026-04-25'));
+    fireEvent.click(within(list).getByTestId('result-week-2026-04-25'));
     expect(dayHeading(await screen.findByTestId('football-results'))).toBe(
       'Saturday 25 April 2026',
     );
@@ -658,36 +980,98 @@ describe('FootballPage — the day in the address', () => {
       'Saturday 25 April 2026',
     );
   });
+
+  it('opens on the week a ?week= link names, by any day in it', async () => {
+    const list = await followLink('/football?week=2026-04-22');
+    expect(askedWeeks()[0]).toBe('2026-04-22');
+    expect(dayHeading(list)).toBe('Saturday 25 April 2026');
+    expect(screen.getByRole('tab', { name: 'Results' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('names the chosen week in the address by its Saturday, and drops an old ?date=', async () => {
+    await followLink('/football?date=2026-05-02');
+    fireEvent.click(screen.getByTestId('result-week-previous'));
+    await screen.findByTestId('result-m105');
+    expect(screen.getByTestId('location').textContent).toBe('?week=2026-04-25');
+  });
+
+  it.each(['2026-02-30', '1899-12-30', '3000-01-04', '2026-5-2'])(
+    'ignores a ?week= the API could not answer (%s) and opens by the clock',
+    async (value) => {
+      const list = await followLink(`/football?week=${value}`);
+      expect(askedWeeks()[0]).toBe('2026-05-02');
+      expect(dayHeading(list)).toBe('Saturday 2 May 2026');
+    },
+  );
 });
 
 describe('FootballPage — the matchday carousel', () => {
-  it('steps to the previous day and back to the next', async () => {
+  onAWednesdayInMay();
+
+  it('steps to the previous week and back to the next', async () => {
     await showResults();
 
-    fireEvent.click(screen.getByTestId('result-day-previous'));
+    fireEvent.click(screen.getByTestId('result-week-previous'));
     expect(dayHeading(await screen.findByTestId('football-results'))).toBe(
       'Saturday 25 April 2026',
     );
 
-    fireEvent.click(screen.getByTestId('result-day-next'));
+    fireEvent.click(screen.getByTestId('result-week-next'));
     expect(dayHeading(await screen.findByTestId('football-results'))).toBe('Saturday 2 May 2026');
   });
 
   it('disables the step that would run off the end of the archive', async () => {
     await showResults();
     // Opening on the newest day, there is no later one.
-    expect(screen.getByTestId('result-day-next')).toBeDisabled();
-    expect(screen.getByTestId('result-day-previous')).not.toBeDisabled();
+    expect(screen.getByTestId('result-week-next')).toBeDisabled();
+    expect(screen.getByTestId('result-week-previous')).not.toBeDisabled();
 
-    fireEvent.click(screen.getByTestId('result-day-previous'));
+    fireEvent.click(screen.getByTestId('result-week-previous'));
     await screen.findByTestId('result-m105');
-    expect(screen.getByTestId('result-day-previous')).toBeDisabled();
-    expect(screen.getByTestId('result-day-next')).not.toBeDisabled();
+    expect(screen.getByTestId('result-week-previous')).toBeDisabled();
+    expect(screen.getByTestId('result-week-next')).not.toBeDisabled();
   });
 
-  it('marks one day current and makes only that one tabbable', async () => {
+  it('stops ‹ at the season’s first week even when last season has results', async () => {
+    stubFetch({
+      results: [
+        match('aug', '2026-08-08T14:00:00Z'),
+        match('sep', '2026-09-05T14:00:00Z'),
+        match('last-may', '2026-05-02T14:00:00Z'),
+      ],
+    });
+    pinClock('2026-08-12T12:00:00Z'); // last weekend is Saturday 8 August, 2026/27's first
     await showResults();
-    const chips = dayChips();
+    expect(dayHeading(screen.getByTestId('football-results'))).toBe('Saturday 8 August 2026');
+    expect(screen.getByTestId('result-week-previous')).toBeDisabled();
+    expect(screen.getByTestId('result-week-next')).not.toBeDisabled();
+    expect(weekChips().map((chip) => chip.getAttribute('data-date'))).toEqual([
+      '2026-08-08',
+      '2026-09-05',
+    ]);
+  });
+
+  it('steps over the empty weeks between two with results', async () => {
+    stubFetch({
+      results: [
+        match('aug', '2026-08-08T14:00:00Z'),
+        match('sep', '2026-09-05T14:00:00Z'),
+      ],
+    });
+    pinClock('2026-09-09T12:00:00Z');
+    await showResults();
+    expect(dayHeading(screen.getByTestId('football-results'))).toBe('Saturday 5 September 2026');
+
+    fireEvent.click(screen.getByTestId('result-week-previous'));
+    expect(dayHeading(await screen.findByTestId('football-results'))).toBe(
+      'Saturday 8 August 2026',
+    );
+    expect(screen.getByTestId('location').textContent).toBe('?week=2026-08-08');
+  });
+
+  it('marks one week current and makes only that one tabbable', async () => {
+    await showResults();
+    const chips = weekChips();
     expect(chips.map((chip) => chip.getAttribute('aria-current'))).toEqual([null, 'date']);
     // Roving tabindex: a season of Saturdays costs one tab stop, not sixty.
     expect(chips.map((chip) => chip.getAttribute('tabindex'))).toEqual(['-1', '0']);
@@ -695,30 +1079,31 @@ describe('FootballPage — the matchday carousel', () => {
 
   it('says what a chip does, including the year the abbreviation drops', async () => {
     await showResults();
-    expect(screen.getByTestId('result-day-2026-05-02').getAttribute('aria-label')).toBe(
-      'Show 2 results from Saturday 2 May 2026',
+    expect(screen.getByTestId('result-week-2026-05-02').getAttribute('aria-label')).toBe(
+      'Show 2 results from the week of Saturday 2 May 2026',
     );
-    expect(screen.getByTestId('result-day-2026-04-25').getAttribute('aria-label')).toBe(
-      'Show 1 result from Saturday 25 April 2026',
+    expect(screen.getByTestId('result-week-2026-04-25').getAttribute('aria-label')).toBe(
+      'Show 1 result from the week of Saturday 25 April 2026',
     );
+    expect(screen.getByTestId('result-week-2026-05-02').textContent).toBe('Sat 2 May2');
   });
 
   it('moves along the strip with the arrow keys, carrying focus with the selection', async () => {
     await showResults();
-    const strip = screen.getByTestId('result-day-strip');
+    const strip = screen.getByTestId('result-week-strip');
 
     fireEvent.keyDown(strip, { key: 'ArrowLeft' });
     await screen.findByTestId('result-m105');
-    expect(document.activeElement).toBe(screen.getByTestId('result-day-2026-04-25'));
+    expect(document.activeElement).toBe(screen.getByTestId('result-week-2026-04-25'));
 
     fireEvent.keyDown(strip, { key: 'ArrowRight' });
     await screen.findByTestId('result-m107');
-    expect(document.activeElement).toBe(screen.getByTestId('result-day-2026-05-02'));
+    expect(document.activeElement).toBe(screen.getByTestId('result-week-2026-05-02'));
   });
 
   it('jumps to either end of the archive with Home and End', async () => {
     await showResults();
-    const strip = screen.getByTestId('result-day-strip');
+    const strip = screen.getByTestId('result-week-strip');
 
     fireEvent.keyDown(strip, { key: 'Home' });
     expect(dayHeading(await screen.findByTestId('football-results'))).toBe(
@@ -729,37 +1114,37 @@ describe('FootballPage — the matchday carousel', () => {
     expect(dayHeading(await screen.findByTestId('football-results'))).toBe('Saturday 2 May 2026');
   });
 
-  it('holds every day control above the 44px touch floor', async () => {
+  it('holds every week control above the 44px touch floor', async () => {
     await showResults();
     const controls = [
-      screen.getByTestId('result-day-previous'),
-      screen.getByTestId('result-day-next'),
-      ...dayChips(),
+      screen.getByTestId('result-week-previous'),
+      screen.getByTestId('result-week-next'),
+      ...weekChips(),
     ];
     for (const control of controls) {
       expect(control.className).toMatch(/\btap-target\b/);
     }
   });
 
-  // A full season is roughly sixty result days. They scroll inside the strip, snapped,
+  it('keeps the chips from fading between themes, which axe reads mid-fade', async () => {
+    await showResults();
+    for (const chip of weekChips()) {
+      expect(chip.className).toMatch(/\btransition-none\b/);
+      expect(chip.className).not.toMatch(/\btransition-colors\b/);
+    }
+  });
+
+  // A full season is about forty-five weeks. They scroll inside the strip, snapped,
   // rather than widening the page — the phone the screen is read on is 390px across.
-  it('scrolls a season of days inside the strip rather than widening the page', async () => {
-    const season: ResultEntry[] = Array.from({ length: 60 }, (_, index) => ({
-      match_id: `s${index}`,
-      competition_id: 'england-premier-league',
-      competition: 'England - English Premier League',
-      kickoff_utc: `2026-01-${String((index % 28) + 1).padStart(2, '0')}T${String(
-        index % 24,
-      ).padStart(2, '0')}:00:00`,
-      home: 'Arsenal FC',
-      away: 'Chelsea FC',
-      home_goals: 1,
-      away_goals: 0,
-    }));
+  it('scrolls a season of weeks inside the strip rather than widening the page', async () => {
+    const season: ResultEntry[] = Array.from({ length: 45 }, (_, index) =>
+      match(`s${index}`, `${shiftDay('2026-08-08', index * 7)}T14:00:00Z`),
+    );
     stubFetch({ results: season });
+    pinClock('2027-06-16T12:00:00Z');
     await showResults();
 
-    const strip = screen.getByTestId('result-day-strip');
+    const strip = screen.getByTestId('result-week-strip');
     expect(strip.className).toMatch(/overflow-x-auto/);
     expect(strip.className).toMatch(/snap-x/);
     expect(strip.className).toMatch(/snap-mandatory/);
@@ -768,8 +1153,8 @@ describe('FootballPage — the matchday carousel', () => {
     // scroll does to a mandatory-snap strip this long.
     expect(strip.className).not.toMatch(/scroll-smooth/);
 
-    const chips = dayChips();
-    expect(chips).toHaveLength(28);
+    const chips = weekChips();
+    expect(chips).toHaveLength(45);
     for (const chip of chips) expect(chip.className).toMatch(/\bsnap-center\b/);
   });
 
@@ -842,7 +1227,7 @@ describe('FootballPage — untied from a league', () => {
       .map(([url]) => String(url))
       .filter((url) => url.includes('/football/'));
     expect(football.some((url) => url.endsWith('/api/v1/football/tables'))).toBe(true);
-    expect(football.some((url) => url.endsWith('/api/v1/football/results'))).toBe(true);
+    expect(football.some((url) => url.includes('/api/v1/football/results/week?week='))).toBe(true);
     expect(football.some((url) => url.includes('/leagues/'))).toBe(false);
   });
 

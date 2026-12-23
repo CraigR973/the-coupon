@@ -206,6 +206,37 @@ export interface ResultEntry {
   away_goals: number;
 }
 
+/** One Monday-to-Sunday football week in London, named by its Saturday (Batch 274). */
+export interface ResultsWeekSummary {
+  /** `YYYY-MM-DD`, the week's Saturday — its name. */
+  saturday: string;
+  /** Monday. */
+  starts_on: string;
+  /** Sunday. */
+  ends_on: string;
+  /** Finished matches in it, across the whole pool. */
+  matches: number;
+}
+
+/** One football week of results and its season's weeks — GET /football/results/week. */
+export interface ResultsWeek {
+  /** The season by its starting year: 2026/27 is `2026`. */
+  season: number;
+  /** `2026/27`. */
+  season_label: string;
+  /** Null only when nothing was asked for and the season holds no results at all. */
+  week: ResultsWeekSummary | null;
+  /** The nearest weeks with results in this season, either side — where ‹ and › go. */
+  previous_week: string | null;
+  next_week: string | null;
+  /** Every week of the season with results, oldest first. */
+  weeks: ResultsWeekSummary[];
+  /** The week's matches, newest first, in `/football/results`' shape. */
+  results: ResultEntry[];
+  /** True when the week held more rows than the API's backstop. */
+  truncated: boolean;
+}
+
 /** One member's standing on a gameweek, including those yet to pick. */
 export interface GameweekMember {
   player_id: string;

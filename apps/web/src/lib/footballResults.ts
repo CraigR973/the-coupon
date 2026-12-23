@@ -9,9 +9,9 @@ export interface CompetitionGroup {
   results: ResultEntry[];
 }
 
-/** One result-bearing day, addressable by `?date=`. */
+/** One result-bearing day — since Batch 275, one day of the football week on screen. */
 export interface ResultDay {
-  /** `YYYY-MM-DD` in the member's timezone — the URL value and the stable key. */
+  /** `YYYY-MM-DD` in the timezone it was grouped in — the stable key. */
   date: string;
   /** `Saturday 2 May 2026` — the heading above the day's matches. */
   label: string;
@@ -84,19 +84,4 @@ export function groupResultDays(results: ResultEntry[], timezone: string): Resul
         competitions: grouped,
       };
     });
-}
-
-/**
- * The day to show for a `?date=` value: the one it names, or the latest we hold.
- *
- * A parameter naming a day with no results — a stale link, a hand-typed date, a day
- * whose fixtures were postponed — resolves to the newest day rather than to an empty
- * screen. The URL is left alone in that case: rewriting it during a render would
- * spend a history entry undoing the member's own back button.
- */
-export function resolveResultDay(
-  days: ResultDay[],
-  requested: string | undefined,
-): ResultDay | undefined {
-  return days.find((day) => day.date === requested) ?? days[0];
 }

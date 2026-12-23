@@ -1,15 +1,16 @@
 import { keys } from '@/lib/queryKeys';
 import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
-import type { CompetitionTable, ResultEntry } from '../lib/types';
+import type { CompetitionTable, ResultsWeek } from '../lib/types';
 import { compareCompetitions } from '../lib/competitions';
-import { groupResultDays, resolveResultDay } from '../lib/footballResults';
+import { groupResultDays, type ResultDay } from '../lib/footballResults';
+import { LONDON, openingSaturday, parseWeekParam, weekRange } from '../lib/footballWeek';
 import { PageHeader } from '../components/PageHeader';
 import { LeagueTableCard } from '../components/LeagueTableCard';
-import { ResultDayCarousel } from '../components/ResultDayCarousel';
+import { ResultWeekCarousel } from '../components/ResultWeekCarousel';
 import { EmptyState } from '../components/EmptyState';
 import { QueryErrorState } from '../components/QueryErrorState';
 import { Skeleton } from '../components/ui/skeleton';
@@ -40,12 +41,24 @@ const VIEWS = [
  * Both queries are cheap and unchanging by the hour: the data behind them is
  * written by a daily ingestion job, not fetched live, so a long `staleTime` costs
  * nothing in freshness and saves a request on every tab switch.
+ *
+ * **Results go a football week at a time** (Batch 275): Monday to Sunday in London,
+ * named by its Saturday, through every week of the season (Batch 274's read). Which week
+ * opens is the owner's rule of 23 Dec 2026, in `lib/footballWeek`: last weekend's from
+ * Monday to Friday, this weekend's on Saturday and Sunday, and the newest week with
+ * results when that one has none.
  */
 export function FootballPage() {
   const { player } = useAuth();
   const timezone = player?.timezone ?? 'UTC';
   const [params, setParams] = useSearchParams();
-  const requestedDate = params.get('date') ?? undefined;
+  // `?week=` names the week on screen by any date in it; `?date=` is the address Batch 109
+  // gave a result day, still honoured so an old link opens the week that day was in.
+  const requestedWeek = parseWeekParam(params.get('week') ?? params.get('date'));
+  // The clock is read once, when the screen opens: a member reading across midnight on a
+  // Friday keeps the week they opened on rather than having it change under them.
+  const [openedAt] = useState(() => new Date());
+  const targetWeek = requestedWeek ?? openingSaturday(openedAt);
   // Batch 111. Which division is expanded, and which season's table it shows, are both
   // in the address so that coming back from a club's season lands on the table the
   // member left — same division open, same season, and therefore the same page height
@@ -54,17 +67,19 @@ export function FootballPage() {
   const openCompetition = params.get('competition');
   const seasonParam = Number(params.get('season'));
   const season = Number.isFinite(seasonParam) && seasonParam > 0 ? seasonParam : undefined;
-  // A `?date=` link is a link to a result day, so it opens on the tab that has one.
+  // A `?week=` or `?date=` link is a link to results, so it opens on the tab that has them.
   // Read once, at mount: after that the tabs are the member's to move between, and a
   // later selection must not throw them back across the page.
-  const [view, setView] = useState<View>(() => (params.has('date') ? 'results' : 'tables'));
+  const [view, setView] = useState<View>(() =>
+    params.has('week') || params.has('date') ? 'results' : 'tables',
+  );
 
   /**
    * Expand one division, or collapse the open one.
    *
    * Replaced rather than pushed: opening a table is a filter on this screen, not a
    * journey through it, so the back button should leave Football Stats rather than
-   * close an accordion. The result day above is pushed for exactly the opposite reason.
+   * close an accordion. The result week below is pushed for exactly the opposite reason.
    */
   const toggleCompetition = useCallback(
     (competitionId: string, isOpen: boolean) => {
@@ -82,19 +97,20 @@ export function FootballPage() {
   );
 
   /**
-   * Put the chosen day in the URL — pushed, not replaced.
+   * Put the chosen week in the URL — pushed, not replaced.
    *
    * `useGameweekHistory` replaces because its parameter is a filter on one screen.
-   * This one is the screen: moving through matchdays is the navigation, so back has
-   * to be the way out of it, and Batch 109 asks for exactly that. The newest day is
-   * named explicitly rather than left as a bare `/football`, because "latest" is a
-   * different Saturday next week and a shared link should not drift.
+   * This one is the screen: moving through the season is the navigation, so back has
+   * to be the way out of it, as Batch 109 asked of the days. A week is named by its
+   * Saturday, because "this week" is a different Saturday next week and a shared link
+   * should not drift. An old `?date=` goes, so the address names one week, not two.
    */
-  const selectDay = useCallback(
-    (date: string) => {
+  const selectWeek = useCallback(
+    (saturday: string) => {
       setParams((previous) => {
         const next = new URLSearchParams(previous);
-        next.set('date', date);
+        next.delete('date');
+        next.set('week', saturday);
         return next;
       });
     },
@@ -109,16 +125,36 @@ export function FootballPage() {
       ),
     staleTime: 5 * 60_000,
   });
-  const results = useQuery<ResultEntry[]>({
-    queryKey: keys.football.results(),
-    queryFn: () => apiFetch<ResultEntry[]>('/api/v1/football/results'),
+  // The week is always asked for by name — the API's own default (the newest week with
+  // any result) is not the owner's rule, so it is only the fallback below.
+  const chosen = useQuery<ResultsWeek>({
+    queryKey: keys.football.resultsWeek(targetWeek),
+    queryFn: () =>
+      apiFetch<ResultsWeek>(`/api/v1/football/results/week?week=${encodeURIComponent(targetWeek)}`),
+    staleTime: 5 * 60_000,
+    // A step to another week keeps this one on screen until the next arrives, so the
+    // strip under the member's finger stays put instead of flashing to a skeleton.
+    placeholderData: keepPreviousData,
+  });
+  const chosenWeek = asResultsWeek(chosen.data);
+  // The summer break, an international weekend, a week a link named with nothing in it:
+  // open on the newest week with results instead of an empty screen.
+  const chosenIsEmpty = chosenWeek !== undefined && !holdsResults(chosenWeek);
+  const newest = useQuery<ResultsWeek>({
+    queryKey: keys.football.resultsWeek('newest'),
+    queryFn: () => apiFetch<ResultsWeek>('/api/v1/football/results/week'),
+    enabled: chosenIsEmpty,
     staleTime: 5 * 60_000,
   });
+  const results = chosenIsEmpty ? newest : chosen;
 
   const active = view === 'tables' ? tables : results;
+  // `isPending` rather than `isLoading` for results: in the moment the fallback is switched
+  // on it has no data and may not have started fetching, and that is still loading.
+  const activeLoading = view === 'tables' ? tables.isLoading : results.isPending && !results.isError;
   // The API's shape becomes the UI's assumption here, so it is checked here.
   const tableList = Array.isArray(tables.data) ? tables.data : [];
-  const resultList = Array.isArray(results.data) ? results.data : [];
+  const shownWeek = asResultsWeek(results.data);
 
   return (
     <div>
@@ -126,7 +162,7 @@ export function FootballPage() {
 
       <Tabs items={VIEWS} value={view} onChange={setView} className="mb-4" variant="segmented" />
 
-      {active.isLoading && (
+      {activeLoading && (
         <div className="space-y-3" aria-label="Loading football data">
           <Skeleton className="h-[220px] w-full rounded-lg" />
           <Skeleton className="h-[220px] w-full rounded-lg" />
@@ -152,12 +188,11 @@ export function FootballPage() {
         />
       )}
 
-      {view === 'results' && !results.isLoading && !results.isError && (
+      {view === 'results' && !activeLoading && !results.isError && (
         <ResultsView
-          results={resultList}
-          timezone={timezone}
-          requestedDate={requestedDate}
-          onSelectDay={selectDay}
+          data={shownWeek}
+          stepping={results.isPlaceholderData}
+          onSelectWeek={selectWeek}
         />
       )}
     </div>
@@ -210,32 +245,43 @@ function TablesView({
   );
 }
 
+/** The week's answer, if the API sent the shape this screen reads. */
+function asResultsWeek(data: unknown): ResultsWeek | undefined {
+  if (!data || typeof data !== 'object') return undefined;
+  const week = data as Partial<ResultsWeek>;
+  return Array.isArray(week.weeks) && Array.isArray(week.results) ? (week as ResultsWeek) : undefined;
+}
+
+function holdsResults(data: ResultsWeek): boolean {
+  return data.week !== null && data.week.matches > 0 && data.results.length > 0;
+}
+
 interface ResultsViewProps {
-  results: ResultEntry[];
-  timezone: string;
-  /** The `?date=` value, or `undefined` for the latest day we hold. */
-  requestedDate: string | undefined;
-  onSelectDay: (date: string) => void;
+  /** Undefined when the answer was not the shape expected: read as no results. */
+  data: ResultsWeek | undefined;
+  /** True while the week on screen is the last one, kept there as the next one loads. */
+  stepping: boolean;
+  onSelectWeek: (saturday: string) => void;
 }
 
 /**
- * One matchday at a time, its competitions grouped beneath it (Batch 109).
+ * One football week at a time, its days and competitions grouped beneath it (Batch 275).
  *
- * This was the whole archive in one column, newest day first, and the job it is
- * actually used for — moving between matchdays — meant scrolling past every match of
- * the days in between. Day is still the outer key, because it is what a member scans
- * for first; what changed is that only one of them is on screen, with the strip above
- * naming the others.
+ * Batch 109 put one matchday on screen with a strip of the others, but the read behind it
+ * held only the three newest days. Batch 274's read holds the whole season by week, so the
+ * strip is now a season of Saturdays and the screen shows the whole week: a Saturday's
+ * matches with the Sunday and midweek ones that belong to it.
  *
- * Competition grouping stays underneath it. A Saturday can hold eighty matches across
- * four competitions, and a flat list under one heading reads as an undifferentiated
- * column — the same failure the day grouping was built to fix, one level down.
+ * Days read newest first, as the API sends them, each under its own heading; within a day
+ * the competitions keep `lib/competitions` order. Days are London days, the same clock the
+ * week itself is cut on, so a match never sits under a day outside its week.
  */
-function ResultsView({ results, timezone, requestedDate, onSelectDay }: ResultsViewProps) {
-  const days = useMemo(() => groupResultDays(results, timezone), [results, timezone]);
-  const day = resolveResultDay(days, requestedDate);
+function ResultsView({ data, stepping, onSelectWeek }: ResultsViewProps) {
+  const rows = data?.results;
+  const days = useMemo(() => groupResultDays(rows ?? [], LONDON), [rows]);
+  const week = data?.week;
 
-  if (!day) {
+  if (!data || !week || week.matches === 0 || days.length === 0) {
     return (
       <EmptyState
         title="No results yet"
@@ -244,65 +290,97 @@ function ResultsView({ results, timezone, requestedDate, onSelectDay }: ResultsV
     );
   }
 
-  const { competitions } = day;
-
   return (
-    <div data-testid="football-results">
-      {/* Below two days there is nothing to move between, and a carousel offering one
-          stop is a control that changes nothing — the same rule `GameweekNav` and
-          `SeasonStrip` hide themselves under. */}
-      {days.length > 1 && (
-        <ResultDayCarousel days={days} selected={day.date} onSelect={onSelectDay} />
+    // Busy while a step is on its way: the week on screen is the one being left. The test
+    // id names the week that was asked for, so it is only `football-results` once it is.
+    <div
+      aria-busy={stepping}
+      data-testid={stepping ? 'football-results-stepping' : 'football-results'}
+    >
+      {/* With one week there is nothing to move between, and a strip offering one stop is
+          a control that changes nothing — the rule `GameweekNav` and `SeasonStrip` keep. */}
+      {data.weeks.length > 1 && (
+        <ResultWeekCarousel
+          weeks={data.weeks}
+          selected={week.saturday}
+          previous={data.previous_week}
+          next={data.next_week}
+          onSelect={onSelectWeek}
+        />
       )}
 
-      <section>
-        {/* The full day, year included. The strip's chips are abbreviated to fit a row
-            of them, so this is the only place that says which season is on screen. */}
-        <h2 className="mb-2 eyebrow text-text-muted">
-          {day.label}
-        </h2>
-        <div className="flex flex-col gap-3">
-          {competitions.map((group) => (
-            <div key={group.competition_id}>
-              {competitions.length > 1 && (
-                <h3 className="mb-1 truncate eyebrow text-text-muted">
-                  {group.competition}
-                </h3>
-              )}
-              <ul className="overflow-hidden rounded-lg border border-border bg-surface">
-                {group.results.map((result) => (
-                  <li
-                    key={result.match_id}
-                    className="flex items-center gap-3 border-b border-border/50 px-3 py-2.5 last:border-0"
-                    data-testid={`result-${result.match_id}`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-sans text-text-primary">
-                        <span className="font-medium">{result.home}</span>
-                        <span className="mx-1.5 text-text-muted">v</span>
-                        <span className="font-medium">{result.away}</span>
-                      </p>
-                      {competitions.length === 1 && (
-                        <p className="truncate eyebrow text-text-muted">
-                          {result.competition}
-                        </p>
-                      )}
-                    </div>
-                    <span className="shrink-0 rounded-md border border-border bg-surface-elevated px-2 py-1 font-mono text-xs font-semibold tabular-nums text-text-primary">
-                      <span className="sr-only">
-                        {result.home} {result.home_goals}, {result.away} {result.away_goals}
-                      </span>
-                      <span aria-hidden>
-                        {result.home_goals}–{result.away_goals}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* The season and the days the week covers, written once: the chips are abbreviated
+          to fit a row of them, so this is where the season is named. */}
+      <p className="mb-3 text-xs text-text-secondary" data-testid="result-week-summary">
+        {data.season_label} · {weekRange(week.starts_on, week.ends_on)} · {week.matches}{' '}
+        {week.matches === 1 ? 'result' : 'results'}
+      </p>
+      {data.truncated && (
+        <p className="mb-3 text-xs text-text-secondary" data-testid="result-week-truncated">
+          Showing the first {data.results.length} of this week&rsquo;s {week.matches} results.
+        </p>
+      )}
+
+      <div className="flex flex-col gap-6">
+        {days.map((day) => (
+          <DayResults key={day.date} day={day} />
+        ))}
+      </div>
     </div>
+  );
+}
+
+/**
+ * One day of the week: its heading, then its competitions.
+ *
+ * Competition grouping stays underneath the day. A Saturday can hold a hundred and
+ * eighty matches across twenty competitions, and a flat list under one heading reads as
+ * an undifferentiated column.
+ */
+function DayResults({ day }: { day: ResultDay }) {
+  const { competitions } = day;
+  return (
+    <section data-testid={`result-day-${day.date}`}>
+      {/* The full day, year included. Stronger than the competition headings under it:
+          a week holds several days, and each is where a member's eye lands first. */}
+      <h2 className="mb-2 font-sans text-sm font-semibold text-text-primary">{day.label}</h2>
+      <div className="flex flex-col gap-3">
+        {competitions.map((group) => (
+          <div key={group.competition_id}>
+            {competitions.length > 1 && (
+              <h3 className="mb-1 truncate eyebrow text-text-muted">{group.competition}</h3>
+            )}
+            <ul className="overflow-hidden rounded-lg border border-border bg-surface">
+              {group.results.map((result) => (
+                <li
+                  key={result.match_id}
+                  className="flex items-center gap-3 border-b border-border/50 px-3 py-2.5 last:border-0"
+                  data-testid={`result-${result.match_id}`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-sans text-text-primary">
+                      <span className="font-medium">{result.home}</span>
+                      <span className="mx-1.5 text-text-muted">v</span>
+                      <span className="font-medium">{result.away}</span>
+                    </p>
+                    {competitions.length === 1 && (
+                      <p className="truncate eyebrow text-text-muted">{result.competition}</p>
+                    )}
+                  </div>
+                  <span className="shrink-0 rounded-md border border-border bg-surface-elevated px-2 py-1 font-mono text-xs font-semibold tabular-nums text-text-primary">
+                    <span className="sr-only">
+                      {result.home} {result.home_goals}, {result.away} {result.away_goals}
+                    </span>
+                    <span aria-hidden>
+                      {result.home_goals}–{result.away_goals}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
