@@ -11261,3 +11261,30 @@ approval commits for Batches 264, 272 and 280 did
 - No application code, API contract, database schema or production data changed.
 
 **Next:** Batch 275 from this attestation state.
+
+## Batch 275 — Football → Results steps through the season by week
+**Commits:** `e99d188` (oracle approval), `76ac8e7` (attestation), `a8942bb` (implementation) ·
+verified: `scripts/ci-local.sh` PASS first run (12 checks, 2,477 backend, 1,750 frontend, 1 seeded
+journey, zero skips, tree `15e6e450`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/51333791658 PASS for `a8942bbed2f56ad622a3d88f3d73622ce1d8f946`
+
+### Key facts for future sessions
+- The tab asks `GET /football/results/week?week=<Saturday>` with the week alone (a week and season
+  that disagree are a 422). The opening Saturday comes from the London date of one instant taken
+  when the page opens (`openingSaturday` in `lib/footballWeek.ts`): Monday to Friday the Saturday
+  just gone, Saturday and Sunday this weekend's. An empty week falls back to the bare read, which
+  opens on the newest week with results anywhere.
+- Each week is its own query, shown over the previous one while it loads (`keepPreviousData`); the
+  list is `aria-busy` and its test id reads `football-results-stepping` meanwhile, so tests wait
+  for the new week, not the old one. The strip shows only when the season holds two weeks or more.
+- `?week=` is pushed, so the back button walks out week by week; a Batch 109 `?date=` link opens
+  the week holding that day and is rewritten to `?week=`. `resolveResultDay` is gone.
+- 69 new tests catch 25 of 25 planted faults; the web suite passes at 6 pretend dates (23, 26 and
+  27 Dec 2026, 28 Mar, 1 Jul and 29 Oct 2027). 16 browser captures (390 and 1280, both themes) are
+  axe clean with no overflow. Live Football chunk equals the gate's build (deployment
+  `the-coupon-production-hyxkyaku9`, 12:37:22 UTC).
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- None from this batch. Batch 282 (the 262 mislabelled cup rows) still waits for the owner's go.
+
+**Next:** Batch 282, on the owner's go.

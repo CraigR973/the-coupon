@@ -3371,7 +3371,7 @@ of the exact lines, asked once per batch before its gate.
   returns one football week (Monday to Sunday, labelled by its Saturday) and the season's
   weeks that have results. Scope boundary: the new read. **API-only: `/ship-prod` owed.**
 
-- [ ] **Batch 275 — Football → Results steps through the season by week** — owner decision
+- [x] **Batch 275 — Football → Results steps through the season by week** ✅ 2026-12-23 — owner decision
   3; needs Batch 274 live. The Results tab opens on the latest week with results, with ‹ ›
   through every week of the season. Scope boundary: the Results tab. **Web-only.**
 
