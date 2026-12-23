@@ -5151,3 +5151,43 @@ changes and 0 deletions, and was not destructive.
 Rollback: API `a2268b2e-ddb1-4b8d-b083-818989a3b913` and payments
 `ec55fce7-9477-4c12-94c8-a473554f95f2` (both `5b2e267`, `032`); no migration, so an image rollback is
 clean. The only loss would be the new route, which nothing calls yet.
+
+### 2026-12-23 — `587ae33`, Batch 283 (migration `033`) and the reserve switch
+
+Approved in chat: the owner's "4) ship asap" (23 Dec) to the Batch 283 plan, which set
+`FANTASY_RESERVE_FROM=2027-01-09` in the same release, then "ok, ship it when the gate's green" (23 Dec).
+Batch 283: a 7th Fantasy pick as the reserve, scoring in place of one void starter. Source: clean `main`
+at `587ae33ca6879a8daf3d02e5228119c03626bd55` (Batch 283's close-out of `206eabd`), uploaded from the
+shared checkout, which was clean. Checks before upload: Quality runs `51426704974` (`206eabd`) and
+`51429531205` (`587ae33`) green; local gate 12 of 12 (2,502 backend, 1,750 frontend, journey 1, zero
+skips, tree `97bffe7123faf12934752290c280342100ce98fc`), confirmed by the stamp guard for the close-out
+tree; migration recovery PASS (`033`, `docs/runbooks/migration-033-recovery.md`).
+`FANTASY_RESERVE_FROM=2027-01-09` was created on the API without a deploy at 20:22:27 UTC, before the
+IaC plan that preserves it. The pinned plan had 0 additions, the usual 4 changes and 0 deletions, and
+was not destructive.
+
+- IaC applied 20:35:36 UTC; it redeployed both `959ec6f` images (API `271a087a`, payments `c1344765`),
+  both `SUCCESS` by 20:36:52. The old images ignore the new variable.
+- API stamped `587ae33`, then `bbc6b188-5d85-48ca-a3e6-9bc585976d10` uploaded 20:37:01: `SUCCESS` by
+  20:38:27; health `200`, `587ae33`, `033`; readiness `ok`, database at `033`. Boot log: three migration
+  lines, no traceback, no app error, no credential pattern; the scheduler started. Payments then
+  answered readiness `503` expecting `032`, as designed, until it shipped.
+- Payments stamped, then `23ded949-a8a1-4a34-809e-ef4c8b04adbd` uploaded 20:38:38: `SUCCESS` by
+  20:40:05; health `200`, `service: payments`, `587ae33`, `033`; readiness `ok`; boot log clean. Drift
+  in sync for both.
+- API manifest unchanged: one replica in `europe-west4-drams3a`, no sleep, IPv6 egress, `ON_FAILURE`
+  with three retries, 300-second readiness timeout, 0.25 vCPU / 500 MB. Every required variable name
+  present on both services, no `MONZO_*` on the API and no API credential on payments; Vercel's
+  `VITE_API_URL` and `VITE_VAPID_PUBLIC_KEY` production-scoped and encrypted.
+- Read-only inside the API container: `uq_fantasy_pick_slot` deferrable (initially immediate);
+  `ck_fantasy_pick_slot` 1–7; `ck_fantasy_pick_covers` present; `covers_slot` column present; 0 slot-7
+  picks of 223. The switch reads `2027-01-09`: the 26 Dec and 2 Jan weeks take no reserve, 9 Jan does.
+  42 of 42 public tables force RLS; 0 anon/authenticated/PUBLIC table grants or effective privileges;
+  no public CREATE on schema `public`.
+- Web unchanged (`index-DRIGWP8K.js`); `/` and `/standings` `200` with 6 of 6 security/cache headers;
+  CORS preflight `200` with credentials.
+
+Rollback: an image rollback is no longer possible past `033` (the old images expect `032`). Recovery is
+the switch (`FANTASY_RESERVE_FROM=none` and redeploy) and a forward fix; the downgrade is lossless only
+while no reserve exists (runbook). Previous deployments: API `1931c873-a09f-48ad-882b-c0f29481e642`,
+payments `fb261db8-9b41-4987-b213-d5528cc01bda` (both `959ec6f`, `032`).
