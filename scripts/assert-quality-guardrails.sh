@@ -261,6 +261,38 @@ apps/web/src/test/FantasyMemberPicks.test.tsx|expect(within(totals).getByText("B
 apps/web/src/test/HomeTwoGames.test.tsx|expect(within(last).getAllByRole('link')).toHaveLength(2);
 EOF
       ;;
+    275) cat <<'EOF'
+apps/web/src/test/FootballPage.test.tsx|it('names every result-bearing day in the strip, oldest to newest', async () => {
+apps/web/src/test/FootballPage.test.tsx|expect(dayChips().map((chip) => chip.getAttribute('data-date'))).toEqual([
+apps/web/src/test/FootballPage.test.tsx|expect(screen.queryByTestId('result-day-carousel')).toBeNull();
+apps/web/src/test/FootballPage.test.tsx|it('hides the carousel when there is only one day to move between', async () => {
+apps/web/src/test/FootballPage.test.tsx|it('walks back and forward through the days with the browser buttons', async () => {
+apps/web/src/test/FootballPage.test.tsx|it('steps to the previous day and back to the next', async () => {
+apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-next')).toBeDisabled();
+apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-previous')).not.toBeDisabled();
+apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-previous')).toBeDisabled();
+apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-next')).not.toBeDisabled();
+apps/web/src/test/FootballPage.test.tsx|it('marks one day current and makes only that one tabbable', async () => {
+apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-2026-05-02').getAttribute('aria-label')).toBe(
+apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-2026-04-25').getAttribute('aria-label')).toBe(
+apps/web/src/test/FootballPage.test.tsx|expect(document.activeElement).toBe(screen.getByTestId('result-day-2026-04-25'));
+apps/web/src/test/FootballPage.test.tsx|expect(document.activeElement).toBe(screen.getByTestId('result-day-2026-05-02'));
+apps/web/src/test/FootballPage.test.tsx|it('holds every day control above the 44px touch floor', async () => {
+apps/web/src/test/FootballPage.test.tsx|it('scrolls a season of days inside the strip rather than widening the page', async () => {
+apps/web/src/test/FootballPage.test.tsx|expect(chips).toHaveLength(28);
+apps/web/src/test/FootballPage.test.tsx|expect(football.some((url) => url.endsWith('/api/v1/football/results'))).toBe(true);
+apps/web/src/test/footballResults.test.ts|describe('resolveResultDay', () => {
+apps/web/src/test/footballResults.test.ts|it('defaults to the latest day we hold', () => {
+apps/web/src/test/footballResults.test.ts|expect(resolveResultDay(days, undefined)?.date).toBe('2026-05-02');
+apps/web/src/test/footballResults.test.ts|it('opens the day a link names', () => {
+apps/web/src/test/footballResults.test.ts|expect(resolveResultDay(days, '2026-04-25')?.date).toBe('2026-04-25');
+apps/web/src/test/footballResults.test.ts|it('falls back to the latest day for a date with no results, or no date at all', () => {
+apps/web/src/test/footballResults.test.ts|expect(resolveResultDay(days, '2026-04-26')?.date).toBe('2026-05-02');
+apps/web/src/test/footballResults.test.ts|expect(resolveResultDay(days, 'banana')?.date).toBe('2026-05-02');
+apps/web/src/test/footballResults.test.ts|it('has nothing to resolve before any results are held', () => {
+apps/web/src/test/footballResults.test.ts|expect(resolveResultDay([], '2026-05-02')).toBeUndefined();
+EOF
+      ;;
     280) cat <<'EOF'
 apps/web/src/test/LoginPage.test.tsx|expect(screen.getByText(/one pick\. one coupon\. every saturday/i)).toBeTruthy();
 EOF
@@ -295,6 +327,7 @@ approved_oracle_paths() {
     269) echo "apps/api/tests/test_fotmob_health.py" ;;
     270) echo "apps/api/tests/test_two_game_reads.py" ;;
     272) echo "apps/web/src/test/PlayerProfilePage.test.tsx apps/web/src/test/FantasyMemberPicks.test.tsx apps/web/src/test/HomeTwoGames.test.tsx" ;;
+    275) echo "apps/web/src/test/FootballPage.test.tsx apps/web/src/test/footballResults.test.ts" ;;
     280) echo "apps/web/src/test/LoginPage.test.tsx" ;;
   esac
 }

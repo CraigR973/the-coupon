@@ -3375,6 +3375,15 @@ of the exact lines, asked once per batch before its gate.
   3; needs Batch 274 live. The Results tab opens on the latest week with results, with ‹ ›
   through every week of the season. Scope boundary: the Results tab. **Web-only.**
 
+  **Oracle changes approved (owner, 23 Dec 2026, 12:03:10 UTC):** “1) yes 2) yes”, to “Test
+  lines: approve the changed test lines and the approval-only main commit?” In
+  `apps/web/src/test/FootballPage.test.tsx`, the strip, its arrows and its chips step by week, so
+  tests that pressed `result-day-…` press `result-week-…` and six titles say “week” for “day”; a
+  chip's name gains “the week of”; the scroll test builds 45 weeks and expects 45 chips; the page
+  asks `/football/results/week?week=…`. In `apps/web/src/test/footballResults.test.ts`, the
+  unused day picker `resolveResultDay` and its 4 tests go. 95 removed lines in 3 files, 29
+  distinct lines fingerprinted in the guard; every other existing assertion stays word for word.
+
 - [ ] **Batch 282 — Last season's cup matches are stored as this season** — found by Batch 274's
   production read (22 Dec, read-only): 262 FA Cup, FA Trophy and Welsh Cup matches played from
   24 Oct 2025 to 17 May 2026 carry season 2026. FotMob wrote them (5 and 19 Sep 2026, before it was
