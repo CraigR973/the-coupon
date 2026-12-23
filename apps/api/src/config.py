@@ -1,8 +1,9 @@
 import os
+from datetime import date
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PLACEHOLDER_SECRETS = {"change-me-access", "change-me-refresh"}
@@ -94,6 +95,28 @@ class Settings(BaseSettings):
     # Action abuse ceilings, independent of provider admission and legacy limits.
     two_game_member_actions_hourly: int = Field(default=120, gt=0)
     two_game_league_actions_hourly: int = Field(default=2000, gt=0)
+    # Batch 283: the first Saturday whose Fantasy week takes a reserve (slot 7). Unset
+    # means no reserve anywhere, and a save to slot 7 is refused exactly as before. Set it
+    # only to a week that has not opened yet, so no open week changes its rules.
+    fantasy_reserve_from: date | None = None
+
+    @field_validator("fantasy_reserve_from", mode="before")
+    @classmethod
+    def _blank_reserve_from_is_off(cls, value: object) -> object:
+        # Railway's config keeps this variable listed, so switching off sets it blank
+        # (or "none") rather than deleting it; either must boot, not fail as a bad date.
+        if isinstance(value, str) and value.strip().lower() in {"", "none"}:
+            return None
+        return value
+
+    @field_validator("fantasy_reserve_from")
+    @classmethod
+    def _reserve_from_is_a_saturday(cls, value: date | None) -> date | None:
+        # A football week is named by its Saturday; any other day names no week.
+        if value is not None and value.isoweekday() != 6:
+            raise ValueError("FANTASY_RESERVE_FROM must be a Saturday")
+        return value
+
     # Candidate operational ceilings, NOT accepted provider entitlement. They apply
     # only to the enabled transport meter; every category shares the global caps.
     two_game_hourly_attempts: int = Field(default=90, gt=0)

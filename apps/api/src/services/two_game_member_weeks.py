@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,6 +44,7 @@ from src.services.two_game_read_models import (
     MemberWeek,
     MemberWeeks,
 )
+from src.services.two_game_reserve import is_reserve, reserve_state_among
 from src.services.two_game_results import fantasy_outcome, group_outcome
 from src.services.two_game_storage import LONDON
 
@@ -49,16 +52,32 @@ from src.services.two_game_storage import LONDON
 NOT_IN_LEAGUE = "NOT_IN_LEAGUE"
 
 
-def member_pick(pick: Pick | GroupPick | FantasyPick, fixture: Fixture) -> MemberPick:
-    """A pick as the league may see it, named by its fixture."""
+def member_pick(
+    pick: Pick | GroupPick | FantasyPick,
+    fixture: Fixture,
+    siblings: Sequence[FantasyPick] = (),
+) -> MemberPick:
+    """A pick as the league may see it, named by its fixture.
+
+    ``siblings`` are the same member's Fantasy picks that week, which a reserve needs to
+    say whether it is still undecided (Batch 283).
+    """
     price: str | None = None
     points: int | None = None
     slot: int | None = None
+    reserve: dict[str, Any] = {}
     if isinstance(pick, Pick):
         price, points = str(pick.odds_at_pick), pick.points_awarded
     elif isinstance(pick, FantasyPick):
         price, points, slot = str(pick.frozen_odds), pick.points_awarded or 0, pick.slot
+        if is_reserve(pick):
+            reserve = dict(
+                is_reserve=True,
+                covers_slot=pick.covers_slot,
+                reserve_state=reserve_state_among([*siblings, pick], pick),
+            )
     return MemberPick(
+        **reserve,
         fixture_id=fixture.id,
         home=fixture.home,
         away=fixture.away,
@@ -267,7 +286,7 @@ async def load_member_weeks(
                     status=fantasy.status,
                     locks_at=fantasy.locks_at,
                     revealed=fantasy.id in revealed,
-                    picks=[member_pick(pick, fixtures[pick.fixture_id]) for pick in picks]
+                    picks=[member_pick(pick, fixtures[pick.fixture_id], picks) for pick in picks]
                     if fantasy.id in revealed
                     else None,
                     totals=FantasyTotals(**fantasy_outcome(picks))

@@ -20,7 +20,7 @@ from typing import Annotated
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import String, cast, literal, select, union_all
+from sqlalchemy import String, cast, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_db
@@ -183,6 +183,8 @@ async def _settled_history(
         FantasyPick.league_id == league_id,
         FantasyPick.player_id == player_id,
         FantasyPick.status.in_(("won", "lost", "void")),
+        # Batch 283: a reserve is one of the member's legs only once it came in.
+        or_(FantasyPick.slot <= 6, FantasyPick.covers_slot.is_not(None)),
     )
     legs = union_all(legacy, fantasy).subquery("history_legs")
     rows = await db.execute(

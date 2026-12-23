@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.gameweek import Gameweek, GameweekStatus
 from src.models.two_game import FantasyPick, GroupPick, ProviderSnapshot, TwoGame, TwoGameEvent
+from src.services.two_game_reserve import apply_reserves, counts, is_reserve, reserve_state
 
 
 def group_outcome(statuses: Sequence[str]) -> str:
@@ -39,18 +40,36 @@ def fantasy_entry_status(statuses: Sequence[str]) -> str:
 
 
 def fantasy_outcome(picks: Sequence[FantasyPick]) -> dict[str, Any]:
-    statuses = [pick.status for pick in picks]
-    result = fantasy_entry_status(statuses)
-    return dict(
-        entered=bool(picks),
-        slots_filled=len(picks),
+    """One member's week. Batch 283: an unused reserve is not a leg.
+
+    A member with no reserve gets exactly the keys and values they always had, so a
+    stored result's signature does not change and no finished week is re-announced. A
+    reserve adds a ``reserve`` entry; it counts as a leg only once it came in, and the
+    week stays pending while the reserve's own match is.
+    """
+    reserve = next((pick for pick in picks if is_reserve(pick)), None)
+    starters = [pick for pick in picks if not is_reserve(pick)]
+    legs = [pick for pick in picks if counts(pick)]
+    statuses = [pick.status for pick in legs]
+    waiting = reserve is not None and reserve.status == "pending"
+    result = fantasy_entry_status(statuses + (["pending"] if waiting else []))
+    outcome: dict[str, Any] = dict(
+        entered=bool(starters) or reserve is not None and reserve.covers_slot is not None,
+        slots_filled=len(starters),
         entry_result=result,
         weekly_points=sum(pick.points_awarded or 0 for pick in picks),
-        pending=sum(value == "pending" for value in statuses),
+        pending=sum(value == "pending" for value in statuses) + waiting,
         won=sum(value == "won" for value in statuses),
         lost=sum(value == "lost" for value in statuses),
         void=sum(value == "void" for value in statuses),
     )
+    if reserve is not None:
+        outcome["reserve"] = dict(
+            state=reserve_state(reserve, starters),
+            covers_slot=reserve.covers_slot,
+            result=reserve.status,
+        )
+    return outcome
 
 
 def weekly_winner_ids(members: Sequence[dict[str, Any]]) -> list[str]:
@@ -97,6 +116,9 @@ async def recompute_game(db: AsyncSession, game_id: uuid.UUID, now: datetime) ->
                 .order_by(FantasyPick.player_id, FantasyPick.slot)
             )
         )
+        # Batch 283: each reserve's effective points before anything is summed.
+        if apply_reserves(fantasy):
+            await db.flush()
         owners = sorted({pick.player_id for pick in fantasy})
         members = [
             dict(
@@ -106,13 +128,15 @@ async def recompute_game(db: AsyncSession, game_id: uuid.UUID, now: datetime) ->
             for owner in owners
         ]
         pending = any(pick.status == "pending" for pick in fantasy)
+        # An unused reserve is not a leg; with no reserve this is every pick, as before.
+        legs = [pick for pick in fantasy if counts(pick)]
         state = (
             "pending"
             if pending
             else "no_entry"
-            if not fantasy
+            if not legs
             else "all_void"
-            if all(pick.status == "void" for pick in fantasy)
+            if all(pick.status == "void" for pick in legs)
             else "scored"
         )
         payload = dict(
@@ -125,6 +149,8 @@ async def recompute_game(db: AsyncSession, game_id: uuid.UUID, now: datetime) ->
                     slot=pick.slot,
                     status=pick.status,
                     points=pick.points_awarded,
+                    # Only a reserve carries this, so a week without one hashes as before.
+                    **({"covers_slot": pick.covers_slot} if is_reserve(pick) else {}),
                 )
                 for pick in fantasy
             ],

@@ -377,7 +377,7 @@ async def test_group_claim_replacement_conflict_preserves_original(
     assert not {"frozen_odds", "odds", "points_awarded"} & set(GroupPick.__table__.columns.keys())
 
 
-@pytest.mark.parametrize("slot", [0, 7])
+@pytest.mark.parametrize("slot", [0, 8])
 @pytest.mark.asyncio
 async def test_fantasy_slot_bounds(
     db: AsyncSession, monkeypatch: pytest.MonkeyPatch, slot: int

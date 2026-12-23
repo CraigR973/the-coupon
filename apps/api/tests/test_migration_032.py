@@ -17,6 +17,7 @@ import pytest_asyncio
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import make_url, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from src.models.league import League
@@ -437,7 +438,7 @@ async def test_undo_before_activation_restores_031_exactly_and_keeps_later_legac
     await migrate("031")
     shape_031 = schema_shape()
     league, player, _ = await seed_031(scratch)
-    await migrate()
+    await migrate("032")
     week = uuid.uuid4()
     async with scratch.begin() as conn:
         # Legacy life at 032 with the format off: a new week, a re-scored pick, a new due.
@@ -478,7 +479,7 @@ async def test_undo_refuses_and_changes_nothing_once_two_game_data_exists(
 ) -> None:
     await migrate("031")
     league, _, _ = await seed_031(scratch)
-    await migrate()
+    await migrate("032")
     async with scratch.begin() as conn:
         await conn.execute(
             text(
@@ -498,3 +499,51 @@ async def test_undo_refuses_and_changes_nothing_once_two_game_data_exists(
     async with scratch.connect() as conn:
         assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "032"
         assert await conn.scalar(text("SELECT count(*) FROM two_game_rollouts")) == 1
+
+
+async def downgrade(revision: str) -> None:
+    await asyncio.to_thread(command.downgrade, Config(str(API / "alembic.ini")), revision)
+
+
+@pytest.mark.asyncio
+async def test_033_reserve_round_trips_on_a_populated_database(scratch: AsyncEngine) -> None:
+    """Batch 283: 033 only widens the slot rules and adds ``covers_slot``.
+
+    Up and down on a populated database leaves every row as it was, the downgrade
+    restores 032's exact schema, and it refuses while any reserve receipt exists.
+    """
+    await migrate("031")
+    await seed_031(scratch)
+    await migrate("032")
+    shape_032 = schema_shape()
+    before = await history(scratch)
+    await migrate()
+    async with scratch.connect() as conn:
+        assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "033"
+        assert await conn.scalar(
+            text("SELECT condeferrable FROM pg_constraint WHERE conname = 'uq_fantasy_pick_slot'")
+        )
+    assert await history(scratch) == before
+    await downgrade("032")
+    assert schema_shape() == shape_032
+    assert await history(scratch) == before
+    await migrate()
+    async with scratch.begin() as conn:
+        # A reserve receipt alone must stop the downgrade. Foreign keys are switched off
+        # for this one scratch transaction only, so the row needs no game behind it.
+        await conn.execute(text("SET LOCAL session_replication_role = replica"))
+        await conn.execute(
+            text(
+                "INSERT INTO two_game_operations (id, game_id, league_id, week_id, "
+                "game_kind, player_id, slot, operation_id, body_hash, response) "
+                "SELECT gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), "
+                "gen_random_uuid(), 'fantasy', id, 7, gen_random_uuid(), 'x', '{}' "
+                "FROM profiles LIMIT 1"
+            )
+        )
+    shape_033 = schema_shape()
+    with pytest.raises(DBAPIError, match="undo-033 refused"):
+        await downgrade("032")
+    assert schema_shape() == shape_033
+    async with scratch.connect() as conn:
+        assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "033"

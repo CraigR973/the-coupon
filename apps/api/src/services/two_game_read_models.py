@@ -6,11 +6,28 @@ import uuid
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
 from src.schemas import UtcDatetime
 from src.services.dues import RoundFeeStatus
 from src.services.weekly_fees import WeekFee
+
+#: The reserve's own keys (Batch 283). Left out entirely on every other pick and total, so
+#: a starter, a legacy pick and a week without a reserve serialise exactly as before.
+RESERVE_KEYS = ("is_reserve", "covers_slot", "reserve_state", "reserve")
+
+
+class ReserveOptional(BaseModel):
+    """Drops the reserve keys while they are unset (``None``)."""
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_reserve(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if isinstance(data, dict):
+            for key in RESERVE_KEYS:
+                if key in data and data[key] is None:
+                    del data[key]
+        return data
 
 
 class GameCard(BaseModel):
@@ -47,6 +64,9 @@ class FantasyCard(GameCard):
     result: dict[str, Any]
     members: list[dict[str, Any]]
     winner_ids: list[str]
+    #: Batch 283: whether this week takes a reserve, and the caller's reserve slot (7).
+    reserve_available: bool = False
+    reserve: dict[str, Any] | None = None
 
 
 AddressedCard = Annotated[GroupCard | FantasyCard, Field(discriminator="game_kind")]
@@ -112,7 +132,7 @@ class WeekResults(BaseModel):
     legacy: dict[str, Any] | None = None
 
 
-class MemberPick(BaseModel):
+class MemberPick(ReserveOptional):
     """One pick as the league may see it. Batch 270.
 
     The fixture it is on, the selection, the price taken, its result and its points: no
@@ -132,9 +152,14 @@ class MemberPick(BaseModel):
     result: str
     points: int | None
     slot: int | None = None
+    #: On a Fantasy reserve only (Batch 283): ``True``, the void starter it came in for,
+    #: and whether it came in, is not needed or is still undecided.
+    is_reserve: bool | None = None
+    covers_slot: int | None = None
+    reserve_state: str | None = None
 
 
-class FantasyTotals(BaseModel):
+class FantasyTotals(ReserveOptional):
     """One member's Fantasy week, as the week's member list counts it."""
 
     entered: bool
@@ -145,6 +170,8 @@ class FantasyTotals(BaseModel):
     won: int
     lost: int
     void: int
+    #: Batch 283: present only for a member who holds a reserve that week.
+    reserve: dict[str, Any] | None = None
 
 
 class MemberLegacyWeek(BaseModel):

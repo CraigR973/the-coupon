@@ -64,9 +64,13 @@ def member_weeks(
         )
         .correlate(TwoGame, LeagueMembership)
     )
-    filled = func.count(FantasyPick.id)
+    # Batch 283: an unused reserve (slot 7, no starter covered) is not a leg; with no
+    # reserve both counts are every pick, as before.
+    leg = or_(FantasyPick.slot <= 6, FantasyPick.covers_slot.is_not(None))
+    filled = func.count(FantasyPick.id).filter(FantasyPick.slot <= 6)
+    legs = func.count(FantasyPick.id).filter(leg)
     pending = func.sum(case((FantasyPick.status == "pending", 1), else_=0))
-    nonvoid = func.sum(case((FantasyPick.status != "void", 1), else_=0))
+    nonvoid = func.sum(case((and_(leg, FantasyPick.status != "void"), 1), else_=0))
     fantasy = (
         select(
             TwoGame.league_id,
@@ -75,7 +79,7 @@ def member_weeks(
             Gameweek.starts_on.label("week_label"),
             literal("two_game").label("format"),
             case(
-                (filled == 0, "no_entry"),
+                (legs == 0, "no_entry"),
                 (pending > 0, "pending"),
                 (nonvoid == 0, "all_void"),
                 else_="scored",

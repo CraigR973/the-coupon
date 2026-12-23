@@ -64,7 +64,7 @@ odds are decimal strings. Stored instants decide boundaries before any job tick.
 | Eligible kick-off, London | Saturday 15:00 exactly | Saturday 12:30 inclusive to Monday 00:00 exclusive |
 | Lock, London | Saturday 14:30 | Saturday 12:00 |
 | Opening | Stored league opening policy, never later than lock | Previous eligible Saturday 12:00, including first new week |
-| Pick identity | `(week_id, player_id)` | `(week_id, player_id, slot)`; slot 1–6 |
+| Pick identity | `(week_id, player_id)` | `(week_id, player_id, slot)`; slot 1–6, and 7 for the reserve (Batch 283) |
 | Fixture claim | Unique `(week_id, fixture_id)` across group | Unique `(week_id, player_id, fixture_id)` |
 | Price/points | Neither stored, fetched nor exposed | Positive fresh quote frozen on save; separate leg points |
 
@@ -101,6 +101,7 @@ two-game card. Insufficient horizon/coverage blocks activation, not payment.
 | `PUT /leagues/{league_id}/weeks/{week_id}/games/fantasy/slots/{slot}` | `200 FantasyEntry` | Atomically fill/replace one independent slot |
 | `GET /leagues/{league_id}/weeks/{week_id}/games/fantasy/slots/{slot}` | `200 FantasyEntry` | Exact slot readback; nullable pick if empty |
 | `DELETE /leagues/{league_id}/weeks/{week_id}/games/fantasy/slots/{slot}` | `200 FantasyEntry` | Empty one own slot (Batch 234) |
+| `POST /leagues/{league_id}/weeks/{week_id}/games/fantasy/swap` | `200 FantasySwap` | Exchange the reserve with one starter before the lock (Batch 283) |
 | `GET /leagues/{league_id}/weeks/{week_id}/fee` | `200 WeekFee` | Paid-through obligation, pooled credit and amount owed |
 | `GET /leagues/{league_id}/games` | `200 {games, legacy_rounds, next_cursor}` | All actionable/current games plus addressed history |
 | `GET /me/games` | `200 {leagues}` | Batched home summary for all memberships |
@@ -163,6 +164,32 @@ Group and fantasy are separate records. A group's fixture never reserves it
 from fantasy; members may share the same fantasy selection, including one held
 by another member in the group. Fantasy's seventh slot and own duplicate fixture
 are refused. Partial entries count at 1–6 picks; empty slots have zero points.
+
+**The reserve (Batch 283).** From the week named by `FANTASY_RESERVE_FROM` (a Saturday; unset
+means never) slot 7 is the member's optional reserve. It is saved, replaced and removed through
+the slot routes like any slot and follows every pick rule: a Fantasy fixture, never a starter's
+match, the price confirmed and fixed at save, paid up, nothing after the lock. Before that week
+slot 7 is `422 RESERVE_NOT_AVAILABLE`; with the switch unset it is `422 INVALID_SLOT` exactly as
+before. `POST …/fantasy/swap` takes `starter_slot` (1–6), `starter_revision`,
+`reserve_revision` and `operation_id`, and exchanges the two slots in one transaction, moving one
+pick if the other side is empty. Both picks keep their ids and saved prices; no fee, quote or
+provider call. It answers `FantasySwap` (`starter`, `reserve`, `revision` = the reserve's,
+`operation_id`), replays by operation id, and refuses `409 LOCKED`, `409 ENTRY_CHANGED` or
+`409 NOTHING_TO_SWAP`. The game view keeps `slots` and `progress` to the six starters and adds
+`reserve_available` and `reserve` (the slot-7 `FantasyEntry`, null when the week takes none).
+Game cards add the same two keys.
+
+Settlement scores the reserve's own match as any pick, then sets its effective points on its
+row: if a starter that was picked settled void and the reserve's match is not void, the reserve
+scores its own result and `covers_slot` names the lowest-numbered void starter; otherwise it
+scores 0. It covers one void starter only and never an empty slot. This reruns after every
+result, hand-entered result and correction (`recompute_game`), so every stored sum stays right.
+An unused reserve is no leg: entry status, won/lost/void counts, form, win rate, points per pick
+and best return leave it out; the week stays pending while the reserve's own match is.
+Only a reserve carries `is_reserve: true`, `covers_slot` and `reserve_state` (`pending`,
+`came_in`, `not_needed`), on own entries and on the picks revealed from the lock; a member
+outcome adds `reserve` (`state`, `covers_slot`, `result`) only for a member who holds one, so a
+week without a reserve reads and hashes exactly as before.
 
 ## Response fields and refusals
 
@@ -230,7 +257,8 @@ Errors use `{"detail":{"code":"…","message":"…",…}}`:
 | `409 ENTRY_CHANGED`, `409 OPERATION_CONFLICT` | Concurrent edit or mismatched retry |
 | `409 PRICE_MOVED` | Explicit named-price confirmation required |
 | `400/422 INVALID_REQUEST` | Parser errors (400), or typed JSON/path/body/revision errors (422); scoped to the new APIs |
-| `422 INVALID_SLOT`, `422 INVALID_SELECTION` | Slot outside 1–6 or ineligible fixture/market/outcome |
+| `422 INVALID_SLOT`, `422 INVALID_SELECTION` | Slot outside 1–6 (1–7 with the reserve on) or ineligible fixture/market/outcome |
+| `422 RESERVE_NOT_AVAILABLE`, `409 NOTHING_TO_SWAP` | Slot 7 in a week before the reserve; a swap of two empty slots (Batch 283) |
 | `429 PICKS_BUSY`, `429 TOO_MANY_TRIES` | Shared capacity or per-member abuse refusal, `retry_after_seconds` |
 | `503 ODDS_UNAVAILABLE` | No fresh valid quote/provider refusal; preserve old slot |
 

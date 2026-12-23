@@ -23,7 +23,7 @@ from typing import Any
 
 import structlog
 from pydantic import BaseModel
-from sqlalchemy import Select, String, case, cast, func, literal, select, union_all
+from sqlalchemy import Select, String, case, cast, func, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.selectable import Subquery
 
@@ -630,6 +630,9 @@ def scoring_legs(season: int, exclude_gameweek_ids: Sequence[uuid.UUID] | None =
             Gameweek.starts_on >= first,
             Gameweek.starts_on <= last,
             FantasyPick.status.in_(("won", "lost", "void")),
+            # Batch 283: an unused reserve is no leg of the member's week, so it counts
+            # nowhere in win rate, points per pick or best return; one that came in does.
+            or_(FantasyPick.slot <= 6, FantasyPick.covers_slot.is_not(None)),
         )
     )
     if exclude_gameweek_ids:

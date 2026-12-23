@@ -68,13 +68,27 @@ class RemovePick(BaseModel):
     operation_id: uuid.UUID
 
 
+class SwapPicks(BaseModel):
+    """Exchange the reserve (slot 7) with one starter before the lock. Batch 283.
+
+    Either side may be empty, which moves the one pick across. Both revisions are the
+    ones the member saw, so a swap never acts on a slot that changed meanwhile.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    starter_slot: int
+    starter_revision: int = Field(ge=0)
+    reserve_revision: int = Field(ge=0)
+    operation_id: uuid.UUID
+
+
 class OperationRequest(TypedDict):
     league_id: uuid.UUID
     week_id: uuid.UUID
     kind: str
     slot: int
     player_id: uuid.UUID
-    body: GroupChoice | RemovePick
+    body: GroupChoice | RemovePick | SwapPicks
 
 
 def operation_hash(body: BaseModel) -> str:
@@ -90,7 +104,7 @@ async def replay(
     kind: str,
     slot: int,
     player_id: uuid.UUID,
-    body: GroupChoice | RemovePick,
+    body: GroupChoice | RemovePick | SwapPicks,
 ) -> dict[str, Any] | None:
     operation: GameOperation | None = await db.scalar(
         select(GameOperation).where(

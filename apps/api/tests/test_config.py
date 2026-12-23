@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -268,3 +269,18 @@ def test_secret_values_orders_longest_first(tmp_path: Path) -> None:
     values = settings.secret_values()
 
     assert list(values) == sorted(values, key=len, reverse=True)
+
+
+@pytest.mark.parametrize("raw", ["", "  ", "none", "None"])
+def test_a_blank_reserve_switch_means_off(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
+    """Switching the reserve off sets the variable blank; the API must still boot."""
+    monkeypatch.setenv("FANTASY_RESERVE_FROM", raw)
+    assert Settings().fantasy_reserve_from is None
+
+
+def test_the_reserve_switch_takes_only_a_saturday(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FANTASY_RESERVE_FROM", "2027-01-09")
+    assert Settings().fantasy_reserve_from == date(2027, 1, 9)
+    monkeypatch.setenv("FANTASY_RESERVE_FROM", "2027-01-10")
+    with pytest.raises(ValueError, match="must be a Saturday"):
+        Settings()

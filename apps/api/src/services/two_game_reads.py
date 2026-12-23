@@ -39,6 +39,12 @@ from src.models.two_game import (
 from src.services.dues import MemberLedger
 from src.services.provider_budget import naive_utc, utc_now
 from src.services.two_game_read_models import HomeGames, LeagueGames, MemberWeeks, WeekResults
+from src.services.two_game_reserve import (
+    RESERVE_SLOT,
+    STARTER_SLOTS,
+    is_reserve,
+    reserve_available,
+)
 from src.services.two_game_storage import LONDON
 from src.services.weekly_fees import billing_label
 
@@ -475,6 +481,9 @@ def pick_payload(pick: GroupPick | FantasyPick | Pick) -> dict[str, Any]:
                 bookmaker=pick.bookmaker,
                 points=pick.points_awarded or 0,
             )
+            if is_reserve(pick):
+                # Batch 283: only the reserve carries these, so starters read as before.
+                payload.update(is_reserve=True, covers_slot=pick.covers_slot)
     return payload
 
 
@@ -698,6 +707,11 @@ async def project_read_data(
                 fantasy_picks = [pick for pick in data.fantasy if pick.game_id == game.id]
                 mine = [pick for pick in fantasy_picks if pick.player_id == data.player_id]
                 own_result = fantasy_outcome(mine)
+                # Batch 283: progress and the six slots count starters; the reserve is apart.
+                starters = [pick for pick in mine if not is_reserve(pick)]
+                parent_week = data.parents.get(game.week_id)
+                reserve_open = parent_week is not None and reserve_available(parent_week.starts_on)
+                holds_reserve = len(starters) < len(mine)
                 reveal = reveal_picks and data.now >= game.locks_at
                 summaries = []
                 for player in sorted(members, key=str):
@@ -714,7 +728,7 @@ async def project_read_data(
                     )
                     if reveal:
                         summary["picks"] = [
-                            member_pick(pick, data.fixtures[pick.fixture_id]).model_dump(
+                            member_pick(pick, data.fixtures[pick.fixture_id], theirs).model_dump(
                                 mode="json"
                             )
                             for pick in theirs
@@ -725,12 +739,16 @@ async def project_read_data(
                     FantasyCard(
                         **base,
                         progress=dict(
-                            slots_filled=len(mine),
+                            slots_filled=len(starters),
                             slot_count=6,
-                            entered=bool(mine),
-                            partial=0 < len(mine) < 6,
+                            entered=bool(starters),
+                            partial=0 < len(starters) < 6,
                         ),
-                        slots=[addressed_entry(data, game, slot) for slot in range(1, 7)],
+                        slots=[addressed_entry(data, game, slot) for slot in STARTER_SLOTS],
+                        reserve_available=reserve_open,
+                        reserve=addressed_entry(data, game, RESERVE_SLOT)
+                        if reserve_open or holds_reserve
+                        else None,
                         result=dict(**own_result, final=final, provisional=not final),
                         members=summaries,
                         winner_ids=list(snapshot.payload.get("winner_ids", []))

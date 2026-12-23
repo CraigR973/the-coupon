@@ -3440,6 +3440,89 @@ of the exact lines, asked once per batch before its gate.
     shows no tie dated before 1 Jul 2026 (524 such ties before: 262 matches on two pages each);
     Port Vale's FA Cup 2026/27 page goes from 8 ties to 2 (7 Nov and 5 Dec 2026).
 
+- [ ] **Batch 283 — A Fantasy reserve pick, in the API** — owner request 23 Dec 2026 (rules 2–5
+  confirmed; rules 1 and 6–9, this design, both rows and "ship asap" approved 23 Dec: "1) yes
+  2) yes 3) yes 4) ship asap"). Each week a member may save a 7th Fantasy pick as their
+  reserve; if a starter's match settles void, the reserve's result counts in its place.
+
+  - **Storage (migration 033, additive).** Slot 7 is the reserve: `fantasy_picks` and
+    `two_game_operations` allow slots 1–7. New nullable `fantasy_picks.covers_slot` (1–6, only on
+    slot 7) records which starter the reserve came in for. Existing rows and constraints otherwise
+    unchanged; unique `(week, member, fixture)` already refuses the reserve on a starter's match.
+  - **Switch.** `FANTASY_RESERVE_FROM` names the first Saturday whose week takes a reserve; unset
+    means off. A save to slot 7 in an earlier week is refused exactly as today, so the current web
+    and every existing six-pick week behave as now. The week read says `reserve_available`.
+    Planned value: Sat 9 Jan 2027 (that week opens Sat 2 Jan 12:00); never a week already open.
+    The variable is on the API's preserved list in `.railway/railway.ts` (IaC deletes any
+    unlisted one), so switching off sets it to `none` (blank or `none` reads as off).
+  - **Save, replace, delete.** Slot 7 uses the existing save, replace and delete paths: Fantasy
+    fixture only, not a starter's match, price fixed when saved (the moved-price confirm applies),
+    paid up, refused after the lock. New swap: one call exchanges the reserve with a named starter
+    atomically, before the lock only, keeping both saved prices (no odds call, no new price);
+    replayable by operation id; a conflict leaves both picks as they were.
+  - **Settlement.** The reserve's own match settles as any pick (status won/lost/void). Its points
+    are then set at member-week level, by one function run after every result, hand-entered result
+    and correction for that member's week, under the league lock: if at least one starter is void
+    and the reserve is not void, the reserve scores its own result (won = round(price × 10), lost =
+    0) and `covers_slot` = the lowest-numbered void starter; otherwise it scores 0 and `covers_slot`
+    is empty. A later correction can bring it in or take it out. Because the effective points live
+    on the row, every existing season and weekly sum stays correct unchanged.
+  - **Week outcome.** Won/lost/void counts and the "scored / all void" result ignore an unused
+    reserve; a reserve that came in counts as one leg. The week stays open until the reserve's own
+    match resolves, as it does for starters.
+  - **Reveal.** Every read that shows picks (the week's results read, one member's weeks, the
+    week's own read) marks the reserve (`is_reserve`, `covers_slot`, `reserve_state`:
+    pending / came_in / not_needed) and reveals it to others only from the lock, like starters.
+  - **Stats.** Win rate, points per pick, best return and form leave out an unused reserve.
+
+  The nine rules (owner, 23 Dec 2026):
+
+  1. "Called off" = whatever settlement already treats as void (postponed, cancelled, abandoned,
+     or a void entered by hand in Admin → Results). No new detection.
+  2. The reserve covers one void starter only; a second void starter still scores 0.
+  3. The reserve scores only when a starter is void and its own match is not void. With all 6
+     starters played, the reserve scores 0 even if it won.
+  4. The reserve never fills an empty starter slot.
+  5. The reserve is optional; fewer than 7 picks stays valid.
+  6. The reserve follows every pick rule (a Fantasy fixture, not a starter's match, price fixed when
+     saved, member paid up). Before the lock: change, remove, or swap with a starter. After: nothing.
+  7. Others see the reserve from the lock, marked as the reserve, like starters. Copy for chat
+     includes it.
+  8. An unused reserve is left out of stats (win rate, points per pick, best return, won/lost
+     counts). A reserve that came in counts as a normal pick.
+  9. Finished weeks show the reserve as "came in for X" or "not needed".
+
+  Tests: reserve replaces a void starter; two void starters, only one covered; the reserve's own
+  match void; all 6 played with a winning reserve scoring 0; an empty slot not covered; a week with
+  no reserve; the reserve on a starter's match refused; a reserve price that moved; swap before the
+  lock and refused after it; others see the reserve only from the lock; stats leave out an unused
+  reserve; a correction that brings the reserve in and takes it out; slot 7 refused before
+  `FANTASY_RESERVE_FROM`; existing six-pick weeks and season totals unchanged; migration up and
+  down on a populated copy. Three existing test lines change, owner-approved 23 Dec 2026 ("Approve
+  all three"): `test_two_game_storage.py` `@pytest.mark.parametrize("slot", [0, 7])` becomes
+  `[0, 8]` (7 is now the reserve); in `test_migration_032.py` the two undo tests' `await
+  migrate()` become `await migrate("032")` (head is now 033). No assert or test is removed.
+  Scope boundary: the API and the migration. **API-only: `/ship-prod` owed, then the switch.**
+
+- [ ] **Batch 284 — The Fantasy reserve on the web** — needs Batch 283 live in production.
+  Shows nothing new until the week read says `reserve_available`.
+
+  - A 7th tile after the six, marked **Reserve**, with one line: "Comes in if a starter's match is
+    called off". The bar reads "n of 6 + reserve" (or "n of 6" with no reserve).
+  - The pick slip saves to the reserve like any slot, with the moved-price confirm.
+  - Before the lock a starter and the reserve swap from either tile ("Make reserve" / "Make
+    starter"); after the lock no tile can change.
+  - After the lock and in finished weeks, the reserve shows under the six, marked Reserve, with
+    "Came in for <fixture>" or "Not needed" (or "Waiting" while pending), in the Fantasy week,
+    the member list and weekly history.
+  - Copy for chat lists the reserve last, marked "(reserve)".
+  - Settings → About & scoring rules adds the reserve's four rules in plain words.
+
+  Tests: vitest for each state above, a seeded journey that saves a reserve, swaps it before the
+  lock and sees it marked after; 390 and 1280, both themes, axe clean. Raise FRONTEND_TEST_COUNT by
+  the new tests plus one per new .tsx file. Scope boundary: the Fantasy screens, history, Copy for
+  chat and the rules screen. **Web-only; its close-out push goes to members.**
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,

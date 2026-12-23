@@ -7,12 +7,13 @@ from fastapi import APIRouter, Request
 from src.database import AsyncSessionLocal
 from src.rate_limit import limiter, per_user_key
 from src.routers.two_game_protocol import GameRoute, GameUser
-from src.services.two_game_entry import RemovePick
+from src.services.two_game_entry import RemovePick, SwapPicks
 from src.services.two_game_fantasy import (
     FantasyChoice,
     FantasyEntries,
     FantasyEntry,
     FantasyGameView,
+    FantasySwap,
 )
 
 router = APIRouter(prefix="/api/v1/leagues", tags=["fantasy game"], route_class=GameRoute)
@@ -63,3 +64,15 @@ async def delete_fantasy_slot(
 ) -> FantasyEntry:
     """Batch 234: empty one of the caller's own slots; replayable by operation id."""
     return await fantasy_entries().remove(league_id, week_id, player.id, slot, body)
+
+
+@router.post("/{league_id}/weeks/{week_id}/games/fantasy/swap", response_model=FantasySwap)
+async def swap_fantasy_reserve(
+    request: Request,
+    league_id: uuid.UUID,
+    week_id: uuid.UUID,
+    body: SwapPicks,
+    player: GameUser,
+) -> FantasySwap:
+    """Batch 283: exchange the reserve with a starter before the lock; replayable."""
+    return await fantasy_entries().swap(league_id, week_id, player.id, body)

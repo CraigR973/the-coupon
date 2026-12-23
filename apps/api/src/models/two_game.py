@@ -144,9 +144,22 @@ class FantasyPick(Base, UUIDPrimaryKeyMixin, UpdatedAtMixin, _EntryFields):
     __tablename__ = "fantasy_picks"
     __table_args__ = (
         *_entry_constraints("fantasy"),
-        UniqueConstraint("week_id", "player_id", "slot", name="uq_fantasy_pick_slot"),
+        # Deferrable (Batch 283) so a swap with the reserve can exchange two slots.
+        UniqueConstraint(
+            "week_id",
+            "player_id",
+            "slot",
+            name="uq_fantasy_pick_slot",
+            deferrable=True,
+            initially="IMMEDIATE",
+        ),
         UniqueConstraint("week_id", "player_id", "fixture_id", name="uq_fantasy_pick_fixture"),
-        CheckConstraint("slot BETWEEN 1 AND 6", name="ck_fantasy_pick_slot"),
+        # Slots 1-6 are starters; slot 7 is the member's reserve (Batch 283).
+        CheckConstraint("slot BETWEEN 1 AND 7", name="ck_fantasy_pick_slot"),
+        CheckConstraint(
+            "covers_slot IS NULL OR (slot = 7 AND covers_slot BETWEEN 1 AND 6)",
+            name="ck_fantasy_pick_covers",
+        ),
         CheckConstraint("frozen_odds > 0", name="ck_fantasy_pick_price"),
         CheckConstraint("points_awarded IS NULL OR points_awarded >= 0", name="ck_fantasy_points"),
     )
@@ -157,6 +170,8 @@ class FantasyPick(Base, UUIDPrimaryKeyMixin, UpdatedAtMixin, _EntryFields):
     provider: Mapped[str] = mapped_column(String(40), nullable=False)
     bookmaker: Mapped[str] = mapped_column(String(80), nullable=False)
     points_awarded: Mapped[int | None] = mapped_column(Integer)
+    #: The void starter a reserve came in for; set only on slot 7, by settlement.
+    covers_slot: Mapped[int | None] = mapped_column(Integer)
 
 
 class MembershipInterval(Base, UUIDPrimaryKeyMixin):
@@ -296,7 +311,7 @@ class GameOperation(Base, UUIDPrimaryKeyMixin):
         ),
         CheckConstraint(
             "(game_kind = 'group' AND slot = 0) OR "
-            "(game_kind = 'fantasy' AND slot BETWEEN 1 AND 6)",
+            "(game_kind = 'fantasy' AND slot BETWEEN 1 AND 7)",
             name="ck_two_game_operations_slot",
         ),
         Index("ix_two_game_operations_owner", "game_id", "league_id", "week_id", "game_kind"),

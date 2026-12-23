@@ -1,4 +1,5 @@
-"""Six addressed fantasy slots with fresh named prices and isolated transactions."""
+"""Six addressed fantasy slots, and since Batch 283 an optional reserve in slot 7, with fresh
+named prices and isolated transactions."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from typing import Any, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import Integer, cast, select
+from sqlalchemy import Integer, cast, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -33,6 +34,7 @@ from src.services.two_game_entry import (
     GroupChoice,
     OperationRequest,
     RemovePick,
+    SwapPicks,
     Target,
     admit_action,
     entry_state,
@@ -48,6 +50,14 @@ from src.services.two_game_entry import (
 from src.services.two_game_group import require_paid
 from src.services.two_game_provider import acquire_matching, configured_identity
 from src.services.two_game_quotes import QuoteView, SharedQuoteBusy, SharedQuotes
+from src.services.two_game_read_models import ReserveOptional
+from src.services.two_game_reserve import (
+    RESERVE_SLOT,
+    STARTER_SLOTS,
+    ReserveState,
+    reserve_available,
+    reserve_state,
+)
 from src.services.two_game_results import fantasy_entry_status
 from src.services.weekly_fees import EntryFeeRefused, WeekFee, materialize_entry_fees, project_fees
 
@@ -75,7 +85,7 @@ class FantasyChoice(GroupChoice):
         return canonical
 
 
-class FantasyContribution(BaseModel):
+class FantasyContribution(ReserveOptional):
     id: uuid.UUID
     league_id: uuid.UUID
     week_id: uuid.UUID
@@ -95,6 +105,13 @@ class FantasyContribution(BaseModel):
     operation_id: uuid.UUID
     result: str
     points: int
+    #: Batch 283: slot 7 is the member's reserve. The three reserve keys are left out of
+    #: a starter's payload entirely, so starters read exactly as before.
+    is_reserve: bool | None = None
+    #: The void starter the reserve came in for; only ever on the reserve.
+    covers_slot: int | None = None
+    #: On the reserve only: whether it came in, is not needed, or is still undecided.
+    reserve_state: ReserveState | None = None
 
 
 class FantasyEntry(BaseModel):
@@ -106,6 +123,16 @@ class FantasyEntry(BaseModel):
     pick: FantasyContribution | None
     revision: int
     operation_id: uuid.UUID | None
+
+
+class FantasySwap(BaseModel):
+    """Both slots after a swap. ``revision`` is the reserve's, which is how the swap's
+    receipt is filed under slot 7 (Batch 283)."""
+
+    starter: FantasyEntry
+    reserve: FantasyEntry
+    revision: int
+    operation_id: uuid.UUID
 
 
 class FantasyGameView(BaseModel):
@@ -129,9 +156,14 @@ class FantasyGameView(BaseModel):
     progress: dict[str, Any]
     result: dict[str, Any]
     fee: WeekFee
+    #: Batch 283: whether this week takes a reserve; ``slots`` stays the six starters.
+    reserve_available: bool = False
+    #: The reserve slot (7), present whenever the week takes one or the member holds one.
+    reserve: FantasyEntry | None = None
 
 
-def contribution(pick: FantasyPick) -> FantasyContribution:
+def contribution(pick: FantasyPick, state: ReserveState | None = None) -> FantasyContribution:
+    reserve = pick.slot == RESERVE_SLOT
     return FantasyContribution(
         id=pick.id,
         league_id=pick.league_id,
@@ -151,17 +183,46 @@ def contribution(pick: FantasyPick) -> FantasyContribution:
         operation_id=pick.operation_id,
         result=pick.status,
         points=pick.points_awarded or 0,
+        is_reserve=True if reserve else None,
+        covers_slot=pick.covers_slot if reserve else None,
+        reserve_state=state if reserve else None,
     )
 
 
 def require_slot(slot: int) -> None:
-    if not 1 <= slot <= 6:
+    """Slots 1-6 always; slot 7, the reserve, only once the reserve is switched on.
+
+    With ``FANTASY_RESERVE_FROM`` unset a save to slot 7 is refused exactly as before
+    Batch 283, before any fee, quote or provider call.
+    """
+    highest = RESERVE_SLOT if settings.fantasy_reserve_from is not None else 6
+    if not 1 <= slot <= highest:
         refuse(422, "INVALID_SLOT", "Choose a slot from one to six", slot=slot)
 
 
+def require_reserve_week(target: Target, slot: int) -> None:
+    """The reserve exists only in weeks from ``FANTASY_RESERVE_FROM`` (Batch 283)."""
+    if slot == RESERVE_SLOT and not reserve_available(target.week.starts_on):
+        refuse(
+            422,
+            "RESERVE_NOT_AVAILABLE",
+            "This week has no reserve",
+            slot=slot,
+            **target.identity(),
+        )
+
+
 async def read_slots(
-    db: AsyncSession, target: Target, player_id: uuid.UUID, slot: int | None = None
+    db: AsyncSession,
+    target: Target,
+    player_id: uuid.UUID,
+    slot: int | None = None,
+    *,
+    numbers: range = STARTER_SLOTS,
 ) -> list[FantasyEntry]:
+    """The named slot, or every slot in ``numbers`` (the six starters by default)."""
+    wanted = [slot] if slot is not None else list(numbers)
+    picks_states = await _reserve_states(db, target, player_id) if RESERVE_SLOT in wanted else {}
     picks_query = select(FantasyPick).where(
         FantasyPick.game_id == target.game.id, FantasyPick.player_id == player_id
     )
@@ -184,7 +245,7 @@ async def read_slots(
         )
     }
     result = []
-    for number in [slot] if slot is not None else range(1, 7):
+    for number in [slot] if slot is not None else numbers:
         pick, operation = picks.get(number), operations.get(number)
         revision = int(operation.response["revision"]) if operation else 0
         operation_id = operation.operation_id if operation else None
@@ -194,12 +255,30 @@ async def read_slots(
             FantasyEntry(
                 **target.identity(),
                 slot=number,
-                pick=contribution(pick) if pick else None,
+                pick=contribution(pick, picks_states.get(number)) if pick else None,
                 revision=revision,
                 operation_id=operation_id,
             )
         )
     return result
+
+
+async def _reserve_states(
+    db: AsyncSession, target: Target, player_id: uuid.UUID
+) -> dict[int, ReserveState]:
+    """The member's reserve state, keyed by slot 7, when they hold a reserve."""
+    own = list(
+        await db.scalars(
+            select(FantasyPick).where(
+                FantasyPick.game_id == target.game.id, FantasyPick.player_id == player_id
+            )
+        )
+    )
+    reserve = next((pick for pick in own if pick.slot == RESERVE_SLOT), None)
+    if reserve is None:
+        return {}
+    starters = [pick for pick in own if pick.slot != RESERVE_SLOT]
+    return {RESERVE_SLOT: reserve_state(reserve, starters)}
 
 
 async def require_revision(
@@ -387,6 +466,7 @@ class FantasyEntries:
             if original is not None:
                 return FantasyEntry.model_validate(original)
             target = await resolve_target(db, league_id, week_id, "fantasy", player_id)
+            require_reserve_week(target, slot)
             await require_open(db, target, self.now())
             fixture, _ = await selection(db, target, body)
             await require_revision(db, target, player_id, slot, body.expected_revision)
@@ -478,12 +558,12 @@ class FantasyEntries:
                 pick.frozen_odds, pick.quoted_at = price, stamp
                 pick.provider, pick.bookmaker = quote.provider, quote.bookmaker
                 pick.revision, pick.operation_id = current.revision + 1, body.operation_id
-                pick.status, pick.points_awarded = "pending", None
+                pick.status, pick.points_awarded, pick.covers_slot = "pending", None, None
                 await db.flush()
                 result = FantasyEntry(
                     **target.identity(),
                     slot=slot,
-                    pick=contribution(pick),
+                    pick=contribution(pick, "pending"),
                     revision=pick.revision,
                     operation_id=pick.operation_id,
                 )
@@ -549,6 +629,7 @@ class FantasyEntries:
             if original is not None:
                 return FantasyEntry.model_validate(original)
             target = await resolve_target(db, league_id, week_id, "fantasy", player_id)
+            require_reserve_week(target, slot)
             await require_open(db, target, self.now())
             current = await require_revision(db, target, player_id, slot, body.expected_revision)
             if current.pick is None:
@@ -586,6 +667,102 @@ class FantasyEntries:
             )
             return result
 
+    async def swap(
+        self, league_id: uuid.UUID, week_id: uuid.UUID, player_id: uuid.UUID, body: SwapPicks
+    ) -> FantasySwap:
+        """Exchange the reserve with one starter before the lock (Batch 283).
+
+        One short transaction under the league lock, like a removal: replay first, then
+        the open, lock and revision gates. No fee, price or provider is involved: both
+        picks keep the price they were saved at, and their ids. The slot key is deferred
+        for the exchange and checked again before the receipt is written.
+        """
+        require_slot(RESERVE_SLOT)
+        if body.starter_slot not in STARTER_SLOTS:
+            refuse(422, "INVALID_SLOT", "Choose a starter from one to six", slot=body.starter_slot)
+        identity: OperationRequest = dict(
+            league_id=league_id,
+            week_id=week_id,
+            kind="fantasy",
+            slot=RESERVE_SLOT,
+            player_id=player_id,
+            body=body,
+        )
+        async with self.sessions() as db, db.begin():
+            original = await lock_and_replay(db, **identity)
+            if original is not None:
+                return FantasySwap.model_validate(original)
+            target = await resolve_target(db, league_id, week_id, "fantasy", player_id)
+            require_reserve_week(target, RESERVE_SLOT)
+            await require_open(db, target, self.now())
+            if self.now() >= target.game.locks_at:
+                refuse(409, "LOCKED", "This game is not accepting entries", **target.identity())
+            starter = await require_revision(
+                db, target, player_id, body.starter_slot, body.starter_revision
+            )
+            reserve = await require_revision(
+                db, target, player_id, RESERVE_SLOT, body.reserve_revision
+            )
+            if starter.pick is None and reserve.pick is None:
+                refuse(
+                    409,
+                    "NOTHING_TO_SWAP",
+                    "Neither slot holds a pick",
+                    slot=body.starter_slot,
+                    **target.identity(),
+                )
+            admit_action(player_id, league_id)
+            to_reserve = await db.get(FantasyPick, starter.pick.id) if starter.pick else None
+            to_starter = await db.get(FantasyPick, reserve.pick.id) if reserve.pick else None
+            await db.execute(text("SET CONSTRAINTS uq_fantasy_pick_slot DEFERRED"))
+            for pick, slot, revision in (
+                (to_reserve, RESERVE_SLOT, reserve.revision + 1),
+                (to_starter, body.starter_slot, starter.revision + 1),
+            ):
+                if pick is not None:
+                    pick.slot, pick.revision, pick.operation_id = slot, revision, body.operation_id
+                    pick.covers_slot = None
+            await db.flush()
+            await db.execute(text("SET CONSTRAINTS uq_fantasy_pick_slot IMMEDIATE"))
+            starter_entry = FantasyEntry(
+                **target.identity(),
+                slot=body.starter_slot,
+                pick=contribution(to_starter) if to_starter else None,
+                revision=starter.revision + 1,
+                operation_id=body.operation_id,
+            )
+            reserve_entry = FantasyEntry(
+                **target.identity(),
+                slot=RESERVE_SLOT,
+                pick=contribution(to_reserve, "pending") if to_reserve else None,
+                revision=reserve.revision + 1,
+                operation_id=body.operation_id,
+            )
+            result = FantasySwap(
+                starter=starter_entry,
+                reserve=reserve_entry,
+                revision=reserve_entry.revision,
+                operation_id=body.operation_id,
+            )
+            for slot, response in (
+                (body.starter_slot, starter_entry.model_dump(mode="json")),
+                (RESERVE_SLOT, result.model_dump(mode="json")),
+            ):
+                db.add(
+                    GameOperation(
+                        league_id=league_id,
+                        week_id=week_id,
+                        game_id=target.game.id,
+                        game_kind="fantasy",
+                        player_id=player_id,
+                        slot=slot,
+                        operation_id=body.operation_id,
+                        body_hash=operation_hash(body),
+                        response=response,
+                    )
+                )
+            return result
+
     async def view(
         self, league_id: uuid.UUID, week_id: uuid.UUID, player_id: uuid.UUID
     ) -> FantasyGameView:
@@ -594,6 +771,10 @@ class FantasyEntries:
             target = await resolve_target(db, league_id, week_id, "fantasy", player_id, lock=False)
             slots = await read_slots(db, target, player_id)
             mine = [entry.pick for entry in slots if entry.pick is not None]
+            # Batch 283: the reserve is its own slot, beside the six starters.
+            available = reserve_available(target.week.starts_on)
+            reserve = (await read_slots(db, target, player_id, RESERVE_SLOT))[0]
+            held = reserve.pick
             fixtures = (
                 await db.scalars(
                     select(Fixture)
@@ -617,6 +798,8 @@ class FantasyEntries:
             }
             competitions = selected_competition_slugs(target.league)
             accepted = {pick.fixture_id for pick in mine}
+            if held is not None:
+                accepted.add(held.fixture_id)
             # Batch 234: both clubs' position and form, as the legacy slate shows them. The
             # read is a read-only snapshot, so names resolve without learning aliases.
             contexts = await fixture_context(
@@ -683,7 +866,12 @@ class FantasyEntries:
                         ),
                     )
                 )
-            points = sum(pick.points for pick in mine)
+            points = sum(pick.points for pick in mine) + (held.points if held else 0)
+            legs = [pick.result for pick in mine]
+            if held is not None and held.covers_slot is not None:
+                legs.append(held.result)
+            elif held is not None and held.result == "pending":
+                legs.append("pending")
             return FantasyGameView(
                 **target.identity(),
                 week_label=target.week.starts_on,
@@ -700,7 +888,7 @@ class FantasyEntries:
                 slots=slots,
                 progress=dict(filled_count=len(mine), slot_count=6, partial=0 < len(mine) < 6),
                 result=dict(
-                    status=fantasy_entry_status([pick.result for pick in mine]),
+                    status=fantasy_entry_status(legs),
                     points=points,
                     provisional=(
                         target.game.finalized_at is None and target.game.status != "settled"
@@ -713,4 +901,6 @@ class FantasyEntries:
                         )
                     ).for_week(target.week)
                 ),
+                reserve_available=available,
+                reserve=reserve if available or held is not None else None,
             )
