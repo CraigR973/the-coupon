@@ -3418,6 +3418,28 @@ of the exact lines, asked once per batch before its gate.
   rows to 2025, with the rows saved first. Scope boundary: those stored rows. **Changes production
   data, so it waits for the owner's go.**
 
+  Verification (proposed 23 Dec 2026, with the read-only checks and the rehearsal done that day):
+  - Production, read-only, again: every row whose stored season is not the season of its kick-off
+    date (July starts a season) is counted. 23 Dec 14:31 UTC: 262 (FA Trophy 136, FA Cup 123, Welsh
+    Cup 3), all season 2026, all kicked off from 24 Oct 2025 to 17 May 2026, none elsewhere.
+  - No second copy: no other row holds the same two clubs within 36 hours in any competition, the
+    three cups hold no season-2025 row, nothing references a match row, and the only unique key is
+    the provider's match id, so changing the season cannot collide.
+  - What keys on the stored season stays right: a club's season page changes as intended; the last
+    five and Batch 274's week read go by date; the Wikipedia check reads league tables only (these
+    cups have no table rows). The 06:30 read matches a result to a stored row within the season of
+    its date: replayed on the copy, a 2025/26 tie read again adds no row after the fix, and adds a
+    second copy without it.
+  - Rehearsal on a copy of production (23 Dec 14:32 UTC): the dry run writes nothing; the apply
+    changes only the season of the 262 rows and leaves no wrong-season row; a rerun picks none and
+    stops; the undo from the saved rows returns all 42 tables to exactly their state before.
+  - In production: one transaction that stops unless it picks exactly 262 rows and they are every
+    wrong-season row, printing every row as it was first (saved in `.local/release-282/`); never
+    from 06:20 to 07:00 London or near a lock.
+  - Before and after, through the app's own season read: every club's 2026/27 page in the three cups
+    shows no tie dated before 1 Jul 2026 (524 such ties before: 262 matches on two pages each);
+    Port Vale's FA Cup 2026/27 page goes from 8 ties to 2 (7 Nov and 5 Dec 2026).
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,
