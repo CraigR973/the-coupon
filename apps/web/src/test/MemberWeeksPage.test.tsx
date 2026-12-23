@@ -251,3 +251,50 @@ describe("Member history entry points", () => {
     expect(api.mock.calls.map(([path]) => path)).toContain(`/api/v1/leagues/${league.id}/players/alice/weeks`);
   });
 });
+
+describe("Member weekly history — the Fantasy reserve (Batch 284)", () => {
+  it("lists the reserve last, marked, with the starter it came in for", async () => {
+    const reserve: FantasyResultsPick = {
+      ...pick, slot: 7, fixture_id: "reserve-fixture", home: "Hibs", away: "Ross County",
+      runner_name: "Hibs to win", result: "won", points: 18, price: "1.80",
+      is_reserve: true, covers_slot: 1, reserve_state: "came_in",
+    };
+    const week: MemberWeek = {
+      ...older,
+      fantasy: {
+        ...older.fantasy!,
+        locks_at: "2026-12-12T12:00:00Z",
+        picks: [{ ...pick, result: "void", points: 0 }, reserve],
+        totals: { ...totals, reserve: { state: "came_in", covers_slot: 1, result: "won" } },
+      },
+    };
+    api.mockResolvedValue({ ...bobHistory, weeks: [week] });
+    mount();
+    const earlier = await screen.findByRole("region", { name: "Earlier weeks" });
+    const rows = within(earlier).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).not.toHaveTextContent("Reserve");
+    expect(rows[1]).toHaveTextContent("Reserve · Came in for Hearts v Dundee");
+    expect(rows[1]).toHaveTextContent("Hibs to win · 1.80");
+  });
+
+  it("says Not needed for a reserve the week did not use", async () => {
+    const reserve: FantasyResultsPick = {
+      ...pick, slot: 7, fixture_id: "reserve-fixture", home: "Hibs", away: "Ross County",
+      runner_name: "Hibs to win", result: "won", points: 0, price: "1.80",
+      is_reserve: true, covers_slot: null, reserve_state: "not_needed",
+    };
+    const week: MemberWeek = {
+      ...older,
+      fantasy: {
+        ...older.fantasy!,
+        locks_at: "2026-12-12T12:00:00Z",
+        picks: [{ ...pick, result: "won", points: 22 }, reserve],
+      },
+    };
+    api.mockResolvedValue({ ...bobHistory, weeks: [week] });
+    mount();
+    const earlier = await screen.findByRole("region", { name: "Earlier weeks" });
+    expect(within(earlier).getAllByRole("listitem")[1]).toHaveTextContent("Reserve · Not needed");
+  });
+});

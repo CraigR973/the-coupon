@@ -13,6 +13,7 @@ import { useLeague } from "../contexts/LeagueContext";
 import { ApiError, apiFetch } from "../lib/api";
 import { formatOdds } from "../lib/coupon";
 import { fantasyResultLabel } from "../lib/fantasy";
+import { coveredFixture, reserveOutcome } from "../lib/fantasyReserve";
 import { groupResultLabel } from "../lib/groupCoupon";
 import { keys } from "../lib/queryKeys";
 import { formatCalendarDate, formatInstant, parseInstant } from "../lib/time";
@@ -199,14 +200,25 @@ function WeekCard({
                   {fantasy.totals?.entered && (
                     <p className="text-sm text-text-secondary">
                       {beforeLock(fantasy.locks_at)
-                        ? `${fantasy.totals.slots_filled} of 6 picks saved`
+                        ? `${fantasy.totals.slots_filled} of 6 picks saved${fantasy.totals.reserve ? " + reserve" : ""}`
                         : `${fantasy.totals.weekly_points} points · ${fantasyResultLabel(fantasy.totals.entry_result)}`}
                     </p>
                   )}
                   {fantasy.picks?.length ? (
                     <ol className="divide-y divide-border">
                       {fantasy.picks.map((pick) => (
-                        <li key={pick.slot} className="py-2 first:pt-0 last:pb-0"><PickRow pick={pick} scored /></li>
+                        <li key={pick.slot} className="py-2 first:pt-0 last:pb-0">
+                          {/* Batch 284: the reserve, last, marked, with what became of it. */}
+                          {pick.is_reserve && (
+                            <p className="mb-1 text-xs text-text-secondary" data-testid="reserve-note">
+                              <span className="eyebrow text-text-primary">Reserve</span> ·{" "}
+                              {beforeLock(fantasy.locks_at)
+                                ? "Comes in if a starter's match is called off"
+                                : reserveOutcome(pick.reserve_state, coveredFixture(fantasy.picks ?? [], pick.covers_slot))}
+                            </p>
+                          )}
+                          <PickRow pick={pick} scored />
+                        </li>
                       ))}
                     </ol>
                   ) : (

@@ -1,7 +1,8 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "../contexts/AuthContext";
 import { useGameRoute } from "../hooks/useGameRoute";
 import { useGameIntents, useGameNavigation } from "../hooks/useGameIntents";
@@ -16,10 +17,19 @@ import { memberWeeksPath } from "../lib/leagues";
 import {
   SLOT_NUMBERS,
   destinationFor,
+  heldFixture,
   heldSelection,
   slipSummary,
   type SlotView,
 } from "../lib/fantasySlip";
+import {
+  RESERVE_SLOT,
+  buildFantasyShareText,
+  coveredFixture,
+  reserveOutcome,
+  reserveUpside,
+  slipCount,
+} from "../lib/fantasyReserve";
 import { groupByCompetition, type FixtureGroup } from "../lib/gameFixtures";
 import {
   gamePath,
@@ -30,6 +40,7 @@ import {
   type FantasyFixture,
   type FantasyResultsCard,
   type FantasyResultsPick,
+  type FantasySwap,
 } from "../lib/twoGameTypes";
 import type { OddsFormat } from "../lib/types";
 import { formatOdds } from "../lib/coupon";
@@ -50,9 +61,11 @@ import {
 } from "../components/FantasyFixtureCard";
 import {
   FantasySlotCard,
+  ReserveSwapSheet,
   SlipBar,
   SwapSheet,
   type PendingSwap,
+  type ReserveSwapAction,
   type SlotQueryState,
 } from "../components/FantasySlip";
 import { ShortlistSwitch, type FixtureView } from "../components/Shortlist";
@@ -104,6 +117,11 @@ function FantasyWeek({ target }: { target: GameTarget }) {
   // refresh, and a jump chip opens its competition.
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const [slipOpen, setSlipOpen] = useState(false);
+  // Batch 284: the reserve swap, which is one call outside the intent engine.
+  const [swapBusy, setSwapBusy] = useState(false);
+  const [swapError, setSwapError] = useState<string | null>(null);
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const lastSwap = useRef<{ key: string; operation: string } | null>(null);
   const barRef = useRef<HTMLButtonElement | null>(null);
   const slateRef = useRef<HTMLElement | null>(null);
   const memberKey = gameQueryKey(player?.id ?? "", target);
@@ -165,9 +183,24 @@ function FantasyWeek({ target }: { target: GameTarget }) {
       enabled: !!game,
     })),
   });
+  // Batch 284: slot 7, the reserve, read only in a week that takes one. Nothing about the
+  // reserve shows anywhere unless the week read says `reserve_available`.
+  const reserveOn = !!game?.reserve_available;
+  const reserveEntry = useQuery({
+    queryKey: [...memberKey, "entry", RESERVE_SLOT],
+    queryFn: ({ signal }) =>
+      apiFetch<GameEntry>(`${gamePath(target)}/slots/${RESERVE_SLOT}`, { signal }),
+    retry: false,
+    refetchInterval: 30_000,
+    enabled: !!game && reserveOn,
+  });
   const editable = !!game && game.entry_state === "open" && !locked && opened;
-  const views: SlotView[] = SLOT_NUMBERS.map((slot, index) => {
-    const entry = entries[index];
+  const slotNumbers: readonly number[] = reserveOn
+    ? [...SLOT_NUMBERS, RESERVE_SLOT]
+    : SLOT_NUMBERS;
+  const slotEntries = reserveOn ? [...entries, reserveEntry] : entries;
+  const allViews: SlotView[] = slotNumbers.map((slot, index) => {
+    const entry = slotEntries[index];
     const intent = intents.find(
       (value) => intentKey(value.target, value.slot) === intentKey(target, slot),
     );
@@ -183,7 +216,9 @@ function FantasyWeek({ target }: { target: GameTarget }) {
       !["checking", "sending"].includes(intent?.phase ?? "");
     const pick = entry.data
       ? entry.data.pick
-      : (game?.slots.find((value) => value.slot === slot)?.pick ?? null);
+      : slot === RESERVE_SLOT
+        ? (game?.reserve?.pick ?? null)
+        : (game?.slots.find((value) => value.slot === slot)?.pick ?? null);
     return {
       slot,
       pick,
@@ -192,11 +227,16 @@ function FantasyWeek({ target }: { target: GameTarget }) {
       ready,
     };
   });
-  const slotQueries: SlotQueryState[] = entries.map((entry) => ({
+  /** The six starters; `allViews` adds the reserve when the week takes one. */
+  const views = allViews.slice(0, SLOT_NUMBERS.length);
+  const reserveView = reserveOn ? allViews[SLOT_NUMBERS.length] : null;
+  const viewOf = (slot: number) => allViews.find((value) => value.slot === slot);
+  const slotQueries: SlotQueryState[] = slotEntries.map((entry) => ({
     revision: entry.data?.revision ?? null,
     isError: entry.isError,
     refetch: () => void entry.refetch(),
   }));
+  const queryOf = (slot: number) => slotQueries[slotNumbers.indexOf(slot)];
   const fixtures = useMemo(
     () => new Map((game?.fixtures ?? []).map((value) => [value.fixture_id, value])),
     [game?.fixtures],
@@ -206,11 +246,12 @@ function FantasyWeek({ target }: { target: GameTarget }) {
     [game?.fixtures],
   );
   const isOpen = (competition: string) => openSections[competition] ?? groups.length === 1;
-  const { upTo } = slipSummary(views);
+  const upTo = slipSummary(views).upTo + reserveUpside(views, reserveView?.pick ?? null);
+  const hasReserve = !!reserveView?.pick;
   /** A competition's count, as its header and jump chip show it: picks of fixtures, or fixtures. */
   const countLabel = (group: FixtureGroup<FantasyFixture>) => {
     const mine = group.fixtures.filter((fixture) =>
-      views.some((view) => view.pick?.fixture_id === fixture.fixture_id),
+      allViews.some((view) => view.pick?.fixture_id === fixture.fixture_id),
     ).length;
     return mine > 0 ? `${mine}/${group.fixtures.length}` : `${group.fixtures.length}`;
   };
@@ -232,10 +273,10 @@ function FantasyWeek({ target }: { target: GameTarget }) {
     heldElsewhere: boolean;
     canChoose: boolean;
   } {
-    const destination = destinationFor(fixture.fixture_id, views);
+    const destination = destinationFor(fixture.fixture_id, allViews);
     if (destination.kind === "full")
       return { held: null, heldElsewhere: false, canChoose: editable && fixture.eligible };
-    const view = views[destination.slot - 1];
+    const view = viewOf(destination.slot)!;
     const selection = heldSelection(view);
     const held =
       selection && selection.fixture_id === fixture.fixture_id
@@ -269,7 +310,7 @@ function FantasyWeek({ target }: { target: GameTarget }) {
    * keeps whatever it held before.
    */
   function movedFor(fixture: FantasyFixture): MovedOnCard | null {
-    const view = views.find(
+    const view = allViews.find(
       (value) =>
         value.movedPrice !== null &&
         value.intent?.body.fixture_id === fixture.fixture_id,
@@ -277,7 +318,7 @@ function FantasyWeek({ target }: { target: GameTarget }) {
     if (!view || !view.intent || view.movedPrice === null) return null;
     const { intent, slot } = view;
     const price = view.movedPrice;
-    const revision = slotQueries[slot - 1].revision;
+    const revision = queryOf(slot).revision;
     return {
       slot,
       outcome: intent.body.outcome,
@@ -307,12 +348,12 @@ function FantasyWeek({ target }: { target: GameTarget }) {
     outcome: string,
     odds: string,
   ) {
-    const destination = destinationFor(fixture.fixture_id, views);
+    const destination = destinationFor(fixture.fixture_id, allViews);
     if (destination.kind === "full") {
       setSwap({ fixture, market, outcome, odds });
       return;
     }
-    const revision = slotQueries[destination.slot - 1].revision;
+    const revision = queryOf(destination.slot).revision;
     if (revision === null) return;
     engine.choose(
       target,
@@ -324,8 +365,8 @@ function FantasyWeek({ target }: { target: GameTarget }) {
 
   /** Withdraw a slot's own saved pick (Batch 235): its card's Remove, or a second tap. */
   function removeSlot(slot: number) {
-    const view = views[slot - 1];
-    const revision = slotQueries[slot - 1].revision;
+    const view = viewOf(slot);
+    const revision = queryOf(slot)?.revision ?? null;
     if (!editable || !view?.pick || !view.ready || revision === null) return;
     engine.remove(
       target,
@@ -337,6 +378,110 @@ function FantasyWeek({ target }: { target: GameTarget }) {
       },
       revision,
     );
+  }
+
+  /**
+   * Batch 284: trade the reserve with one starter (`POST …/fantasy/swap`), before the lock.
+   * Both picks keep their saved prices; either side may be empty, which moves the one pick.
+   * A retry of the same swap reuses its operation id, so it can never happen twice.
+   */
+  async function swapReserve(starterSlot: number) {
+    const starterRevision = queryOf(starterSlot)?.revision ?? null;
+    const reserveRevision = queryOf(RESERVE_SLOT)?.revision ?? null;
+    if (!editable || swapBusy || starterRevision === null || reserveRevision === null) return;
+    const key = `${starterSlot}/${starterRevision}/${reserveRevision}`;
+    const operation =
+      lastSwap.current?.key === key ? lastSwap.current.operation : crypto.randomUUID();
+    lastSwap.current = { key, operation };
+    setSwapBusy(true);
+    setSwapError(null);
+    try {
+      const result = await apiFetch<FantasySwap>(`${gamePath(target)}/swap`, {
+        method: "POST",
+        body: JSON.stringify({
+          starter_slot: starterSlot,
+          starter_revision: starterRevision,
+          reserve_revision: reserveRevision,
+          operation_id: operation,
+        }),
+        expectedMemberId: player?.id,
+        timeoutMs: 10_000,
+      });
+      lastSwap.current = null;
+      client.setQueryData([...memberKey, "entry", starterSlot], result.starter);
+      client.setQueryData([...memberKey, "entry", RESERVE_SLOT], result.reserve);
+      setChooserOpen(false);
+      refresh();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        lastSwap.current = null;
+        setSwapError(
+          error.code === "LOCKED"
+            ? "Fantasy has locked, so your picks can no longer change."
+            : error.code === "ENTRY_CHANGED"
+              ? "Your picks changed meanwhile. Check them and try again."
+              : error.code === "NOTHING_TO_SWAP"
+                ? "There was nothing to swap."
+                : `The swap was refused: ${error.message}`,
+        );
+        setChooserOpen(false);
+        refresh();
+      } else {
+        setSwapError("The swap could not be confirmed. Try again; it will not happen twice.");
+      }
+    } finally {
+      setSwapBusy(false);
+    }
+  }
+
+  /** Batch 284: "Make reserve" on a starter, "Make starter" on the reserve. */
+  function swapActionFor(view: SlotView): ReserveSwapAction | null {
+    if (!reserveView || !editable || !view.pick) return null;
+    const blocked =
+      swapBusy ||
+      !view.ready ||
+      !reserveView.ready ||
+      queryOf(view.slot)?.revision == null ||
+      queryOf(RESERVE_SLOT)?.revision == null;
+    if (view.slot !== RESERVE_SLOT)
+      return {
+        label: "Make reserve",
+        onClick: () => void swapReserve(view.slot),
+        disabled: blocked,
+      };
+    const empty = views.find((value) => heldFixture(value) === null);
+    return {
+      label: "Make starter",
+      onClick: () => (empty ? void swapReserve(empty.slot) : setChooserOpen(true)),
+      disabled: blocked || (!!empty && !empty.ready),
+    };
+  }
+
+  /** Copy for chat (Batch 284): the member's picks, the reserve last as "(reserve)". */
+  async function copyPicks(weekLabel: string) {
+    const picks = allViews.flatMap((view) => {
+      const fixture = view.pick ? fixtures.get(view.pick.fixture_id) : undefined;
+      return view.pick && fixture
+        ? [
+            {
+              home: fixture.home,
+              away: fixture.away,
+              runner_name: view.pick.runner_name,
+              price: view.pick.frozen_odds ?? null,
+              result: view.pick.result,
+              is_reserve: view.slot === RESERVE_SLOT,
+            },
+          ]
+        : [];
+    });
+    try {
+      await navigator.clipboard.writeText(
+        buildFantasyShareText(picks, { weekLabel, oddsFormat }),
+      );
+      toast.success("Picks copied");
+    } catch {
+      toast.error("Could not copy picks");
+    }
   }
 
   if (query.isPending) return <p role="status">Loading this Fantasy week…</p>;
@@ -361,6 +506,10 @@ function FantasyWeek({ target }: { target: GameTarget }) {
   const provisional = game?.result.provisional ?? retained?.result.provisional;
   const filledCount =
     game?.progress.filled_count ?? retained?.progress.slots_filled ?? 0;
+  // Batch 284: retained history (the game read is gone) shows the reserve under the six.
+  const retainedReserve = retained?.reserve_available ? (retained.reserve?.pick ?? null) : null;
+  const retainedPicks =
+    retained?.members?.find((member) => member.player_id === player?.id)?.picks ?? [];
   // Batch 246: an empty tile's "+ Pick" closes the slip and puts the member on the fixtures.
   const toFixtures = () => {
     setSlipOpen(false);
@@ -369,21 +518,55 @@ function FantasyWeek({ target }: { target: GameTarget }) {
       slateRef.current?.focus({ preventScroll: true });
     }, 0);
   };
+  const afterLock = locked || game?.entry_state === "locked";
+  // Batch 284: after the lock, the starter the reserve came in for, by its fixture.
+  const reserveNote = () => {
+    const pick = reserveView?.pick;
+    if (!afterLock || !pick) return null;
+    const starter = pick.covers_slot ? viewOf(pick.covers_slot)?.pick : null;
+    const fixture = starter ? fixtures.get(starter.fixture_id) : undefined;
+    return reserveOutcome(
+      pick.reserve_state,
+      fixture ? `${fixture.home} v ${fixture.away}` : null,
+    );
+  };
+  const tile = (view: SlotView) => (
+    <FantasySlotCard
+      key={view.slot}
+      target={target}
+      view={view}
+      query={queryOf(view.slot)}
+      fixture={view.pick ? fixtures.get(view.pick.fixture_id) : undefined}
+      editable={editable}
+      onRemove={() => removeSlot(view.slot)}
+      onPick={toFixtures}
+      oddsFormat={oddsFormat}
+      reserve={view.slot === RESERVE_SLOT}
+      swapAction={swapActionFor(view)}
+      reserveNote={view.slot === RESERVE_SLOT ? reserveNote() : undefined}
+    />
+  );
   const slots = () => (
-    <div className="grid grid-cols-2 gap-2">
-      {views.map((view) => (
-        <FantasySlotCard
-          key={view.slot}
-          target={target}
-          view={view}
-          query={slotQueries[view.slot - 1]}
-          fixture={view.pick ? fixtures.get(view.pick.fixture_id) : undefined}
-          editable={editable}
-          onRemove={() => removeSlot(view.slot)}
-          onPick={toFixtures}
-          oddsFormat={oddsFormat}
-        />
-      ))}
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2">{views.map(tile)}</div>
+      {reserveView && tile(reserveView)}
+      {swapError && (
+        <p role="alert" className="font-sans text-sm text-text-primary">
+          {swapError}
+        </p>
+      )}
+      {reserveOn && allViews.some((view) => view.pick) && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void copyPicks(formatCalendarDate(shown.week_label, "EEE d MMM"))}
+          className="w-full transition-none"
+        >
+          <Copy className="h-3.5 w-3.5" aria-hidden />
+          Copy for chat
+        </Button>
+      )}
     </div>
   );
   const fixtureCard = (fixture: FantasyFixture, competition: string) => (
@@ -497,6 +680,7 @@ function FantasyWeek({ target }: { target: GameTarget }) {
           upTo={upTo}
           onOpen={() => setSlipOpen(true)}
           barRef={barRef}
+          hasReserve={hasReserve}
         />
       )}
     </section>
@@ -587,7 +771,8 @@ function FantasyWeek({ target }: { target: GameTarget }) {
                 )}
               </div>
               <p className="font-sans text-sm text-text-secondary">
-                {filledCount} of 6 slots · {fantasyResultLabel(status)}
+                {filledCount} of 6 slots{hasReserve || retainedReserve ? " + reserve" : ""} ·{" "}
+                {fantasyResultLabel(status)}
               </p>
               <p className="font-sans text-lg font-semibold text-text-primary">
                 {points} weekly points · {provisional ? "Provisional" : "Final"}
@@ -615,6 +800,27 @@ function FantasyWeek({ target }: { target: GameTarget }) {
                       </p>
                     </article>
                   ))}
+                  {retainedReserve && (
+                    <article
+                      aria-label="Fantasy reserve"
+                      className="col-span-2 min-w-0 space-y-0.5 rounded-lg border border-border bg-surface px-2.5 py-2"
+                    >
+                      <p className="font-sans text-xs text-text-secondary">
+                        <span className="eyebrow text-text-primary">Reserve</span>
+                        <span data-testid="reserve-note">
+                          {" "}
+                          ·{" "}
+                          {reserveOutcome(
+                            retainedReserve.reserve_state,
+                            coveredFixture(retainedPicks, retainedReserve.covers_slot),
+                          )}
+                        </span>
+                      </p>
+                      <p className="break-words font-sans text-sm text-text-primary">
+                        {`${retainedReserve.runner_name} · ${formatOdds(Number(retainedReserve.frozen_odds), oddsFormat)} · ${fantasyResultLabel(retainedReserve.result)}${retainedReserve.result === "pending" ? "" : ` · ${retainedReserve.points ?? 0} points`}`}
+                      </p>
+                    </article>
+                  )}
                 </div>
               )}
             </div>
@@ -667,7 +873,7 @@ function FantasyWeek({ target }: { target: GameTarget }) {
         <Sheet
           open={slipOpen}
           onClose={() => setSlipOpen(false)}
-          title={`Your picks · ${views.filter((view) => view.pick).length} of 6`}
+          title={`Your picks · ${slipCount(views.filter((view) => view.pick).length, hasReserve)}`}
           triggerRef={barRef}
         >
           <div className="max-h-[70vh] space-y-3 overflow-y-auto pb-2">
@@ -683,9 +889,9 @@ function FantasyWeek({ target }: { target: GameTarget }) {
       {game && (
         <SwapSheet
           pending={swap}
-          views={views}
+          views={allViews}
           fixtures={fixtures}
-          revisions={slotQueries.map((value) => value.revision)}
+          revisions={allViews.map((view) => queryOf(view.slot).revision)}
           oddsFormat={oddsFormat}
           onSwap={(slot, revision) => {
             if (!swap) return;
@@ -703,6 +909,17 @@ function FantasyWeek({ target }: { target: GameTarget }) {
             setSwap(null);
           }}
           onClose={() => setSwap(null)}
+        />
+      )}
+      {game && reserveView && (
+        <ReserveSwapSheet
+          open={chooserOpen}
+          views={views}
+          fixtures={fixtures}
+          disabled={swapBusy}
+          oddsFormat={oddsFormat}
+          onChoose={(slot) => void swapReserve(slot)}
+          onClose={() => setChooserOpen(false)}
         />
       )}
     </div>
@@ -760,6 +977,13 @@ function MemberPicks({ picks }: { picks: FantasyResultsPick[] }) {
     <ul aria-label="Picks" className="divide-y divide-border border-t border-border">
       {picks.map((pick) => (
         <li key={pick.slot} className="space-y-0.5 break-words px-3 py-2">
+          {/* Batch 284: the reserve comes last (slot 7), marked, with what became of it. */}
+          {pick.is_reserve && (
+            <p className="text-xs text-text-secondary" data-testid="reserve-note">
+              <span className="eyebrow text-text-primary">Reserve</span> ·{" "}
+              {reserveOutcome(pick.reserve_state, coveredFixture(picks, pick.covers_slot))}
+            </p>
+          )}
           <p className="font-medium text-text-primary">{pick.home} v {pick.away}</p>
           <p className="text-text-secondary">
             {pick.runner_name} ·{" "}

@@ -756,3 +756,145 @@ test("first mixed Saturday preserves the legacy game and exact next-week Fantasy
   expect(state.fantasy).toHaveLength(1);
   expect(state.fantasy[0].week_id).toBe(s.weeks[0]);
 });
+
+// Batch 284: the reserve is on from the seed's second week (28 Nov), because the browser
+// launcher sets FANTASY_RESERVE_FROM to that Saturday; the first week (21 Nov) takes none,
+// so every journey above still plays a six-pick week.
+const reserveTile = (page: Page) =>
+  page.getByRole("article", { name: "Fantasy reserve", exact: true });
+async function axeClean(page: Page, name: string, project: string, open = false) {
+  // A save or swap refreshes every slot, which disables the prices for a moment; they come
+  // back through press-down's 80 ms fade. Scan only once they are tappable again.
+  if (open)
+    await expect(
+      page
+        .getByRole("region", { name: "Fantasy fixtures", exact: true })
+        .locator('button[aria-label^="Choose "]:disabled'),
+    ).toHaveCount(0);
+  await page.addScriptTag({ path: AXE });
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((theme) => {
+      document.documentElement.classList.remove("dark", "light");
+      document.documentElement.classList.add(theme);
+    }, theme);
+    const violations = await page.evaluate(async () => {
+      const axe = (window as typeof window & { axe: typeof import("axe-core") })
+        .axe;
+      // This helper flips light → dark as well as dark → light: end every fade at once, so
+      // the scan reads the page as members see it, not a frame mid-fade.
+      for (const animation of document.getAnimations()) animation.finish();
+      return (
+        await axe.run(document.documentElement, {
+          runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
+        })
+      ).violations.map((v) => ({
+        id: v.id,
+        targets: v.nodes.flatMap((n) => n.target),
+        why: v.nodes.map((n) => n.failureSummary),
+      }));
+    });
+    expect(violations, theme).toEqual([]);
+    await page
+      .getByRole("complementary", { name: "Your Fantasy picks", exact: true })
+      // The top bar and tab bar are fixed over the page, and at desktop width the picks
+      // scroll inside their own panel: keep the bars out and show the whole panel.
+      .screenshot({
+        path: join(ART, `${name}-${project}-${theme}.png`),
+        style:
+          "header, nav { visibility: hidden !important; } " +
+          "aside { max-height: none !important; overflow: visible !important; position: static !important; }",
+      });
+  }
+}
+
+test("a reserve saves as the seventh pick, swaps with a starter before the lock and is marked after it", async ({
+  page,
+  context,
+  request,
+}, info) => {
+  const s = await setup(request, context, page);
+  await login(page, s);
+  // Noon opens next week's Fantasy, the first that takes a reserve.
+  await at(request, page, "2026-11-21T12:05:00Z");
+  await expect(page.getByText("Fantasy locked", { exact: true })).toBeVisible();
+  await warm(request, 1);
+  await home(page);
+  await page
+    .getByTestId("two-game-home")
+    .getByRole("link", { name: "Fantasy · 28 Nov", exact: true })
+    .click();
+  await expect(reserveTile(page)).toContainText(
+    "Reserve · Comes in if a starter's match is called off",
+  );
+  const fixtures = page.getByRole("region", { name: "Fantasy fixtures", exact: true });
+  for (let n = 1; n <= 6; n++) {
+    await fixtures
+      .getByRole("button", { name: `Choose Next Home ${n} to win at 2.1500`, exact: true })
+      .click();
+    await saved(page, n);
+  }
+  await expect(page.getByLabel("Fantasy weekly result")).toContainText("6 of 6 slots ·");
+  // Six starters in: the next price goes to the reserve, a slot like any other.
+  await fixtures
+    .getByRole("button", { name: "Choose Next Home 7 to win at 2.1500", exact: true })
+    .click();
+  await expect(reserveTile(page).getByTestId("intent-7")).toContainText(
+    "Saved choice confirmed.",
+  );
+  await expect(reserveTile(page)).toContainText("Next Home 7 v Away 7");
+  await expect(page.getByLabel("Fantasy weekly result")).toContainText(
+    "6 of 6 slots + reserve",
+  );
+  await axeClean(page, "reserve-tile", info.project.name, true);
+  // Swap from the starter's tile: one call, both prices kept.
+  const swapped = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith("/fantasy/swap"),
+  );
+  await slot(page, 2)
+    .getByRole("button", { name: "Make reserve from slot 2", exact: true })
+    .click();
+  expect((await swapped).status()).toBe(200);
+  await expect(slot(page, 2)).toContainText("Next Home 7 v Away 7");
+  await expect(reserveTile(page)).toContainText("Next Home 2 v Away 2");
+  const mine = (await current(request)).fantasy.filter(
+    (p: { week_id: string }) => p.week_id === s.weeks[1],
+  );
+  expect(
+    mine
+      .filter((p: { slot: number }) => [2, 7].includes(p.slot))
+      .map((p: { slot: number; fixture_id: string }) => [p.slot, p.fixture_id])
+      .sort(),
+  ).toEqual([
+    [2, s.fixtures[1][6]],
+    [7, s.fixtures[1][1]],
+  ]);
+  await axeClean(page, "reserve-swap", info.project.name, true);
+  // The lock: nothing changes any more, and the reserve waits for the results.
+  await at(request, page, "2026-11-28T12:05:00Z");
+  await refresh(page);
+  await expect(page.getByText("Fantasy locked", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Make reserve|Make starter/ })).toHaveCount(0);
+  await expect(reserveTile(page).getByTestId("reserve-note")).toContainText("Waiting");
+  // Slot 1's match is postponed, so the reserve's win counts in its place.
+  await at(request, page, "2026-11-30T00:05:00Z");
+  await post(request, "settle", { statuses: { "local-7-0": "postponed" } });
+  await refresh(page);
+  await expect(reserveTile(page).getByTestId("reserve-note")).toContainText(
+    "Came in for Next Home 1 v Away 1",
+  );
+  await expect(page.getByLabel("Fantasy weekly result")).toContainText(
+    "132 weekly points · Final",
+  );
+  const totals = page.getByLabel("Member weekly totals");
+  await totals.getByLabel("Toggle picks for Alice", { exact: true }).click();
+  await expect(totals.getByTestId("reserve-note")).toContainText(
+    "Reserve · Came in for Next Home 1 v Away 1",
+  );
+  await axeClean(page, "reserve-came-in", info.project.name);
+  // Weekly history marks it the same way.
+  await totals.getByRole("link", { name: "Alice", exact: true }).click();
+  const week = page.getByRole("article", { name: "Sat 28 Nov 2026" });
+  await expect(week.getByTestId("reserve-note")).toContainText(
+    "Reserve · Came in for Next Home 1 v Away 1",
+  );
+});

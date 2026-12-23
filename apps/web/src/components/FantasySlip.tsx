@@ -1,8 +1,9 @@
 import type { RefObject } from "react";
-import { ChevronUp, Plus, Ticket, X } from "lucide-react";
+import { ArrowUpDown, ChevronUp, Plus, Ticket, X } from "lucide-react";
 import { useGameIntents } from "../hooks/useGameIntents";
 import { fantasyResultLabel, fantasyRunner } from "../lib/fantasy";
 import { fantasyPoints, type SlotView } from "../lib/fantasySlip";
+import { RESERVE_HINT, RESERVE_SLOT, slipCount } from "../lib/fantasyReserve";
 import { formatInstant } from "../lib/time";
 import { formatOdds } from "../lib/coupon";
 import { cn } from "../lib/utils";
@@ -11,6 +12,13 @@ import type { OddsFormat } from "../lib/types";
 import { GameIntentStatus } from "./GameIntentStatus";
 import { Sheet } from "./ui/sheet";
 import { Button } from "./ui/button";
+
+/** Batch 284: a starter and the reserve trade places from either tile, before the lock. */
+export interface ReserveSwapAction {
+  label: "Make reserve" | "Make starter";
+  onClick: () => void;
+  disabled: boolean;
+}
 
 export interface SlotQueryState {
   revision: number | null;
@@ -37,6 +45,9 @@ export function FantasySlotCard({
   onRemove,
   onPick,
   oddsFormat,
+  reserve = false,
+  swapAction,
+  reserveNote,
 }: {
   target: GameTarget;
   view: SlotView;
@@ -48,9 +59,16 @@ export function FantasySlotCard({
   onPick?: () => void;
   /** Batch 249: the pick's price in the member's notation, as the fixture rows print it. */
   oddsFormat: OddsFormat;
+  /** Batch 284: this is slot 7, the reserve, which reads as "reserve" instead of a number. */
+  reserve?: boolean;
+  /** Batch 284: "Make reserve" on a starter, "Make starter" on the reserve. */
+  swapAction?: ReserveSwapAction | null;
+  /** Batch 284: after the lock, the reserve's "Came in for …", "Not needed" or "Waiting". */
+  reserveNote?: string | null;
 }) {
   const { engine } = useGameIntents();
   const { slot, pick, intent, movedPrice, ready } = view;
+  const name = reserve ? "reserve" : `slot ${slot}`;
   const tone =
     pick?.result === "won"
       ? "text-success"
@@ -83,19 +101,25 @@ export function FantasySlotCard({
   );
   return (
     <article
-      aria-label={`Fantasy slot ${slot}`}
+      aria-label={reserve ? "Fantasy reserve" : `Fantasy slot ${slot}`}
       className={cn(
         "min-w-0 space-y-1.5 rounded-lg border px-2.5 py-2",
         pick ? "border-success/40 bg-surface" : "border-dashed border-border-strong",
       )}
     >
+      {reserve && (
+        <p className="font-sans text-xs text-text-secondary">
+          <span className="eyebrow text-text-primary">Reserve</span>
+          <span data-testid="reserve-note"> · {reserveNote ?? RESERVE_HINT}</span>
+        </p>
+      )}
       {pick ? (
         editable ? (
           <button
             type="button"
             disabled={!ready || query.revision === null}
             onClick={onRemove}
-            aria-label={`Remove slot ${slot}`}
+            aria-label={`Remove ${name}`}
             className="flex w-full items-start justify-between gap-1.5 rounded-md text-left disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-hidden focus-visible:shadow-glow"
           >
             {summary}
@@ -115,7 +139,7 @@ export function FantasySlotCard({
             >
               <Plus className="h-4 w-4" aria-hidden />
               Pick
-              <span className="sr-only"> for slot {slot}</span>
+              <span className="sr-only"> for {name}</span>
             </button>
           </>
         ) : (
@@ -126,18 +150,30 @@ export function FantasySlotCard({
       ) : (
         <p className="flex min-h-11 items-center justify-center font-sans text-sm text-text-muted">
           {/* Batch 235: with no Fill button, an unverified slot says so instead. */}
-          {`Checking slot ${slot}…`}
+          {`Checking ${name}…`}
         </p>
       )}
       {query.isError && (
         <div className="space-y-2">
           <p role="alert" className="font-sans text-sm text-text-primary">
-            Could not verify slot {slot}. Your saved choice has not been replaced.
+            Could not verify {name}. Your saved choice has not been replaced.
           </p>
           <Button variant="outline" onClick={query.refetch}>
-            Check slot {slot}
+            Check {name}
           </Button>
         </div>
+      )}
+      {swapAction && (
+        <button
+          type="button"
+          disabled={swapAction.disabled}
+          onClick={swapAction.onClick}
+          className="flex min-h-11 w-full items-center justify-center gap-1 rounded-md border border-border font-sans text-xs font-semibold text-text-primary transition-none hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-hidden focus-visible:shadow-glow"
+        >
+          <ArrowUpDown className="h-3.5 w-3.5" aria-hidden />
+          {swapAction.label}
+          {!reserve && <span className="sr-only"> from slot {slot}</span>}
+        </button>
       )}
       <GameIntentStatus target={target} slot={slot} compact />
       {/* Batch 250: the moved price reads at 2 dp in the member's notation, as every other
@@ -146,7 +182,7 @@ export function FantasySlotCard({
         <div
           className="space-y-2 rounded-md border border-warning/40 bg-warning/[0.08] p-2 dark:bg-warning/15"
           role="group"
-          aria-label={`Price confirmation for slot ${slot}`}
+          aria-label={`Price confirmation for ${name}`}
         >
           <p className="font-sans text-sm text-text-primary">
             The price changed to {formatOdds(Number(movedPrice), oddsFormat)}. Your saved choice
@@ -171,7 +207,7 @@ export function FantasySlotCard({
               );
             }}
           >
-            Confirm odds {formatOdds(Number(movedPrice), oddsFormat)} for slot {slot}
+            Confirm odds {formatOdds(Number(movedPrice), oddsFormat)} for {name}
           </Button>
         </div>
       )}
@@ -195,9 +231,12 @@ export function SlipBar({
   upTo,
   onOpen,
   barRef,
+  hasReserve = false,
 }: {
   filled: number;
   upTo: number;
+  /** Batch 284: "n of 6 + reserve" once a reserve is saved. */
+  hasReserve?: boolean;
   onOpen: () => void;
   barRef: RefObject<HTMLButtonElement>;
 }) {
@@ -213,7 +252,7 @@ export function SlipBar({
           <span className="flex items-center gap-2 font-sans text-sm font-semibold">
             <Ticket className="h-4 w-4" aria-hidden />
             <span className="sr-only">Your picks </span>
-            {filled} of 6
+            {slipCount(filled, hasReserve)}
             <span className="font-mono font-normal tabular-nums">· up to {upTo} pts</span>
           </span>
           <span className="flex items-center gap-1 font-sans text-sm font-semibold">
@@ -255,18 +294,22 @@ export function SwapSheet({
 }) {
   const runner = pending ? fantasyRunner(pending.fixture, pending.outcome) : "";
   const points = pending ? fantasyPoints(pending.odds) : null;
+  // Batch 284: with the reserve on, the full slip is six starters and the reserve.
+  const withReserve = views.some((view) => view.slot === RESERVE_SLOT);
   return (
     <Sheet open={!!pending} onClose={onClose} title="Swap a pick">
       {pending && (
         <div className="max-h-[70vh] space-y-2 overflow-y-auto px-5 pb-5">
           <p className="font-sans text-sm text-text-secondary">
-            Your six picks are in. Choose the one {runner} at{" "}
+            {withReserve ? "Your six picks and reserve are in." : "Your six picks are in."} Choose
+            the one {runner} at{" "}
             {formatOdds(Number(pending.odds), oddsFormat)}
             {points !== null ? ` (${points} pts)` : ""} replaces.
           </p>
           {views.map((view) => {
             const fixture = view.pick ? fixtures.get(view.pick.fixture_id) : undefined;
             const revision = revisions[view.slot - 1];
+            const isReserve = view.slot === RESERVE_SLOT;
             return (
               <button
                 key={view.slot}
@@ -276,12 +319,12 @@ export function SwapSheet({
                   if (revision !== null && revision !== undefined)
                     onSwap(view.slot, revision);
                 }}
-                aria-label={`Swap slot ${view.slot} for ${runner}`}
+                aria-label={`Swap ${isReserve ? "reserve" : `slot ${view.slot}`} for ${runner}`}
                 className="flex min-h-12 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 py-2 text-left hover:border-primary/60 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-hidden focus-visible:shadow-glow"
               >
                 <span className="min-w-0">
                   <span className="block eyebrow text-text-muted">
-                    Slot {view.slot}
+                    {isReserve ? "Reserve" : `Slot ${view.slot}`}
                   </span>
                   <span className="block break-words font-sans text-sm text-text-primary">
                     {view.pick
@@ -302,6 +345,70 @@ export function SwapSheet({
           })}
         </div>
       )}
+    </Sheet>
+  );
+}
+
+/**
+ * Batch 284: "Make starter" on the reserve with all six starters in — which one does it
+ * trade places with? Nothing moves until the member names a starter; the swap then keeps
+ * both saved prices.
+ */
+export function ReserveSwapSheet({
+  open,
+  views,
+  fixtures,
+  disabled,
+  oddsFormat,
+  onChoose,
+  onClose,
+}: {
+  open: boolean;
+  views: readonly SlotView[];
+  fixtures: ReadonlyMap<string, FantasyFixture>;
+  disabled: boolean;
+  oddsFormat: OddsFormat;
+  onChoose: (slot: number) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet open={open} onClose={onClose} title="Make the reserve a starter">
+      <div className="max-h-[70vh] space-y-2 overflow-y-auto px-5 pb-5">
+        <p className="font-sans text-sm text-text-secondary">
+          Choose the starter it swaps with. That pick becomes your reserve; both keep their
+          saved prices.
+        </p>
+        {views.map((view) => {
+          const fixture = view.pick ? fixtures.get(view.pick.fixture_id) : undefined;
+          return (
+            <button
+              key={view.slot}
+              type="button"
+              disabled={disabled || !view.ready}
+              onClick={() => onChoose(view.slot)}
+              aria-label={`Swap the reserve with slot ${view.slot}`}
+              className="flex min-h-12 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 py-2 text-left hover:border-primary/60 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-hidden focus-visible:shadow-glow"
+            >
+              <span className="min-w-0">
+                <span className="block eyebrow text-text-muted">Slot {view.slot}</span>
+                <span className="block break-words font-sans text-sm text-text-primary">
+                  {view.pick
+                    ? `${view.pick.runner_name} · ${formatOdds(Number(view.pick.frozen_odds), oddsFormat)}`
+                    : "Empty slot"}
+                </span>
+                {fixture && (
+                  <span className="block font-sans text-xs text-text-muted">
+                    {fixture.home} v {fixture.away}
+                  </span>
+                )}
+              </span>
+              <span className="shrink-0 font-sans text-sm font-semibold text-text-primary">
+                Swap
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </Sheet>
   );
 }

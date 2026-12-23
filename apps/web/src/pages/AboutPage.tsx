@@ -59,7 +59,38 @@ function OnePickRules() {
   );
 }
 
-function TwoGameRules() {
+/**
+ * Batch 284: the Fantasy reserve's four rules, shown once a member's week takes a reserve
+ * (the week read's `reserve_available`), so nothing new appears before its first week.
+ */
+function ReserveRules() {
+  return (
+    <Section title="Fantasy reserve">
+      <ul className="space-y-2 text-sm font-sans leading-snug text-text-secondary">
+        <li>
+          <strong className="text-text-primary">One optional reserve</strong> as a seventh pick, from
+          a different match to your six. Its price freezes when you save, and until 12:00 you can
+          change it, remove it or swap it with a starter.
+        </li>
+        <li>
+          <strong className="text-text-primary">It comes in if a starter's match is called off</strong>{' '}
+          (postponed, abandoned or made void) and scores its own result in that pick's place. It
+          covers one called-off pick only, and never an empty slot.
+        </li>
+        <li>
+          <strong className="text-text-primary">If all six starters play, it scores nothing</strong>,
+          even if it wins.
+        </li>
+        <li>
+          <strong className="text-text-primary">Others see it from 12:00</strong>, marked as your
+          reserve. A reserve that isn't needed is left out of your stats.
+        </li>
+      </ul>
+    </Section>
+  );
+}
+
+function TwoGameRules({ reserve = false }: { reserve?: boolean }) {
   return (
     <>
       <Section title="Two games a week">
@@ -112,6 +143,8 @@ function TwoGameRules() {
         </ul>
       </Section>
 
+      {reserve && <ReserveRules />}
+
       <Section title="Every match">
         <ul className="space-y-2 text-sm font-sans leading-snug text-text-secondary">
           <NinetyMinuteRule />
@@ -129,6 +162,11 @@ export function AboutPage() {
   const leagues = data?.leagues ?? [];
   const twoGame = !isError && leagues.some((league) => league.two_games_enabled);
   const alsoOnePick = twoGame && leagues.some((league) => !league.two_games_enabled);
+  const reserve =
+    twoGame &&
+    leagues.some((league) =>
+      league.games.some((game) => game.game_kind === "fantasy" && game.reserve_available),
+    );
   const waiting = !!player && isPending;
 
   return (
@@ -139,7 +177,7 @@ export function AboutPage() {
         <Skeleton className="h-48 w-full" aria-label="Loading the rules" />
       ) : twoGame ? (
         <>
-          <TwoGameRules />
+          <TwoGameRules reserve={reserve} />
           {alsoOnePick && (
             <Section title="Your other leagues">
               <OnePickRules />

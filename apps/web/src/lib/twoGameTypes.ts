@@ -7,6 +7,14 @@ import type {
 } from "./types";
 
 export type GameKind = "group" | "fantasy";
+/** Batch 284: how a Fantasy reserve (slot 7) stands — still undecided, in use, or not. */
+export type ReserveState = "pending" | "came_in" | "not_needed";
+/** A member's reserve as their week's totals give it, only when they hold one. */
+export interface ReserveTotals {
+  state: ReserveState;
+  covers_slot: number | null;
+  result: string;
+}
 export interface GameTarget {
   league_id: string;
   week_id: string;
@@ -45,6 +53,9 @@ export interface GamePick {
   provider?: string;
   bookmaker?: string;
   points?: number;
+  is_reserve?: boolean;
+  covers_slot?: number | null;
+  reserve_state?: ReserveState;
 }
 export interface GameEntry {
   league_id: string;
@@ -89,12 +100,16 @@ export interface GameCard extends GameTarget {
   winner_ids?: string[];
   my_entry?: GameEntry;
   slots?: GameEntry[];
+  /** Batch 283: whether this Fantasy week takes a reserve, and the caller's slot 7. */
+  reserve_available?: boolean;
+  reserve?: GameEntry | null;
 }
 interface GameCardMember {
   player_id: string;
   display_name: string;
   weekly_points: number;
   entry_result: string;
+  reserve?: ReserveTotals;
 }
 export interface FantasyResultsPick {
   slot: number;
@@ -109,6 +124,9 @@ export interface FantasyResultsPick {
   price: string;
   result: PickStatus;
   points: number;
+  is_reserve?: boolean;
+  covers_slot?: number | null;
+  reserve_state?: ReserveState;
 }
 /** The week results read adds picks in slot order from the Fantasy lock. */
 export interface FantasyResultsCard extends GameCard {
@@ -154,6 +172,7 @@ export interface MemberWeek {
       won: number;
       lost: number;
       void: number;
+      reserve?: ReserveTotals;
     } | null;
     final: boolean;
   }) | null;
@@ -301,4 +320,15 @@ export interface FantasyGame extends GameTarget {
   progress: { filled_count: number; slot_count: number; partial: boolean };
   result: { status: string; points: number; provisional: boolean };
   fee: WeekFee;
+  /** Batch 283: whether this week takes a reserve; `slots` stays the six starters. */
+  reserve_available?: boolean;
+  /** The reserve slot (7), when the week takes one. */
+  reserve?: GameEntry | null;
+}
+/** Both slots after a reserve swap (Batch 283); `revision` is the reserve's. */
+export interface FantasySwap {
+  starter: GameEntry;
+  reserve: GameEntry;
+  revision: number;
+  operation_id: string;
 }

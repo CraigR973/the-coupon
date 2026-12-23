@@ -107,3 +107,31 @@ describe('the old pick screen guide', () => {
     expect(screen.getByText(NINETY)).toBeTruthy();
   });
 });
+
+describe('the Fantasy reserve rules (Batch 284)', () => {
+  it('adds the reserve rules once a week takes a reserve', async () => {
+    games({
+      ...league('2-1-hibs', true),
+      games: [{ game_kind: 'fantasy', reserve_available: true }] as never[],
+    });
+    renderAbout();
+
+    expect(await screen.findByRole('heading', { name: 'Fantasy reserve' })).toBeTruthy();
+    expect(screen.getByText(/it comes in if a starter's match is called off/i)).toBeTruthy();
+    expect(screen.getByText(/covers one called-off pick only, and never an empty slot/i)).toBeTruthy();
+    expect(screen.getByText(/if all six starters play, it scores nothing/i)).toBeTruthy();
+    expect(screen.getByText(/others see it from 12:00/i)).toBeTruthy();
+  });
+
+  it('shows nothing about a reserve before its first week', async () => {
+    games({
+      ...league('2-1-hibs', true),
+      games: [{ game_kind: 'fantasy', reserve_available: false }] as never[],
+    });
+    renderAbout();
+
+    expect(await screen.findByRole('heading', { name: 'Fantasy picks (locks Sat 12:00)' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Fantasy reserve' })).toBeNull();
+    expect(screen.queryByText(/reserve/i)).toBeNull();
+  });
+});
