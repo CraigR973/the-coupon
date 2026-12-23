@@ -11243,3 +11243,21 @@ backend, 1,681 frontend, 1 seeded journey, zero skips, tree `87b276f4`) · CI: h
   mislabelled cup rows) waits for the owner's go.
 
 **Next:** that `/ship-prod`, then Batch 275.
+
+## Gate maintenance — Batch 275 oracle approval
+**Commit:** `e99d188` · owner-approved 23 Dec 2026 ("1) yes 2) yes", 12:03:10 UTC) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/51327581622 failed as expected at the
+old-trusted-guard comparison (the commit changes `scripts/assert-quality-guardrails.sh`), as the
+approval commits for Batches 264, 272 and 280 did
+
+### Key facts for future sessions
+- Batch 275 may remove only the 29 oracle lines fingerprinted in the guard, in
+  `FootballPage.test.tsx` (the results strip, its arrows and chips step by week; a chip's name
+  gains "the week of"; the scroll test builds 45 weeks; the page asks the week read) and
+  `footballResults.test.ts` (the unused day picker `resolveResultDay` and its 4 tests). Every
+  other removed oracle stays blocked.
+- Main's guard replayed on the 275 worktree: PASS, "owner-approved exact oracle replacements
+  applied", expected tests backend 2477 · frontend 1750.
+- No application code, API contract, database schema or production data changed.
+
+**Next:** Batch 275 from this attestation state.
