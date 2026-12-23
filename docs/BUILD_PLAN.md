@@ -3440,7 +3440,7 @@ of the exact lines, asked once per batch before its gate.
     shows no tie dated before 1 Jul 2026 (524 such ties before: 262 matches on two pages each);
     Port Vale's FA Cup 2026/27 page goes from 8 ties to 2 (7 Nov and 5 Dec 2026).
 
-- [ ] **Batch 283 — A Fantasy reserve pick, in the API** — owner request 23 Dec 2026 (rules 2–5
+- [x] **Batch 283 — A Fantasy reserve pick, in the API** ✅ 2026-12-23 — owner request 23 Dec 2026 (rules 2–5
   confirmed; rules 1 and 6–9, this design, both rows and "ship asap" approved 23 Dec: "1) yes
   2) yes 3) yes 4) ship asap"). Each week a member may save a 7th Fantasy pick as their
   reserve; if a starter's match settles void, the reserve's result counts in its place.

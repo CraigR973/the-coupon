@@ -11313,3 +11313,26 @@ https://github.com/CraigR973/the-coupon/actions/runs/51365735562 PASS for `a8da5
 - None. No `/ship-prod` owed by this batch.
 
 **Next:** the owner's next pick; Batches 211 and 230 are the only unchecked rows.
+
+## Batch 283 — A Fantasy reserve pick, in the API
+**Commits:** `206eabd` · verified: `scripts/ci-local.sh` PASS (12 checks, 2,502 backend, 1,750 frontend,
+1 seeded journey, zero skips, tree `97bffe71`; the first run's two web checks timed out at load ~20 and
+passed on the rerun at load 5) · CI: https://github.com/CraigR973/the-coupon/actions/runs/51426704974 PASS for `206eabda16b533e3026b4df9a96eac2be63291d8`
+
+### Key facts for future sessions
+- Slot 7 is the reserve. `apply_reserves()` runs inside `recompute_game` and stores the reserve's effective
+  points and `covers_slot` on its own row, so every sum of `points_awarded` stays right; readers that list
+  "legs" must filter `slot <= 6 OR covers_slot IS NOT NULL` (scoring, member week form, profile history).
+- Reserve keys are dropped from payloads while None (`ReserveOptional`), so weeks without a reserve read and
+  hash byte-identically and `finalise()` emits no `game_corrected` for old weeks.
+- `FANTASY_RESERVE_FROM` is on the API's preserved Railway variables (IaC deletes unlisted ones); blank or
+  `none` reads as off, so switch off by setting `none`, never by deleting it.
+- Migration 033's downgrade refuses while any slot-7 row exists; recovery plan in
+  `docs/runbooks/migration-033-recovery.md`.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- Batch 284 (the reserve on the web), open in BUILD_PLAN; must be live before Sat 2 Jan 12:00.
+
+**Next:** `/ship-prod` of `206eabd`'s close-out with `FANTASY_RESERVE_FROM=2027-01-09` (owner: "ship it when the gate's green"), then Batch 284.
+

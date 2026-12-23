@@ -31,6 +31,11 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 283 is closed out, `/ship-prod` in progress** (23 Dec, `206eabd`, API-only; migration `033`,
+  additive). A 7th Fantasy pick as the reserve, which scores in place of one void starter. Switched on by
+  `FANTASY_RESERVE_FROM=2027-01-09` (first reserve week Sat 9 Jan, opening Sat 2 Jan 12:00); the 26 Dec and
+  2 Jan weeks are unchanged. Batch 284 (the web) must be live before Sat 2 Jan 12:00, or the first week
+  moves to 16 Jan. Switch off: set it to `none` and redeploy.
 - **Batch 282's data fix is done** (23 Dec, 15:11:30 UTC, on the owner's go: "Yes, run it now"; no code,
   no `/ship-prod`). 262 FA Cup, FA Trophy and Welsh Cup matches from 2025/26 that FotMob had stored as season
   2026 now carry season 2025, so a club's 2026/27 cup page shows only this season's ties (0 from last season;
