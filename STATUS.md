@@ -1,5 +1,7 @@
 # Status — The Coupon
 
+**Review, 24 Dec 2026:** the December full review is done (Batches 285–291, six passes, grade B−, one High: SP286-01). Front page `docs/review/2026-12-23/README.md`; remediation rows 292–307 in `docs/review/2026-12-23/07-roadmap.md`, written to BUILD_PLAN only after the owner's go.
+
 Current state only, and every claim carries the date it was last checked. History is in
 `session-log.md`: one entry per batch, newest last, plus this page's old narrative archived
 at the top of that file. Open work is at the head of `docs/BUILD_PLAN.md`.
