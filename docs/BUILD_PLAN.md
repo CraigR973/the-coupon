@@ -714,6 +714,8 @@ AA, AC, AD, AE, AB, AF and AH, in that order (manifest in `docs/agent-commands/g
   Scope boundary: those three reads and the dry-run output. **API-carrying — ship before the
   owner runs the backfill.**
 
+  **Review 2026-12-23 (R5):** the backfill is moot, because no league remains on the single-pick format. It is closed without running.
+
 - [x] **Batch 189 — The discovery budget prices the wrong number, and the match-day refresh has no budget** ✅ 2026-10-06
   — specified from `docs/review/2026-09-28/02-correctness.md` CORR-24 and
   `04-performance-operations.md` PERF-21 (MED, live, verified; CORR-15 partial). Batch 133
@@ -1364,6 +1366,8 @@ owner on launch day, 2026-10-17.
   after the owner re-approves Monzo (due about 14 Jan), so a missing grant cannot break that
   re-approval as the old one lapses.
 
+  **Review 2026-12-23 (SP286-03, `docs/review/2026-12-23/08-follow-through.md`):** still accurate, and the case is stronger. Add a read-only operator login while here. Late Jan, beside Batch 301.
+
 - [x] **Batch 212 — Members cannot see the prize fund's targets, or who has paid** ✅ 2026-10-17
   — raised on launch day (owner, 2026-10-17). Members see the season pot on the standings
   page and their own position on the round's pay panel, nothing else. The organiser's
@@ -1705,6 +1709,8 @@ owner on launch day, 2026-10-17.
   (15 Jun 2026; the repository is locked at 1.60.0, the latest is 1.66.0), and GitHub has
   announced no retirement of `ubuntu-24.04`, which its policy starts only when a newer image
   ships. Owner decision 7 (14 Dec 2026): stays deferred.
+
+  **Review 2026-12-23:** keep deferred. The Playwright blocker may already be gone (unverified: it rests on third-party copies of the release notes). Trigger: GitHub announcing the retirement of `ubuntu-24.04`.
 
 ### Two games per football week — inactive build, then gated activation
 
@@ -3522,6 +3528,323 @@ of the exact lines, asked once per batch before its gate.
   lock and sees it marked after; 390 and 1280, both themes, axe clean. Raise FRONTEND_TEST_COUNT by
   the new tests plus one per new .tsx file. Scope boundary: the Fantasy screens, history, Copy for
   chat and the rules screen. **Web-only; its close-out push goes to members.**
+
+Batches 292-307 come from the 2026-12-23 review (`docs/review/2026-12-23/`). The work
+packages are in its `07-roadmap.md` section d, and the decisions are in its `README.md`.
+
+On 2026-12-24 the owner answered every decision ("Go with all three"). That accepts all
+seven recommendations, and all sixteen rows are built one after another from 24 Dec, one
+batch at a time.
+
+Run each row as `/batch-start N`, in the order below, one stage per fresh session. Releases go
+midweek, never in a Saturday 10:00-19:00 window.
+
+- Release A: 292, by Wed 30 Dec.
+- Release B: 293-295, Tue 5 Jan.
+- Release C: 296, Wed 6 Jan, with migration 034 shipped on its own.
+- No `/ship-prod`: 297-299 (298 and 299 are web-only).
+- Released after Sat 9 Jan: 302, 304 and 305.
+- Released only after Sat 16 Jan: 300, 303, 306 and 307.
+- Late Jan: 301, beside Batch 211.
+
+The repo is public, so committed text uses roles and counts only.
+
+- [ ] **Batch 292 — Bump the flagged dependencies and watch advisories in CI** — specified
+  from `docs/review/2026-12-23/02-security-privacy.md`: SP286-01 (High, re-verified 24 Dec)
+  and SEC-30.
+
+  Owner decisions (2026-12-24):
+  - Build now, from 24 Dec.
+  - Public sign-up stays open. If this batch has not shipped by Thu 31 Dec, sign-up goes off
+    until it has.
+
+  Work:
+  - Bump the nine pinned Python packages that carry advisories. At least one is a
+    major-version step, so read each changelog.
+  - Refuse the affected route early. The route and the advisory ids are in the review's
+    gitignored scratch (`.local/review-2026-12-23/R2/WITHHELD.md` in the review worktree).
+    Read it, but commit none of its detail before this ships.
+  - Add a new advisory workflow that runs OSV over `apps/api/requirements.txt` and the pnpm
+    lockfile on every push and weekly, and fails on any critical.
+  - Leave `ci.yml` untouched. The web's two npm advisories ride with 297, because the web's
+    package file is protected.
+
+  Verification:
+  - OSV over the new pins finds no critical, and no high on a reachable path.
+  - The workflow fails on a critical pin planted on a scratch branch, and passes on `main`.
+  - A test shows the affected route refuses before decoding.
+  - The full gate is green.
+
+  Scope boundary: the pins, the early refusal and the new workflow. **Opus 5.5 · high.
+  API-carrying: Release A, `/ship-prod` by Wed 30 Dec on the owner's word.**
+
+- [ ] **Batch 293 — Monzo: guard the reconnect, and say the lapse in words** — specified from
+  `04-money-ledger.md` and `02-security-privacy.md`: MN288-01 (b, c), SP286-04, UX290-02 and
+  CR285-02 (Med-High). Monzo's approval lapses Thu 14 Jan at 21:32 UTC, and the owner
+  re-approves between Sun 10 and Wed 13 Jan.
+
+  Work:
+  - Refuse any Monzo user but the owner's, in every link state.
+  - Start a connect only from a one-time token minted on a site-admin route.
+  - The owner's Payments card says to record cash only for money nobody paid through the link.
+  - The pay strip shows members a line while the link is failing, driven by a flag on the API.
+  - Add a runbook line on reversing a double credit after a gap.
+  - Add one test per game for the paid-up re-check under the league lock.
+
+  Verification:
+  - Tests show another Monzo user refused in each state.
+  - A start without a token is refused.
+  - Each game answers 402 from the re-check under the lock, and the test fails when the
+    re-check is removed.
+  - The member line shows while the flag is set, at 390 and 1280 in both themes.
+
+  Scope boundary: the connect flow, the two copy lines and the re-check tests. No migration is
+  expected (check at batch-start). A changed pinned copy line needs exact-line approval.
+  **Opus 5.5 · high. Carries both services: Release B, `/ship-prod` for both, live by Thu 7 Jan.**
+
+- [ ] **Batch 294 — Called-off matches: a written void rule the app applies** — specified from
+  `05-settlement-data.md` and `06-ux-scorecard.md`: SX289-01, UX290-01 and SX289-06 (Med).
+
+  Owner rule (decision 3, 2026-12-24): "A match not played by the Monday 00:00 that ends its
+  football week counts as void, and a reserve can come in for it. A late result for a match
+  played in time still counts."
+
+  Work:
+  - Put the rule on About, on the reserve tile and in the runbook.
+  - At Monday 00:00, void any leg still pending on an unplayed match, and push the admins.
+  - Take a later result for a match played on the day as a correction.
+  - Once a locked pick has waited 4 h past kick-off, show "A result is late. The organiser has
+    been told." on Home and both games.
+  - An unused reserve stops holding the week open once every starter is settled and none is
+    void.
+
+  Verification:
+  - Tests show Monday voids an unplayed leg, a late result corrects, and the reserve settles out.
+  - The late line appears at 4 h, at 390 and 1280 in both themes, with axe clean.
+
+  Scope boundary: the rule, its copy and the late line. No migration. The pinned Home and About
+  phrases need exact-line approval. If this slips past Sat 9 Jan, the owner voids by hand from
+  Admin → Results. **Opus 5.5 · high. API-carrying: Release B, live by Thu 7 Jan.**
+
+- [ ] **Batch 295 — Results that disagree, or include extra time, wait for a person** —
+  specified from `05-settlement-data.md`: SX289-02 and SX289-03 (Med).
+
+  Work:
+  - A finished tie with extra time but no 90-minute score stays pending and pushes the admins.
+  - A daily read-only job after the 06:30 sync re-settles last week's legs against the stored
+    past results, and pushes the admins on any disagreement. It makes no provider call.
+
+  Verification:
+  - An extra-time tie without a 90-minute score stays pending and alerts.
+  - A planted disagreement alerts once, and agreement stays silent.
+  - The job makes no provider call.
+
+  Scope boundary: the hold and the cross-check job. No migration and no protected file.
+  **Opus 5.5 · high. API-carrying: Release B, live by Thu 7 Jan, before the first January cup
+  weekend.**
+
+- [ ] **Batch 296 — Job records, a scheduler heartbeat, alarms that cannot go missing** —
+  specified from `03-operations.md`: OP287-01 (the code half), OP287-02 and OP287-03
+  (Med-High), plus OP287-05's drift check.
+
+  Owner decision (2026-12-24): migration 034 is additive and ships as its own midweek release
+  on Wed 6 Jan.
+
+  Work:
+  - A wrapper writes one row per job run: start, finish, result, error class and counts.
+  - The scheduler honours each pass's success flag.
+  - A scheduler-freshness health route, for the owner's uptime monitor.
+  - Alarms when a job is silent for twice its interval, when the backup is silent for 8 days,
+    or when no weekly dues exist by Monday 00:30.
+  - Inbox copies of the backup, discovery and table alarms.
+  - The deploy-drift check runs on a schedule, as a new workflow.
+
+  Verification:
+  - A test for each overdue alarm.
+  - The health route reports a stale scheduler.
+  - A failed pass is recorded as failed.
+  - Migration 034 upgrades and downgrades on scratch Postgres.
+
+  Scope boundary: the job table, the wrapper, the alarms and the new workflow. **Migration 034:
+  the image cannot roll back past it, so recovery is a forward fix.** It depends on the owner
+  setting up the uptime monitor. **Opus 5.5 · high. API-carrying: Release C, Wed 6 Jan.**
+
+- [ ] **Batch 297 — The gate and the instructions stay true (protected files)** — specified
+  from `01-code-architecture.md` and `03-operations.md`: CR285-03, CR285-04, OP287-05 (the doc
+  lines), OP287-06, OP287-08 and SP286-07; P3, P7 and PIPE-06 (regressed); and 292's npm half.
+
+  Owner decision (2026-12-24): protected-file approval for this one gate-maintenance batch.
+
+  Work:
+  - Move the approval table out of the guard script into a data file read from `main`, so
+    approval commits stop turning `main` red.
+  - Drop the test counts from the instructions and point to the count file.
+  - Name the odds provider once.
+  - Refresh STATUS's live table, the BUILD_PLAN heading, and the scheduler and rollback
+    runbooks.
+  - Add the upload timeout and "record failed uploads" to `ship-prod.md`.
+  - Point AGENTS.md at `docs/agent-commands/review-wave.md`.
+  - Add a note on reading ids before a rollback.
+  - Redact the two members' names and three profile ids from the tree, and add a gate step that
+    checks staged text against a gitignored name list.
+  - Bump the two npm advisories.
+
+  Verification:
+  - An approval commit's own CI run is green.
+  - The new gate step fails on a planted name from the list.
+  - AGENTS.md carries no stale count and no stale provider.
+  - OSV is clean for the web lockfile.
+
+  Scope boundary: gate maintenance and the instructions. **Protected files:** AGENTS.md, the
+  guard script, `ci-local.sh`, `phase-closeout.md` and `apps/web/package.json`, in one approval
+  commit with the exact lines in the ask. **Opus 5.5 · high. No `/ship-prod`; any quiet
+  midweek after Release B.**
+
+- [ ] **Batch 298 — Copy: About, the Group screen, money words, the iPhone hint, saved-pick
+  notices** — specified from `06-ux-scorecard.md` and `04-money-ledger.md`: MN288-06 with
+  UX290-05; UX290-04, -06, -07 and -08; and DES-11's guard.
+
+  Work:
+  - About says "Pay what you owe, including any earlier weeks, before you pick in either", and
+    gains a Prize paragraph taken from the money card.
+  - After the lock, the Group screen says "Didn't pick:", with a plain footer.
+  - One money format throughout: "credit", "Round", and accessible names to 2 dp.
+  - The hint gives the installed app's notification path, worded from the owner's iPhone check
+    (an owner job).
+  - Saved-pick notices clear after about 3 s.
+  - Replace DES-11's guard test with one that fails when the fix is reverted.
+
+  Verification:
+  - Vitest pins the new phrases.
+  - The DES-11 replacement fails on revert.
+  - 390 and 1280 in both themes, axe clean.
+  - Raise FRONTEND_TEST_COUNT by the new tests plus one per new .tsx file.
+
+  Scope boundary: the copy and the one test. Pinned phrases need exact-line approval.
+  **Sonnet 5.5 · high. Web-only; its close-out push goes to members.**
+
+- [ ] **Batch 299 — Home and the week bar agree on what is due** — specified from
+  `06-ux-scorecard.md`: UX290-03. It revisits Batches 239 and 243.
+
+  Work:
+  - Show "Fantasy open" rather than "Pick required" when only Fantasy is short.
+  - Count down to the unfinished game.
+  - Show "Opens Sat 03:00" for a Group game not yet open.
+
+  Verification:
+  - A vitest for each state.
+  - Home and the week bar agree in every state.
+  - 390 and 1280 in both themes.
+  - Raise FRONTEND_TEST_COUNT as usual.
+
+  Scope boundary: Home and the week bar. Home's test phrases need exact-line approval.
+  **Sonnet 5.5 · high. Web-only; not on Sat 2 Jan.**
+
+- [ ] **Batch 300 — Payments through an old link; refunds and reversals** — specified from
+  `04-money-ledger.md`: MN288-02 and MN288-03.
+
+  Work:
+  - A payment through a league's earlier link is queued for the owner rather than dropped.
+  - When a recorded payment turns declined or reversed, write a reversing adjustment.
+
+  Verification:
+  - Tests show an earlier-link payment queued and notified.
+  - A declined update writes exactly one reversing entry, idempotently.
+
+  Scope boundary: the payments matcher. A migration only if earlier link ids need a column,
+  decided at batch-start with the owner's go. **Opus 5.5 · high. Payments-carrying: released
+  only after Sat 16 Jan, so the reader stays still across the re-approval.**
+
+- [ ] **Batch 301 — An audit row for every money and admin action; no deleting a league that
+  holds money** — specified from `02-security-privacy.md`: SP286-06 and SP286-08.
+
+  Work:
+  - Every money and admin action writes an audit row.
+  - Deleting a league that holds money is refused.
+
+  Verification:
+  - A walk of the routes fails when any money or admin route writes no audit row.
+  - Deleting a league with ledger entries is refused.
+
+  Scope boundary: the audit writes and the delete guard. **Migration 035 (new action types)
+  needs the owner's go at batch-start. Opus 5.5 · high. API-carrying: late Jan, beside
+  Batch 211.**
+
+- [ ] **Batch 302 — Errors that say "failed" after the work saved** — specified from
+  `01-code-architecture.md`: CR285-01 (proved).
+
+  Work:
+  - Read the ids before the `try` at the three sites: league creation, invite registration and
+    the single-pick save.
+  - Add one test for each site.
+
+  Verification: with its follow-up step patched to fail after the write, each site returns the
+  right answer, not a 500.
+
+  Scope boundary: the three sites. **Sonnet 5.5 · high. API-carrying: released after Sat 9 Jan.**
+
+- [ ] **Batch 303 — A stronger sign-in for the site admin only** — specified from
+  `02-security-privacy.md`: SP286-05.
+
+  Owner decision (2026-12-24): the site-admin role gets a PIN of 6 or more digits. Members keep
+  4 digits, and invites keep working.
+
+  Verification: tests for the length rule per role, the change flow, and existing sessions.
+
+  Scope boundary: the site-admin PIN rule. **Opus 5.5 · high. API-carrying: released only after
+  Sat 16 Jan.**
+
+- [ ] **Batch 304 — Corrections stop reporting a reserve change that never happens** —
+  specified from `05-settlement-data.md`: SX289-04.
+
+  Verification:
+  - A correction that leaves the reserve unchanged reports no reserve change.
+  - An idempotency test.
+
+  Scope boundary: correction reporting. **Sonnet 5.5 · high. API-carrying: released after Sat 9
+  Jan.**
+
+- [ ] **Batch 305 — Stop serving eight stale competitions as current** — specified from
+  `05-settlement-data.md`: SX289-05.
+
+  Verification: a test shows a competition past the end of its season is not served as current.
+
+  Scope boundary: the competition list. **Sonnet 5.5 · high. API-carrying; no date.**
+
+- [ ] **Batch 306 — Freeze the old single-pick game** — specified from
+  `01-code-architecture.md` and `04-money-ledger.md`: CR285-05, MN288-05, and UX290-08's legacy
+  panel.
+
+  Owner decision (2026-12-24): freeze it as a read-only archive.
+
+  Work:
+  - Stop its five scheduled jobs.
+  - Keep its history readable.
+  - Retire two old football adapters.
+  - A new league can no longer choose the single-pick format.
+  - This is two or three batches; split it at batch-start.
+
+  Verification:
+  - The five jobs are gone from the scheduler.
+  - Legacy history still renders.
+  - League creation refuses the single-pick format.
+  - Each removed path's tests are removed or rewritten with the guard's approval.
+
+  Scope boundary: the legacy game. **Opus 5.5 · high. API-carrying: released only after Sat 16
+  Jan.**
+
+- [ ] **Batch 307 — Reassign an owner top-up in one step** — specified from
+  `04-money-ledger.md`: MN288-04. Today, money the owner tops up for a member books as the
+  owner's own, and it has needed three hand repairs so far.
+
+  Work: give the owner one step that moves a top-up to the member as a paired entry.
+
+  Verification:
+  - A paired-entry test.
+  - Total balances are unchanged.
+
+  Scope boundary: the owner's top-up reassignment. **Opus 5.5 · high, low priority.
+  API-carrying: released only after Sat 16 Jan.**
 
 ## Verification
 
