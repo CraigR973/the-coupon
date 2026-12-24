@@ -19,6 +19,9 @@ const money = (pence: number) =>
  * detail. Owed, the text stacks above its buttons on a phone. The strip used to be one
  * wrapping row whose text column had a zero flex basis, so once the Pay button went the
  * row never wrapped and the text shrank to about 40px, a word a line.
+ *
+ * Batch 293 (MN288-01). While the league's Monzo link is failing, a member who has just
+ * paid through it still sees "owed", so the owed strip says why, from the API's flag.
  */
 export function WeekFeePanel({
   fee,
@@ -83,6 +86,11 @@ export function WeekFeePanel({
             <p role="status" className="font-sans text-sm">
               {`${money(fee.amount_owed_pence)} owed through this week`}
             </p>
+            {fee.payments_delayed && (
+              <p data-testid="payments-delayed" className="font-sans text-xs text-text-secondary">
+                Payments may take longer to show; the organiser has been told.
+              </p>
+            )}
             {note}
           </div>
           <div className="flex flex-wrap items-center gap-2">

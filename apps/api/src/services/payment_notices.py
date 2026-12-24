@@ -40,6 +40,7 @@ from src.models.notification import NotificationSend
 from src.models.profile import Profile
 from src.services.dues import fee_standings, format_pence, member_balance
 from src.services.gameweek import PICKABLE_STATES
+from src.services.monzo_link import link_failing
 from src.services.notification_triggers import PreparedFanout, _admin_players
 from src.services.push_notification_service import (
     collect_notification_intents,
@@ -67,10 +68,6 @@ _FORBIDDEN = (
 #: everything before it as told; this only bounds the scan, and still covers a scheduler
 #: that was down for days.
 LOOKBACK = timedelta(days=7)
-
-#: "Has failed to read for an hour" (owner, 2026-10-18): measured from the last successful
-#: read, so it catches a payments service that has stopped as well as one that fails.
-LINK_STALE_AFTER = timedelta(hours=1)
 
 #: The subject of an outage that began before the connection had ever read anything.
 NEVER_READ = "never"
@@ -343,7 +340,9 @@ async def notify_monzo_link(session: AsyncSession, now: datetime) -> int:
         return 0
 
     since = row.last_success_at or row.created_at
-    if now - since >= LINK_STALE_AFTER:
+    # The members' payment strip reads the same rule (Batch 293), so "the organiser has
+    # been told" is true whenever they see it.
+    if link_failing(status, row.last_success_at, row.created_at, now):
         if not await _claim(session, MONZO_LINK_DOWN, outage, now):
             return 0
         failing = row.last_error_at is not None and (

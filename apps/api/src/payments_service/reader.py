@@ -51,7 +51,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.models.league import League
-from src.models.monzo_connection import MonzoConnection, MonzoLinkStatus
+from src.models.monzo_connection import MonzoConnection, MonzoLinkStatus, connect_token_hash
 from src.payments_service.crypto import TokenCipher, TokenCipherUnavailable, TokenUnreadable
 from src.payments_service.ingest import (
     POT_TRANSFER,
@@ -194,20 +194,53 @@ class PaymentsReader:
 
     # ── Connecting (the owner, once: browser, then the Monzo app) ────────────────
 
-    async def start_connect(self) -> str:
-        """A fresh OAuth ``state``, remembered by its hash, and the Monzo address to visit."""
+    def _begin(self, connection: MonzoConnection, now: datetime) -> str:
+        """Replace the pending connect with a fresh OAuth ``state``; the Monzo address."""
         state = secrets.token_urlsafe(32)
+        connection.oauth_state_hash = _state_hash(state)
+        connection.oauth_state_expires_at = now + CONNECT_WINDOW
+        connection.updated_at = now
+        return authorise_url(self.settings.client_id, self.settings.redirect_uri, state)
+
+    async def start_connect(self) -> str:
+        """The OAuth half alone, with no check of who asked.
+
+        Never reachable from a request: the start route goes through
+        :meth:`redeem_connect_token`, which first requires a site admin's connect token.
+        """
         now = self._now()
         async with self._sessions() as db:
             connection = await self._connection(db, lock=True)
             if connection is None:
                 connection = MonzoConnection(status=MonzoLinkStatus.not_connected)
                 db.add(connection)
-            connection.oauth_state_hash = _state_hash(state)
-            connection.oauth_state_expires_at = now + CONNECT_WINDOW
-            connection.updated_at = now
+            url = self._begin(connection, now)
             await db.commit()
-        return authorise_url(self.settings.client_id, self.settings.redirect_uri, state)
+        return url
+
+    async def redeem_connect_token(self, token: str) -> str | None:
+        """Trade a site admin's connect token for an OAuth ``state``. Batch 293.
+
+        The API mints the token on a site-admin route and keeps only its hash, in the slot a
+        pending connect uses. The token works once, within ``CONNECT_TOKEN_LASTS``. Anything
+        else, a visit with no token included, is refused with the row untouched, so a stray
+        visit can no longer replace the owner's pending connect. ``None`` when refused.
+        """
+        now = self._now()
+        async with self._sessions() as db:
+            connection = await self._connection(db, lock=True)
+            if (
+                connection is None
+                or connection.oauth_state_hash is None
+                or connection.oauth_state_expires_at is None
+                or connection.oauth_state_expires_at < now
+                or not hmac.compare_digest(connection.oauth_state_hash, connect_token_hash(token))
+            ):
+                log.warning("monzo connect start refused: no valid connect token")
+                return None
+            url = self._begin(connection, now)
+            await db.commit()
+        return url
 
     async def finish_connect(self, code: str, state: str) -> ConnectOutcome:
         """Trade the browser's code for tokens. Monzo then waits for the in-app approval."""
@@ -239,15 +272,15 @@ class PaymentsReader:
                 return ConnectOutcome.unavailable
             connection = await self._connection(db, lock=True)
             assert connection is not None
-            held = connection.status in (
-                MonzoLinkStatus.awaiting_approval,
-                MonzoLinkStatus.connected,
-            )
-            if held and connection.monzo_user_id not in (None, grant.user_id):
-                # Someone else's account must never replace the owner's.
+            if connection.monzo_user_id not in (None, grant.user_id):
+                # Someone else's account must never replace the owner's, in any state: a
+                # lapsed or refused link (``needs_reconnect``) is exactly when the owner
+                # reconnects, so it is held as firmly as a connected one (Batch 293). The
+                # grant is dropped unstored.
+                log.warning("monzo connect refused: not the owner's monzo account")
                 return ConnectOutcome.other_user
-            if connection.monzo_user_id != grant.user_id:
-                # A different account (or the first): its payments count from now.
+            if connection.monzo_user_id is None:
+                # The first connect: its payments count from now.
                 connection.counting_since = now
                 connection.read_through = None
                 connection.webhook_registered_at = None

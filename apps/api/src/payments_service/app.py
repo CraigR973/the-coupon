@@ -7,9 +7,12 @@ that head, which is the same rule the boot enforces.
 
 The Monzo routes:
 
-* ``/monzo/oauth/start`` sends the owner's browser to Monzo to connect, and
+* ``/monzo/oauth/start?token=…`` sends the owner's browser to Monzo to connect, and
   ``/monzo/oauth/callback`` is where Monzo sends it back (the address registered on the
   owner's OAuth client, byte for byte). After that Monzo waits for approval in its app.
+  Since Batch 293 a start needs a one-time connect token, which only a site admin can mint,
+  from the league's Payments screen; a start without one is refused and changes nothing.
+  And only the owner's Monzo account is ever kept, whatever state the link is in.
 * ``/monzo/webhook/<secret>`` is the webhook. Monzo does not sign webhooks, so the path
   secret only keeps strangers from making the service spend Monzo requests; the body is
   never believed. Only its transaction id is used, to re-read the transaction from Monzo.
@@ -163,6 +166,17 @@ _NOT_CONFIGURED = (
     "This service is missing its Monzo settings, so it cannot connect.",
 )
 
+#: Where every connect starts since Batch 293, said on each page that asks for a new start.
+_START_AGAIN = "Start again from the league's Payments screen in The Coupon"
+
+_START_REFUSED = (
+    403,
+    "Start from The Coupon",
+    "Connecting Monzo starts from the league's Payments screen in The Coupon, which gives a "
+    "link that works once, for ten minutes. This link is not one of those, or has been used "
+    "or run out. Nothing was changed.",
+)
+
 _CONNECT_PAGES: dict[ConnectOutcome, tuple[int, str, str]] = {
     ConnectOutcome.awaiting_approval: (
         200,
@@ -173,33 +187,38 @@ _CONNECT_PAGES: dict[ConnectOutcome, tuple[int, str, str]] = {
     ConnectOutcome.bad_state: (
         400,
         "This connect link has expired",
-        f"It was already used or is more than ten minutes old. Start again at {CONNECT_PATH}.",
+        f"It was already used or is more than ten minutes old. {_START_AGAIN}.",
     ),
     ConnectOutcome.other_user: (
         409,
-        "Already connected to another Monzo account",
-        "This service reads one Monzo account and is connected to a different one, so this "
-        "connect was not kept.",
+        "Not the owner's Monzo account",
+        "This service reads only the owner's Monzo account, and this connect was made from "
+        "a different one, so it was not kept. Nothing was changed.",
     ),
     ConnectOutcome.refused: (
         400,
         "Monzo did not accept this connect",
-        f"Nothing was changed. Start again at {CONNECT_PATH}.",
+        f"Nothing was changed. {_START_AGAIN}.",
     ),
     ConnectOutcome.unavailable: (
         503,
         "Monzo could not be reached",
-        f"Nothing was changed. Start again at {CONNECT_PATH} in a few minutes.",
+        f"Nothing was changed. {_START_AGAIN} in a few minutes.",
     ),
 }
 
 
 @app.get(CONNECT_PATH, response_model=None)
-async def connect_start(reader: Reader) -> Response:
+async def connect_start(reader: Reader, token: str | None = None) -> Response:
     if reader is None:
         return _page(*_NOT_CONFIGURED)
+    if not token or len(token) > 256:
+        return _page(*_START_REFUSED)
+    target = await reader.redeem_connect_token(token)
+    if target is None:
+        return _page(*_START_REFUSED)
     return RedirectResponse(
-        await reader.start_connect(),
+        target,
         status_code=302,
         headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
     )

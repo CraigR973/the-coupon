@@ -144,6 +144,7 @@ export function LeaguePaymentsPage() {
               link={data.monzo_link}
               linkId={data.monzo_link_id ?? null}
               timezone={timezone}
+              canConnect={data.monzo_connect_link === true}
             />
           )}
 
@@ -208,11 +209,14 @@ function MonzoLink({
   link,
   linkId,
   timezone,
+  canConnect,
 }: {
   slug: string;
   link: MonzoLinkHealth | null;
   linkId: string | null;
   timezone: string;
+  /** Batch 293: the API can mint a connect link. Until it ships, connects start as before. */
+  canConnect: boolean;
 }) {
   const when = (iso: string | null) => formatInstant(iso, timezone, 'EEE d MMM, HH:mm');
   const errorAt = link?.last_error_at ? Date.parse(link.last_error_at) : null;
@@ -223,6 +227,23 @@ function MonzoLink({
       ? link.last_error
       : null;
   const reading = link?.status === 'connected' || link?.status === 'awaiting_approval';
+  const needsReconnect = link?.status === 'needs_reconnect';
+  const connected = link !== null && link.status !== 'not_connected';
+  const where = canConnect ? 'from here' : 'from the payments service';
+  // Batch 293: every connect starts here, from a link that works once for ten minutes.
+  // The payments service refuses a start without one.
+  const connect = useMutation({
+    mutationFn: () =>
+      apiFetch<{ url: string; expires_at: string }>('/api/v1/admin/monzo/connect-link', {
+        method: 'POST',
+      }),
+    // This tab goes on to the payments service, then Monzo; the link works only once.
+    onSuccess: ({ url }) => void window.open(url, '_self'),
+    onError: () =>
+      toast.error('Could not start connecting Monzo', {
+        description: 'Nothing was changed. Try again in a minute.',
+      }),
+  });
 
   return (
     <Card data-testid="monzo-link">
@@ -239,8 +260,7 @@ function MonzoLink({
         </div>
         {!link && (
           <p className="text-xs text-text-muted">
-            The owner connects Monzo once, from the payments service. Until then, record
-            payments by hand.
+            The owner connects Monzo once, {where}. Until then, record payments by hand.
           </p>
         )}
         {link?.status === 'connected' && link.last_success_at && (
@@ -252,13 +272,7 @@ function MonzoLink({
         {link?.status === 'connected' && link.approval_lapses_at && (
           <p className="text-xs text-text-muted" data-testid="monzo-approval">
             Approved until {when(link.approval_lapses_at)}. Monzo asks for approval again
-            every 90 days: the owner connects again from the payments service before then.
-          </p>
-        )}
-        {link?.status === 'needs_reconnect' && (
-          <p className="text-xs text-text-muted">
-            Nothing is read until the owner connects Monzo again. Record payments by hand
-            meanwhile.
+            every 90 days: the owner connects again {where} before then.
           </p>
         )}
         {problem && (
@@ -266,11 +280,32 @@ function MonzoLink({
             {when(link?.last_error_at ?? null)}: {monzoProblem(problem)}
           </p>
         )}
+        {(needsReconnect || problem) && (
+          // UX290-02: cash recorded for a member whose link payment Monzo then reads is
+          // credited twice, so the advice is the safe one.
+          <p className="text-xs text-text-muted" data-testid="monzo-cash-advice">
+            {needsReconnect && 'Nothing is read until the owner connects Monzo again. '}
+            Members who pay through the link meanwhile are credited once Monzo reads again.
+            Record cash only for money nobody paid through the link.
+          </p>
+        )}
         {link?.counting_since && (
           <p className="text-xs text-text-muted" data-testid="monzo-counting-since">
             Payments count from {when(link.counting_since)}. Record anything earlier as an
             opening balance.
           </p>
+        )}
+        {canConnect && (
+          <Button
+            size="sm"
+            variant={connected && !needsReconnect ? 'outline' : 'default'}
+            className="transition-none"
+            disabled={connect.isPending}
+            onClick={() => connect.mutate()}
+            data-testid="monzo-connect"
+          >
+            {connected ? 'Connect Monzo again' : 'Connect Monzo'}
+          </Button>
         )}
         {reading && linkId === null && (
           <p className="text-xs text-text-muted" data-testid="monzo-no-link-id">

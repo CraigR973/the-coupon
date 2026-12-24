@@ -42,6 +42,7 @@ from src.services.dues import (
     _round_dates,
     allocate,
 )
+from src.services.monzo_link import payments_delayed
 from src.services.provider_budget import naive_utc, utc_now
 from src.services.two_game_storage import LONDON, ensure_two_game_week, london_utc
 
@@ -459,6 +460,10 @@ class WeekFee(BaseModel):
     payment_url: str | None
     destination: str
     obligations: list[FeeObligation]
+    #: The league's Monzo link is failing, so a payment made through it may show late; the
+    #: strip says so and that the organiser has been told (Batch 293). Never set for a
+    #: league that is not read through the link.
+    payments_delayed: bool = False
 
 
 @dataclass
@@ -468,6 +473,7 @@ class FeeProjection:
     credit: int
     actual_total: int
     weekly_amounts: dict[date, int]
+    payments_delayed: bool = False
 
     def for_week(self, week: Gameweek) -> WeekFee:
         through = [
@@ -497,6 +503,7 @@ class FeeProjection:
             payment_url=self.league.payment_link_url,
             destination=f"/leagues/{self.league.id}/weeks/{week.id}/group#payment",
             obligations=obligations,
+            payments_delayed=self.payments_delayed,
         )
 
 
@@ -560,9 +567,11 @@ async def project_fees(
             )
         )
     }
-    return project_loaded_fees(
+    projection = project_loaded_fees(
         league, rollout.first_week, intervals, membership, ledger, rounds, parents, through, now
     )
+    projection.payments_delayed = await payments_delayed(db, league, now)
+    return projection
 
 
 async def owed_through_week(

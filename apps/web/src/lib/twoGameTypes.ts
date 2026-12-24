@@ -37,6 +37,11 @@ export interface WeekFee {
     week_label: string | null;
     remaining_pence: number;
   }[];
+  /**
+   * The league's Monzo link is failing, so a link payment may show late (Batch 293).
+   * Absent from an older API.
+   */
+  payments_delayed?: boolean;
 }
 export interface GamePick {
   id: string;

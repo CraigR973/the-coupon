@@ -442,6 +442,11 @@ export interface PaymentsOverview {
    */
   monzo_link_id?: string | null;
   monzo_link?: MonzoLinkHealth | null;
+  /**
+   * The API mints the one-time link every Monzo connect starts from (Batch 293). Absent
+   * from an older API, whose payments service still starts a connect from its own page.
+   */
+  monzo_connect_link?: boolean;
 }
 
 // ── Pick — POST /leagues/{slug}/picks · GET .../gameweeks/{id}/pick ─────────

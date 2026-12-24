@@ -15,7 +15,7 @@ import httpx
 import jwt.api_jwt
 from fastapi import HTTPException
 from pydantic import BaseModel
-from sqlalchemy import func, select, text, update
+from sqlalchemy import delete, func, select, text, update
 
 from src import auth
 from src.config import OddsProviderName, settings
@@ -27,6 +27,7 @@ from src.models.gameweek import Gameweek, GameweekFixture, GameweekStatus
 from src.models.league import League
 from src.models.league_membership import LeagueMembership
 from src.models.ledger import LedgerEntry, LedgerKind
+from src.models.monzo_connection import MonzoConnection, MonzoLinkStatus
 from src.models.pick import Pick, PickMarket, PickOutcome, PickStatus
 from src.models.profile import Profile
 from src.models.two_game import (
@@ -456,6 +457,33 @@ async def leave(body: LeaveRequest):
             raise HTTPException(404)
         membership.deleted_at = clock()
     return {"left": True}
+
+
+class MonzoRequest(BaseModel):
+    failing: bool
+
+
+@app.post("/__two_game_e2e/monzo")
+async def monzo(body: MonzoRequest):
+    """Batch 293: the league read through a Monzo link that is failing, or reading again."""
+    league_id = uuid.UUID(identities["league_id"])
+    async with AsyncSessionLocal() as db, db.begin():
+        await db.execute(
+            update(League)
+            .where(League.id == league_id)
+            .values(monzo_link_id="unipaylink_00009Synthetic")
+        )
+        await db.execute(delete(MonzoConnection))
+        db.add(
+            MonzoConnection(
+                status=MonzoLinkStatus.needs_reconnect
+                if body.failing
+                else MonzoLinkStatus.connected,
+                monzo_user_id="user_00009Synthetic",
+                last_success_at=clock() - (timedelta(hours=3) if body.failing else timedelta(0)),
+            )
+        )
+    return {"failing": body.failing}
 
 
 class CreditRequest(BaseModel):

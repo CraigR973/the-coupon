@@ -585,3 +585,61 @@ test("an incomplete Group with a neutral void still wins without adding season p
     await bobContext.close();
   }
 });
+
+// Batch 293 (MN288-01): while the league's Monzo link is failing, an unpaid member is told
+// why the strip still says owed. Desktop (1280) and phone (390), dark and light.
+test("a failing Monzo link tells an unpaid member why, at both widths and in both themes", async ({
+  page,
+  context,
+  request,
+}, info) => {
+  const s = await seed(request, true, 1);
+  expect(
+    (await request.post(API + "/__two_game_e2e/monzo", { data: { failing: true } })).ok(),
+  ).toBe(true);
+  await prepare(context, page, s.now, s.players);
+  await open(page, s);
+  const strip = page.locator("#payment");
+  const line = page.getByTestId("payments-delayed");
+  await expect(strip).toContainText("£0.99 owed through this week");
+  await expect(line).toHaveText(
+    "Payments may take longer to show; the organiser has been told.",
+  );
+  await page.addScriptTag({ path: AXE });
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((name) => {
+      document.documentElement.classList.remove("dark", "light");
+      document.documentElement.classList.add(name);
+    }, theme);
+    await expect(line).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    const violations = await page.evaluate(async () => {
+      const axe = (window as typeof window & { axe: typeof import("axe-core") })
+        .axe;
+      return (
+        await axe.run(document.documentElement, {
+          runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
+        })
+      ).violations.map((value) => ({
+        id: value.id,
+        targets: value.nodes.flatMap((node) => node.target),
+      }));
+    });
+    expect(violations).toEqual([]);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await strip.screenshot({
+      path: join(ART, `monzo-delayed-${info.project.name}-${theme}.png`),
+    });
+  }
+  // Reading again: the next status check drops the line.
+  expect(
+    (await request.post(API + "/__two_game_e2e/monzo", { data: { failing: false } })).ok(),
+  ).toBe(true);
+  await refresh(page);
+  await expect(line).toHaveCount(0);
+  await expect(strip).toContainText("£0.99 owed through this week");
+});

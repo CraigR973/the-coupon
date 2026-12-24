@@ -23,6 +23,7 @@ is a dependency rather than a check inside each handler so a new route cannot be
 without one.
 """
 
+import secrets
 import uuid
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
@@ -31,7 +32,7 @@ from typing import Annotated, Any
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, union_all
+from sqlalchemy import func, select, union_all, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Subquery
 
@@ -43,11 +44,18 @@ from src.models.gameweek import Gameweek, GameweekStatus
 from src.models.invite import Invite
 from src.models.league import League
 from src.models.league_membership import LeagueMembership
+from src.models.monzo_connection import (
+    CONNECT_TOKEN_LASTS,
+    MonzoConnection,
+    MonzoLinkStatus,
+    connect_token_hash,
+)
 from src.models.notification import ActionType, ActorType, AuditLog
 from src.models.pick import Pick, PickStatus
 from src.models.profile import Profile
 from src.models.season_calendar import SeasonCalendar
 from src.models.two_game import FantasyPick, GroupPick
+from src.payments_service.settings import CONNECT_PATH, PRODUCTION_ORIGIN
 from src.rate_limit import consume_shared_limit, limiter, per_user_key
 from src.routers.leagues import PROVIDER_SLATE_FETCH_LIMIT, PROVIDER_SLATE_FETCH_SCOPE
 from src.schemas import UtcDatetime
@@ -2425,3 +2433,47 @@ async def resume_two_game(
         locked_while_suspended=len(report.locked_while_suspended),
     )
     return TwoGameRolloutResult(applied=True, result=report.as_json())
+
+
+# ---------------------------------------------------------------------------
+# Monzo: starting a connect (Batch 293)
+# ---------------------------------------------------------------------------
+
+
+class MonzoConnectLink(BaseModel):
+    """A link to the payments service's connect page that works once, for ten minutes."""
+
+    url: str
+    expires_at: UtcDatetime
+
+
+@router.post("/monzo/connect-link", response_model=MonzoConnectLink)
+@limiter.limit("10/hour", key_func=per_user_key)
+async def mint_monzo_connect_link(request: Request, admin: AdminUser, db: Db) -> MonzoConnectLink:
+    """Mint the one-time token every Monzo connect now starts from.
+
+    The payments service's start page refuses a visit without it (SP286-04), so nobody but
+    a site admin can begin a connect or displace one half-way through. Only the token's
+    hash is stored, in the slot a pending connect uses, so minting a new one cancels any
+    connect still waiting there. The token itself goes back to this admin alone.
+    """
+    token = secrets.token_urlsafe(32)
+    now = _now()
+    pending = {
+        "oauth_state_hash": connect_token_hash(token),
+        "oauth_state_expires_at": now + CONNECT_TOKEN_LASTS,
+        "updated_at": now,
+    }
+    # An update of the pending-connect columns alone: the API never selects the sealed
+    # token columns, even to write beside them.
+    updated = await db.execute(
+        update(MonzoConnection).values(**pending).returning(MonzoConnection.id)
+    )
+    if updated.scalar_one_or_none() is None:
+        db.add(MonzoConnection(status=MonzoLinkStatus.not_connected, **pending))
+    await db.commit()
+    log.info("monzo connect link minted by site admin", admin_id=str(admin.id))
+    return MonzoConnectLink(
+        url=f"{PRODUCTION_ORIGIN}{CONNECT_PATH}?token={token}",
+        expires_at=now + CONNECT_TOKEN_LASTS,
+    )

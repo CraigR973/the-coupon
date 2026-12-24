@@ -23,6 +23,7 @@ from src.models.gameweek import Gameweek
 from src.models.league import League, PickMarket
 from src.models.league_membership import LeagueMembership
 from src.models.ledger import LedgerEntry, LedgerKind
+from src.models.monzo_connection import MonzoConnection, MonzoLinkStatus
 from src.models.profile import Profile
 from src.models.two_game import (
     FantasyPick,
@@ -38,6 +39,7 @@ from src.models.two_game import (
 from src.routers import two_game_fantasy as routes
 from src.routers import two_game_group as group_routes
 from src.services import two_game_fantasy as service
+from src.services import two_game_group as group_service
 from src.services.betfair import FakeBetfair
 from src.services.odds_api import OddsApiProvider
 from src.services.provider_budget import BudgetPolicy, ProviderBudget
@@ -1594,3 +1596,154 @@ async def test_a_european_top_flight_plays_in_fantasy_whatever_the_uk_list_and_n
             for index in (0, 1):
                 row = await db.get(Fixture, fantasy.fixtures[index].id)
                 row.competition_id = "synthetic"
+
+
+# ── Batch 293: the paid-up re-check under the league lock (CR285-02) ─────────────
+#
+# Each save checks the member is paid up twice: before it spends anything, and again under
+# the league lock just before it writes. Only the second sees a balance that changed in
+# between, so each game has a test that fails if that second check is removed.
+
+
+async def exactly_paid_up(fantasy, player=0):
+    """The member's credit replaced by exactly this week's £1."""
+    async with fantasy.sessions() as db, db.begin():
+        await db.execute(
+            delete(LedgerEntry).where(
+                LedgerEntry.league_id == fantasy.league.id,
+                LedgerEntry.player_id == fantasy.players[player].id,
+                LedgerEntry.kind == LedgerKind.payment,
+            )
+        )
+        db.add(
+            LedgerEntry(
+                league_id=fantasy.league.id,
+                player_id=fantasy.players[player].id,
+                kind=LedgerKind.payment,
+                amount_pence=100,
+            )
+        )
+
+
+async def corrected_down(fantasy, player=0):
+    """A site admin's −£1 correction, landing while the save is under way."""
+    async with fantasy.sessions() as db, db.begin():
+        db.add(
+            LedgerEntry(
+                league_id=fantasy.league.id,
+                player_id=fantasy.players[player].id,
+                kind=LedgerKind.adjustment,
+                amount_pence=-100,
+                note="Synthetic correction during a save",
+            )
+        )
+
+
+@pytest.mark.asyncio
+async def test_group_save_refuses_when_the_balance_drops_before_the_league_lock(
+    fantasy, monkeypatch
+):
+    await exactly_paid_up(fantasy)
+    original = group_service.materialize_entry_fees
+
+    async def materialize(*args, **kwargs):
+        fee = await original(*args, **kwargs)
+        assert fee.paid_through, "the first check must pass for this test to mean anything"
+        await corrected_down(fantasy)
+        return fee
+
+    monkeypatch.setattr(group_service, "materialize_entry_fees", materialize)
+    body = fantasy.body()
+    body.pop("odds")
+    refused = await fantasy.request(
+        "PUT", path=fantasy.path.replace("fantasy", "group") + "/pick", body=body
+    )
+    assert refused.status_code == 402, refused.text
+    detail = refused.json()["detail"]
+    assert detail["code"] == "PAYMENT_REQUIRED"
+    assert detail["amount_owed_pence"] == 100
+    assert await fantasy.count(GroupPick) == 0
+
+
+@pytest.mark.asyncio
+async def test_fantasy_save_refuses_when_the_balance_drops_during_the_quote(fantasy):
+    await exactly_paid_up(fantasy)
+    original = fantasy.quotes.acquire
+
+    async def acquire():
+        await corrected_down(fantasy)
+        return await original()
+
+    fantasy.quotes.acquire = acquire
+    refused = await fantasy.save()
+    assert refused.status_code == 402, refused.text
+    detail = refused.json()["detail"]
+    assert detail["code"] == "PAYMENT_REQUIRED"
+    assert detail["amount_owed_pence"] == 100
+    assert fantasy.acquisitions == [True], "the first check passed and the quote was bought"
+    assert await fantasy.count(FantasyPick) == 0
+
+
+# ── Batch 293: the strip's line while the Monzo link is failing (MN288-01 b) ─────
+
+
+@pytest.mark.asyncio
+async def test_both_games_flag_delayed_payments_only_for_a_league_read_through_a_failing_link(
+    fantasy,
+):
+    group_path = fantasy.path.replace("fantasy", "group")
+
+    async def flags():
+        found = []
+        for path in (fantasy.path, group_path):
+            view = await fantasy.request("GET", path=path)
+            assert view.status_code == 200, view.text
+            found.append(view.json()["fee"]["payments_delayed"])
+        return found
+
+    async def link(**values):
+        async with fantasy.sessions() as db, db.begin():
+            await db.execute(update(MonzoConnection).values(**values))
+
+    try:
+        async with fantasy.sessions() as db, db.begin():
+            await db.execute(delete(MonzoConnection))
+            db.add(
+                MonzoConnection(
+                    status=MonzoLinkStatus.needs_reconnect,
+                    monzo_user_id="user_00009Owner",
+                    last_success_at=fantasy.source.clock() - timedelta(hours=3),
+                )
+            )
+        # This league is not read through the link, so its members are told nothing.
+        assert await flags() == [False, False]
+
+        async with fantasy.sessions() as db, db.begin():
+            await db.execute(
+                update(League)
+                .where(League.id == fantasy.league.id)
+                .values(monzo_link_id=f"unipaylink_{uuid.uuid4().hex}")
+            )
+        assert await flags() == [True, True]
+
+        # A lapsed approval: still "connected", but nothing read for an hour.
+        await link(status=MonzoLinkStatus.connected)
+        assert await flags() == [True, True]
+
+        # Reading again: the line goes.
+        await link(last_success_at=fantasy.source.clock() - timedelta(minutes=5))
+        assert await flags() == [False, False]
+
+        # Half-way through a reconnect: the admins are not pushed, and members see nothing.
+        await link(
+            status=MonzoLinkStatus.awaiting_approval,
+            last_success_at=fantasy.source.clock() - timedelta(hours=3),
+        )
+        assert await flags() == [False, False]
+    finally:
+        async with fantasy.sessions() as db, db.begin():
+            await db.execute(delete(MonzoConnection))
+            # Later modules read every league's link id, deleted or not.
+            await db.execute(
+                update(League).where(League.id == fantasy.league.id).values(monzo_link_id=None)
+            )

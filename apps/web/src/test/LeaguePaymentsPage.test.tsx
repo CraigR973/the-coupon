@@ -375,3 +375,119 @@ describe('LeaguePaymentsPage — Monzo link health (Batch 210)', () => {
     );
   });
 });
+
+// Batch 293: cash recorded during a Monzo gap is credited twice once Monzo reads the
+// member's real payment (UX290-02), and every connect starts from a one-time link (SP286-04).
+describe('LeaguePaymentsPage — a failing Monzo link and reconnecting', () => {
+  const LINK = {
+    status: 'connected',
+    last_success_at: '2026-10-16T21:32:44Z',
+    last_error: null,
+    last_error_at: null,
+    token_expires_at: '2026-10-18T03:28:59Z',
+    counting_since: '2026-10-16T21:29:00Z',
+    webhook_registered: true,
+  };
+  const overview = (link: PaymentsOverview['monzo_link']): PaymentsOverview => ({
+    ...OVERVIEW,
+    monzo_link: link,
+    monzo_link_id: 'unipaylink_0000Abc123',
+    monzo_connect_link: true,
+  });
+
+  it('advises cash only for money nobody paid through the link while Monzo needs connecting', async () => {
+    stub(
+      overview({
+        ...LINK,
+        status: 'needs_reconnect',
+        last_error: 'refresh_refused',
+        last_error_at: '2026-10-18T03:20:00Z',
+      }),
+    );
+    renderPage();
+    const advice = await screen.findByTestId('monzo-cash-advice');
+    expect(advice.textContent).toBe(
+      'Nothing is read until the owner connects Monzo again. Members who pay through the link ' +
+        'meanwhile are credited once Monzo reads again. Record cash only for money nobody paid ' +
+        'through the link.',
+    );
+    expect(screen.queryByText(/record payments by hand/i)).toBeNull();
+    expect(screen.getByTestId('monzo-connect').textContent).toBe('Connect Monzo again');
+  });
+
+  it('gives the same advice when a connected link has stopped reading', async () => {
+    stub(overview({ ...LINK, last_error: 'forbidden', last_error_at: '2026-10-16T21:40:00Z' }));
+    renderPage();
+    const advice = await screen.findByTestId('monzo-cash-advice');
+    expect(advice.textContent).toMatch(
+      /^Members who pay through the link meanwhile are credited once Monzo reads again\./,
+    );
+    expect(advice.textContent).toMatch(/Record cash only for money nobody paid through the link\.$/);
+  });
+
+  it('gives no cash advice while the link reads', async () => {
+    stub(overview(LINK));
+    renderPage();
+    await screen.findByTestId('monzo-last-read');
+    expect(screen.queryByTestId('monzo-cash-advice')).toBeNull();
+  });
+
+  it('starts a connect from a one-time link minted for the site admin', async () => {
+    stub(overview(null));
+    const posted: string[] = [];
+    const base = globalThis.fetch;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) => {
+      if ((init.method ?? 'GET') === 'POST') {
+        posted.push(String(url));
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            Promise.resolve({
+              url: 'https://payments.invalid/monzo/oauth/start?token=one-time',
+              expires_at: '2026-12-24T16:10:00Z',
+            }),
+        });
+      }
+      return base(url, init);
+    });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderPage();
+    const button = await screen.findByTestId('monzo-connect');
+    expect(button.textContent).toBe('Connect Monzo');
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(
+        'https://payments.invalid/monzo/oauth/start?token=one-time',
+        '_self',
+      ),
+    );
+    expect(posted).toEqual([expect.stringMatching(/\/api\/v1\/admin\/monzo\/connect-link$/)]);
+  });
+
+  it('says so and goes nowhere when the link cannot be minted', async () => {
+    stub(overview(LINK));
+    const base = globalThis.fetch;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) =>
+      (init.method ?? 'GET') === 'POST'
+        ? Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ detail: 'Not Found' }) })
+        : base(url, init),
+    );
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderPage();
+    fireEvent.click(await screen.findByTestId('monzo-connect'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      'Could not start connecting Monzo',
+      expect.anything(),
+    ));
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('keeps pointing at the payments service, with no button, until the API can mint a link', async () => {
+    stub({ ...overview(null), monzo_connect_link: undefined });
+    renderPage();
+    await screen.findByTestId('monzo-status');
+    expect(screen.queryByTestId('monzo-connect')).toBeNull();
+    expect(screen.getByText(/The owner connects Monzo once, from the payments service\./)).toBeTruthy();
+  });
+});

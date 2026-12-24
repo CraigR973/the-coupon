@@ -4,14 +4,17 @@ ADR 0009 option B. The owner connects once, in a browser and then in the Monzo a
 payments service keeps the result here: the tokens, encrypted with a key only that service
 holds (``MONZO_TOKEN_ENCRYPTION_KEY``), and what it needs to keep reading unattended.
 
-The API reads the *health* columns of this row for the organiser's payments screen and
-nothing else. It never holds the key, so the two token columns are opaque to it, and to
-anyone else who can read the database.
+The API reads the *health* columns of this row for the organiser's payments screen. Its one
+write is a connect token's hash (Batch 293): a site admin starts every connect from the
+Payments screen, and the payments service accepts a connect only with that token. The API
+never holds the key, so the two token columns are opaque to it, and to anyone else who can
+read the database.
 
 There is at most one row (``singleton``): one owner, one bank login, one live token, since
 Monzo invalidates a client's previous token whenever a new one is issued.
 """
 
+import hashlib
 import uuid
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -37,6 +40,18 @@ from src.models.base import Base, UUIDPrimaryKeyMixin
 #: How long Monzo honours the owner's approval in its app (Batch 214). After it, the token
 #: still refreshes but every read is refused until the owner connects again.
 APPROVAL_LASTS = timedelta(days=90)
+
+#: How long a connect token minted on the Payments screen stays usable (Batch 293).
+CONNECT_TOKEN_LASTS = timedelta(minutes=10)
+
+
+def connect_token_hash(token: str) -> str:
+    """What the row keeps of a connect token while it waits in ``oauth_state_hash``.
+
+    Hashed under its own label, so a connect token can never pass as an OAuth ``state`` at
+    the callback, nor a ``state`` as a connect token at the start.
+    """
+    return hashlib.sha256(f"connect-token:{token}".encode()).hexdigest()
 
 
 class MonzoLinkStatus(StrEnum):
@@ -81,8 +96,9 @@ class MonzoConnection(Base):
         nullable=False,
         default=MonzoLinkStatus.not_connected,
     )
-    #: The Monzo user whose account this reads. A connect by anyone else is refused while
-    #: this one holds it.
+    #: The Monzo user whose account this reads: the owner's, set by the first connect and
+    #: never replaced. A connect by any other Monzo user is refused in every state, a lapsed
+    #: or refused link included (Batch 293).
     monzo_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     #: Fernet tokens, never the bearer tokens themselves.
     access_token_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -104,8 +120,10 @@ class MonzoConnection(Base):
     #: Monzo answered after a connect (Batch 214). The approval lapses ``APPROVAL_LASTS``
     #: later.
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=False), nullable=True)
-    #: A half-finished connect: the SHA-256 of the OAuth ``state`` it sent, and when that
-    #: stops being accepted. Cleared when the callback uses it.
+    #: A half-finished connect, and when it stops being accepted. Either a connect token the
+    #: API minted for a site admin (:func:`connect_token_hash`), until the payments service
+    #: trades it for an OAuth ``state``; or the SHA-256 of that ``state``, until the callback
+    #: uses it. One pending connect at a time, and only a site admin can start one.
     oauth_state_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     oauth_state_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=False), nullable=True

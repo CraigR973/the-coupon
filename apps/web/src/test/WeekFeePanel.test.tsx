@@ -112,4 +112,25 @@ describe("the week's payment strip", () => {
     expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();
     expect(region).toHaveFocus();
   });
+
+  // Batch 293 (MN288-01): while the Monzo link fails, a member who has just paid through
+  // it still owes on screen, so the strip says why.
+  it("says payments may show late while the API flags the Monzo link as failing", () => {
+    strip(fee({ payments_delayed: true }));
+    const region = screen.getByRole("region", { name: "Payment for 28 Nov" });
+    expect(screen.getByTestId("payments-delayed")).toHaveTextContent(
+      "Payments may take longer to show; the organiser has been told.",
+    );
+    expect(region).toHaveTextContent("£1.00 owed through this week");
+  });
+
+  it("says nothing about delays without the flag, or from an older API", () => {
+    strip(fee({ payments_delayed: false }));
+    expect(screen.queryByTestId("payments-delayed")).toBeNull();
+  });
+
+  it("keeps a paid week to one line even while the link is failing", () => {
+    strip(fee({ amount_owed_pence: 0, paid_through: true, payments_delayed: true }));
+    expect(screen.queryByTestId("payments-delayed")).toBeNull();
+  });
 });

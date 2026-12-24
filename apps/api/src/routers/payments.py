@@ -144,6 +144,10 @@ class PaymentsOverview(BaseModel):
     monzo_link_id: str | None = None
     #: ``None`` until the owner first connects Monzo.
     monzo_link: MonzoLinkHealth | None = None
+    #: This API mints the one-time link every Monzo connect starts from (Batch 293), so the
+    #: screen may offer to connect. An older API sends nothing, and the screen keeps pointing
+    #: at the payments service, whose start page that API's payments image still serves.
+    monzo_connect_link: bool = True
 
 
 class RecordCash(BaseModel):

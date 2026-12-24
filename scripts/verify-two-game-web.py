@@ -194,12 +194,12 @@ def main():
         if result.returncode:
             raise RuntimeError(f"browser checks failed; see {report}")
         stats = json.loads(report.read_text())["stats"]
-        if stats["expected"] != 32 or any(
+        if stats["expected"] != 34 or any(
             stats[key] for key in ("unexpected", "flaky", "skipped")
         ):
             raise RuntimeError(f"Incomplete browser acceptance: {stats}")
         print(
-            "two-game browser: PASS32, zero failures/flaky/skipped; real loopback API + migrated scratch PG"
+            "two-game browser: PASS34, zero failures/flaky/skipped; real loopback API + migrated scratch PG"
         )
     finally:
         for process in reversed(SERVERS):

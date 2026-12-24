@@ -75,11 +75,13 @@ from src.payments_service.reader import (
     ReadOutcome,
 )
 from src.payments_service.settings import (
+    CONNECT_PATH,
     PRODUCTION_ORIGIN,
     MonzoSettings,
     monzo_settings,
     monzo_settings_problems,
 )
+from src.services.monzo_link import link_failing
 
 _API = Path(__file__).resolve().parents[1]
 _ROOT = _API.parents[1]
@@ -783,13 +785,187 @@ async def test_another_monzo_account_cannot_replace_the_owners(setup: Setup) -> 
     assert cipher.open(connection.access_token_encrypted) == "access-1"
 
 
+# ── Batch 293: a connect starts only from a site admin, and keeps only the owner ──
+
+
+async def _mint(setup: Setup, profile: Profile | None = None) -> httpx.Response:
+    async with AsyncClient(transport=ASGITransport(app=api_app), base_url="http://test") as api:
+        return await api.post(
+            "/api/v1/admin/monzo/connect-link", headers=_auth(profile or setup.admin)
+        )
+
+
+async def _mint_token(setup: Setup) -> str:
+    minted = await _mint(setup)
+    assert minted.status_code == 200, minted.text
+    url = urlsplit(minted.json()["url"])
+    assert f"{url.scheme}://{url.netloc}{url.path}" == f"{PRODUCTION_ORIGIN}{CONNECT_PATH}"
+    return parse_qs(url.query)["token"][0]
+
+
+@pytest.fixture
+def payments_client(setup: Setup) -> Iterator[None]:
+    payments_app.app.dependency_overrides[payments_app.get_reader] = lambda: setup.reader
+    try:
+        yield
+    finally:
+        payments_app.app.dependency_overrides.pop(payments_app.get_reader, None)
+
+
+def _payments() -> AsyncClient:
+    return AsyncClient(transport=ASGITransport(app=payments_app.app), base_url="http://test")
+
+
+async def test_only_a_site_admin_can_mint_a_connect_link(setup: Setup) -> None:
+    member = await _mint(setup, setup.members[0])
+    assert member.status_code == 403, member.text
+    async with setup.world.sessions() as db:
+        assert (await db.execute(select(MonzoConnection))).scalar_one_or_none() is None
+    minted = await _mint(setup)
+    assert minted.status_code == 200, minted.text
+    assert minted.json()["url"].startswith(f"{PRODUCTION_ORIGIN}{CONNECT_PATH}?token=")
+    connection = await _connection(setup)
+    # Only the token's hash is kept, as a pending connect; nothing else changes.
+    assert connection.status == MonzoLinkStatus.not_connected
+    assert connection.oauth_state_hash is not None
+    assert connection.oauth_state_hash not in minted.text
+    assert connection.monzo_user_id is None
+
+
+async def test_a_start_without_a_valid_token_is_refused_and_changes_nothing(
+    setup: Setup, payments_client: None
+) -> None:
+    async with _payments() as client:
+        bare = await client.get("/monzo/oauth/start")
+        assert bare.status_code == 403
+        assert "Start from The Coupon" in bare.text
+        async with setup.world.sessions() as db:
+            assert (await db.execute(select(MonzoConnection))).scalar_one_or_none() is None
+
+        token = await _mint_token(setup)
+        held = (await _connection(setup)).oauth_state_hash
+        for refused in ("not-the-token", token + "x", "a" * 300):
+            answer = await client.get("/monzo/oauth/start", params={"token": refused})
+            assert answer.status_code == 403
+            assert refused not in answer.text
+        assert (await _connection(setup)).oauth_state_hash == held
+
+        # The token works once, and a stray start after it leaves the owner's connect alone.
+        start = await client.get("/monzo/oauth/start", params={"token": token})
+        assert start.status_code == 302
+        state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+        assert (await client.get("/monzo/oauth/start", params={"token": token})).status_code == 403
+        assert (await client.get("/monzo/oauth/start")).status_code == 403
+        done = await client.get(
+            "/monzo/oauth/callback", params={"code": "good-code", "state": state}
+        )
+        assert done.status_code == 200
+        assert "approve in the Monzo app" in done.text
+    assert (await _connection(setup)).status == MonzoLinkStatus.awaiting_approval
+
+
+async def test_a_connect_token_lasts_ten_minutes_and_is_never_a_state(
+    setup: Setup, payments_client: None
+) -> None:
+    token = await _mint_token(setup)
+    # A token is hashed under its own label, so it cannot stand in for an OAuth state.
+    assert await setup.reader.finish_connect("good-code", token) == ConnectOutcome.bad_state
+    assert ("POST", "/oauth2/token") not in setup.fake.calls
+    expires = (await _connection(setup)).oauth_state_expires_at
+    assert expires is not None
+    setup.clock.at = expires + timedelta(seconds=1)
+    async with _payments() as client:
+        late = await client.get("/monzo/oauth/start", params={"token": token})
+    assert late.status_code == 403
+    assert await setup.reader.redeem_connect_token(token) is None
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        MonzoLinkStatus.not_connected,
+        MonzoLinkStatus.awaiting_approval,
+        MonzoLinkStatus.connected,
+        MonzoLinkStatus.needs_reconnect,
+    ],
+)
+async def test_another_monzo_account_is_refused_in_every_link_state(
+    setup: Setup, state: MonzoLinkStatus
+) -> None:
+    await _connect(setup)
+    async with setup.world.sessions() as db:
+        connection = (await db.execute(select(MonzoConnection))).scalar_one()
+        connection.status = state
+        connection.read_through = NOW + timedelta(minutes=3)
+        await db.commit()
+    before = await _connection(setup)
+
+    setup.fake.user_id = "user_00009Stranger"
+    token = await _mint_token(setup)
+    target = await setup.reader.redeem_connect_token(token)
+    assert target is not None
+    stranger_state = parse_qs(urlsplit(target).query)["state"][0]
+    assert await setup.reader.finish_connect("good-code", stranger_state) == (
+        ConnectOutcome.other_user
+    )
+    after = await _connection(setup)
+    assert (after.monzo_user_id, after.status) == (OWNER, state)
+    assert (after.counting_since, after.read_through, after.webhook_registered_at) == (
+        before.counting_since,
+        before.read_through,
+        before.webhook_registered_at,
+    )
+    assert after.access_token_encrypted == before.access_token_encrypted
+    assert after.refresh_token_encrypted == before.refresh_token_encrypted
+
+    # The owner's own reconnect is still accepted, and keeps what is counted.
+    setup.fake.user_id = OWNER
+    target = await setup.reader.redeem_connect_token(await _mint_token(setup))
+    assert target is not None
+    owner_state = parse_qs(urlsplit(target).query)["state"][0]
+    assert await setup.reader.finish_connect("good-code", owner_state) == (
+        ConnectOutcome.awaiting_approval
+    )
+    again = await _connection(setup)
+    assert (again.monzo_user_id, again.counting_since, again.read_through) == (
+        OWNER,
+        before.counting_since,
+        before.read_through,
+    )
+
+
+async def test_the_payments_screen_is_told_it_can_offer_a_connect(setup: Setup) -> None:
+    """The web deploys ahead of the API: it shows Connect only when this field says so."""
+    async with AsyncClient(transport=ASGITransport(app=api_app), base_url="http://test") as api:
+        overview = await api.get(
+            f"/api/v1/leagues/{setup.league.slug}/payments", headers=_auth(setup.admin)
+        )
+    assert overview.status_code == 200, overview.text
+    assert overview.json()["monzo_connect_link"] is True
+
+
+def test_the_link_counts_as_failing_exactly_when_the_admins_are_told() -> None:
+    """MN288-01 (b): the members' strip and the admins' push read one rule."""
+    created = NOW - timedelta(days=30)
+    read = NOW - timedelta(minutes=59)
+    stale = NOW - timedelta(hours=1)
+    assert link_failing(MonzoLinkStatus.needs_reconnect, read, created, NOW)
+    assert link_failing(MonzoLinkStatus.connected, stale, created, NOW)
+    assert not link_failing(MonzoLinkStatus.connected, read, created, NOW)
+    assert link_failing("connected", None, created, NOW)
+    assert not link_failing(MonzoLinkStatus.connected, None, NOW - timedelta(minutes=5), NOW)
+    assert not link_failing(MonzoLinkStatus.awaiting_approval, stale, created, NOW)
+    assert not link_failing(MonzoLinkStatus.not_connected, None, created, NOW)
+
+
 async def test_the_connect_pages_echo_nothing_from_the_request(setup: Setup) -> None:
     payments_app.app.dependency_overrides[payments_app.get_reader] = lambda: setup.reader
     try:
         async with AsyncClient(
             transport=ASGITransport(app=payments_app.app), base_url="http://test"
         ) as client:
-            start = await client.get("/monzo/oauth/start")
+            token = await _mint_token(setup)
+            start = await client.get("/monzo/oauth/start", params={"token": token})
             assert start.status_code == 302
             assert start.headers["location"].startswith("https://auth.monzo.com/?")
             refused = await client.get(
