@@ -22,7 +22,9 @@ sqlalchemy[asyncio]==2.0.31
 asyncpg==0.29.0
 alembic==1.13.2
 bcrypt==4.1.3
-pyjwt==2.13.0
+# Batch 292 raised this and the other flagged pins below to clear the published advisories the
+# December 2026 review found (OSV over every pin; see that review's security report).
+pyjwt==2.15.0
 # Pinned explicitly rather than left to fastapi's floor, so the advisory set this batch
 # closes is visible in the file that records it.
 starlette==1.6.0
@@ -33,7 +35,7 @@ python-dotenv==1.2.2
 # walks to prove Batch 43's UTC-offset guard still has a subject. Both are handled in
 # this batch rather than absorbed.
 pydantic==2.13.4
-pydantic-settings==2.13.0
+pydantic-settings==2.14.2
 httpx==0.27.0
 apscheduler==3.10.4
 tzlocal==5.2
@@ -49,7 +51,10 @@ slowapi==0.1.9
 # imaging library is what neutralises the payload behind it. Kept on the newest patched
 # line deliberately — this is the one dependency here whose whole job is parsing bytes
 # a stranger chose.
-pillow==12.3.0
+#
+# Batch 292 took the major step to 13.0.0 for the advisories fixed there. Its release notes
+# remove nothing this app calls (open, exif_transpose, convert, thumbnail, WebP save).
+pillow==13.0.0
 
 # An unpinned transitive of pywebpush. Raised from `<=46.0.3` in Batch 59, on the
 # instruction the old comment left behind: "if a CVE lands in the gap, raise this bound".
@@ -88,8 +93,19 @@ pillow==12.3.0
 # nor PKCS#7 either, so the disposition above stands.
 #
 # So 48.0.1 clears everything reachable. It is also the last version publishing a macOS
-# `universal2` wheel, which installs on Intel as well as Apple silicon; 49 and 50 publish
-# no macOS wheel at all and would need a Rust toolchain to build on the local gate. The
-# old comment said there was no Intel wheel above 46.0.3 — there is no *x86_64-tagged*
-# one, but universal2 carries an x86_64 slice and installs fine.
-cryptography==48.0.1
+# `universal2` wheel, which installs on Intel as well as Apple silicon; 49 and later publish
+# arm64-only macOS wheels, so the Intel Mac that runs the local gate would need a Rust
+# toolchain to build them.
+#
+# Batch 292 (December 2026 review) splits the pin by platform, so production stops carrying
+# the three advisories while the local gate still installs a wheel:
+#
+#   Linux and everything else — 50.0.2, the first release clearing all three. Production's
+#     image and GitHub CI both resolve this line, so CI runs the full suite against it.
+#   macOS — held at 48.0.1, only for the local gate. None of the three is reachable here.
+#
+# Read against the 49.0.0 and 50.0.0 changelogs: they remove the old key-type aliases and
+# change ChaCha20's counter handling. Neither is used by the app, pywebpush, py-vapid or
+# http-ece; Fernet and the EC/HKDF calls the push libraries make are unchanged.
+cryptography==50.0.2 ; sys_platform != 'darwin'
+cryptography==48.0.1 ; sys_platform == 'darwin'

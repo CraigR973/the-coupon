@@ -98,6 +98,38 @@ async def _override_db(db: AsyncMock) -> AsyncGenerator[None, None]:
         app.dependency_overrides.pop(get_db, None)
 
 
+class _AcceptingStorage(AvatarStorage):
+    """A configured backend that keeps what it is handed, for the checks behind it.
+
+    Since Batch 292 an upload with no backend is refused before its body is read, so a
+    test of the body checks needs a backend switched on for them to run at all.
+    """
+
+    enabled = True
+
+    def __init__(self) -> None:
+        self.stored: list[bytes] = []
+
+    async def put(self, *, player_id: str, data: bytes, media_type: str) -> str:
+        self.stored.append(data)
+        return "https://example.test/stored.webp"
+
+    async def delete(self, *, player_id: str) -> None:
+        return None
+
+
+@asynccontextmanager
+async def _storage_on(
+    storage: _AcceptingStorage | None = None,
+) -> AsyncGenerator[_AcceptingStorage, None]:
+    backend = storage or _AcceptingStorage()
+    app.dependency_overrides[avatar_storage] = lambda: backend
+    try:
+        yield backend
+    finally:
+        app.dependency_overrides.pop(avatar_storage, None)
+
+
 @pytest.fixture
 async def client() -> AsyncGenerator[AsyncClient, None]:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
@@ -146,7 +178,7 @@ async def test_a_disallowed_content_type_is_refused(client: AsyncClient) -> None
 async def test_bytes_that_contradict_the_declared_type_are_refused(client: AsyncClient) -> None:
     """A declared content-type is a claim; the leading bytes are the evidence."""
     user = _make_user()
-    async with _override_db(_stub_db(user)):
+    async with _override_db(_stub_db(user)), _storage_on():
         resp = await client.post(
             "/api/v1/auth/me/avatar",
             content=b"<?php echo 1; ?>" + b"\x00" * 32,
@@ -161,7 +193,7 @@ async def test_an_oversized_image_is_refused(client: AsyncClient) -> None:
 
     user = _make_user()
     oversized = PNG + b"\x00" * (settings.avatar_max_bytes + 1)
-    async with _override_db(_stub_db(user)):
+    async with _override_db(_stub_db(user)), _storage_on():
         resp = await client.post(
             "/api/v1/auth/me/avatar",
             content=oversized,
@@ -172,7 +204,7 @@ async def test_an_oversized_image_is_refused(client: AsyncClient) -> None:
 
 async def test_an_empty_body_is_refused(client: AsyncClient) -> None:
     user = _make_user()
-    async with _override_db(_stub_db(user)):
+    async with _override_db(_stub_db(user)), _storage_on():
         resp = await client.post(
             "/api/v1/auth/me/avatar",
             content=b"",
@@ -202,7 +234,7 @@ async def test_a_png_header_in_front_of_junk_is_refused(client: AsyncClient) -> 
     the 503 hid this; now it is a 400 and it is the decoder saying so.
     """
     user = _make_user()
-    async with _override_db(_stub_db(user)):
+    async with _override_db(_stub_db(user)), _storage_on():
         resp = await client.post(
             "/api/v1/auth/me/avatar",
             content=PNG + b"<?php echo 1; ?>",
@@ -210,6 +242,112 @@ async def test_a_png_header_in_front_of_junk_is_refused(client: AsyncClient) -> 
         )
     assert resp.status_code == 400
     assert resp.json()["detail"] == "That file could not be read as an image"
+
+
+async def test_with_no_backend_the_upload_is_refused_before_any_parsing(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No backend means nowhere to store, so the caller's bytes are never parsed.
+
+    The same 503 as before, but answered before the body is read: neither the magic-byte
+    check nor the decoder is handed anything.
+    """
+    import src.routers.auth as auth_router
+
+    reached: list[str] = []
+
+    def _sniff(data: bytes) -> str | None:
+        reached.append("sniff")
+        return "image/png"
+
+    def _decode(data: bytes) -> bytes:
+        reached.append("decode")
+        return data
+
+    monkeypatch.setattr(auth_router, "sniff_image_type", _sniff)
+    monkeypatch.setattr(auth_router, "reencode_avatar", _decode)
+
+    user = _make_user()
+    async with _override_db(_stub_db(user)):
+        resp = await client.post(
+            "/api/v1/auth/me/avatar",
+            content=_image(),
+            headers={**_auth(user), "Content-Type": "image/png"},
+        )
+
+    assert resp.status_code == 503
+    assert resp.json()["detail"] == "Profile pictures are not enabled yet"
+    assert reached == []
+
+
+async def test_with_no_backend_an_unreadable_payload_gets_the_same_refusal(
+    client: AsyncClient,
+) -> None:
+    """A payload the decoder would reject answers 503, not 400, while uploads are off.
+
+    The 400 can only come from parsing the bytes, so getting the 503 instead shows from the
+    outside that nothing parsed them.
+    """
+    user = _make_user()
+    async with _override_db(_stub_db(user)):
+        resp = await client.post(
+            "/api/v1/auth/me/avatar",
+            content=PNG + b"<?php echo 1; ?>",
+            headers={**_auth(user), "Content-Type": "image/png"},
+        )
+    assert resp.status_code == 503
+
+
+async def test_with_no_backend_an_oversized_body_is_not_read(client: AsyncClient) -> None:
+    """The size cap is enforced while reading, so a 503 here means no reading happened."""
+    from src.config import settings
+
+    user = _make_user()
+    oversized = PNG + b"\x00" * (settings.avatar_max_bytes + 1)
+    async with _override_db(_stub_db(user)):
+        resp = await client.post(
+            "/api/v1/auth/me/avatar",
+            content=oversized,
+            headers={**_auth(user), "Content-Type": "image/png"},
+        )
+    assert resp.status_code == 503
+
+
+async def test_a_disallowed_content_type_is_still_refused_first_with_no_backend(
+    client: AsyncClient,
+) -> None:
+    """The header allowlist reads no body, so it keeps its place ahead of the backend check."""
+    user = _make_user()
+    async with _override_db(_stub_db(user)):
+        resp = await client.post(
+            "/api/v1/auth/me/avatar",
+            content=b"GIF89a" + b"\x00" * 32,
+            headers={**_auth(user), "Content-Type": "image/gif"},
+        )
+    assert resp.status_code == 415
+
+
+async def test_with_a_backend_a_valid_image_is_decoded_and_stored_as_webp(
+    client: AsyncClient,
+) -> None:
+    """The early refusal is only for the unconfigured case: a configured backend still gets
+    a WebP written from decoded pixels, never the uploaded bytes."""
+    user = _make_user()
+    uploaded = _image("JPEG")
+    async with _storage_on() as storage:
+        async with _override_db(_stub_db(user)):
+            resp = await client.post(
+                "/api/v1/auth/me/avatar",
+                content=uploaded,
+                headers={**_auth(user), "Content-Type": "image/jpeg"},
+            )
+
+    assert resp.status_code == 200
+    assert resp.json()["avatar_url"] == "https://example.test/stored.webp"
+    assert len(storage.stored) == 1
+    assert storage.stored[0] != uploaded
+    with Image.open(io.BytesIO(storage.stored[0])) as image:
+        assert image.format == "WEBP"
 
 
 # ── The re-encoder ────────────────────────────────────────────────────────────

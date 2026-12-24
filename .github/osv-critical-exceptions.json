@@ -1,0 +1,17 @@
+{
+  "_comment": "Read by scripts/osv-critical-gate.py. Each entry excuses one critical advisory in one package until its date, and nothing after it. Batch 292 added the two below: both are in web build tooling that never ships to members, and Batch 297 bumps the web's npm packages, because apps/web/package.json is a protected file.",
+  "exceptions": [
+    {
+      "id": "GHSA-p4f5-76q4-ffq7",
+      "package": "vite",
+      "until": "2027-01-31",
+      "reason": "Dev-server flaw. Production serves the built static files from Vercel, and the only server the gate runs listens on 127.0.0.1. Bumped with the web's npm advisories (Batch 297)."
+    },
+    {
+      "id": "GHSA-ghv9-86vm-4v8m",
+      "package": "cross-spawn",
+      "until": "2027-01-31",
+      "reason": "Windows-only flaw in build tooling. The build and the gate run on macOS and Linux. Bumped with the web's npm advisories (Batch 297)."
+    }
+  ]
+}

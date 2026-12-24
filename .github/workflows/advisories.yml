@@ -1,0 +1,65 @@
+name: Advisories
+
+# Batch 292 (December 2026 review). OSV over the API's pinned lock and the pnpm lockfile,
+# on every push and weekly, failing on any critical advisory. The weekly run matters as much
+# as the push: advisories are published against pins that have not changed.
+#
+# Kept apart from ci.yml, which is a protected gate file. osv-scanner exits 1 on any
+# advisory at all, so it only writes the report here; scripts/osv-critical-gate.py decides,
+# with the time-limited exceptions in .github/osv-critical-exceptions.json.
+
+on:
+  push:
+    branches: ["**"]
+  schedule:
+    - cron: "17 6 * * 1" # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  osv:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OSV_SCANNER_VERSION: v2.8.1
+      # The release's published digest for osv-scanner_linux_amd64. A new version needs both
+      # lines changed together.
+      OSV_SCANNER_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install osv-scanner (pinned, checksum checked)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  $RUNNER_TEMP/osv-scanner" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          "$RUNNER_TEMP/osv-scanner" --version
+
+      - name: Scan the API pins and the pnpm lockfile
+        shell: bash
+        run: |
+          # GitHub's bash runs with -e, and the scanner's ordinary "found something" is exit
+          # 1, so -e is turned off here and the exit code judged by hand below.
+          set +e -uo pipefail
+          "$RUNNER_TEMP/osv-scanner" scan source --format=json \
+            --lockfile=apps/api/requirements.txt \
+            --lockfile=pnpm-lock.yaml \
+            >"$RUNNER_TEMP/osv.json"
+          code=$?
+          # 0: nothing found. 1: advisories found, judged by the next step. Anything else is
+          # the scanner itself failing, which must not pass as a clean result.
+          if [[ "$code" -ne 0 && "$code" -ne 1 ]]; then
+            echo "::error::osv-scanner exited $code"
+            exit "$code"
+          fi
+
+      - name: Fail on any critical advisory
+        shell: bash
+        run: |
+          python3 scripts/osv-critical-gate.py "$RUNNER_TEMP/osv.json" \
+            --exceptions .github/osv-critical-exceptions.json

@@ -954,17 +954,28 @@ async def upload_avatar(
     validation already has to read. ``fetch(url, {method: 'POST', body: file})`` sends
     exactly this shape.
 
-    Four gates, cheapest first: a content-type allowlist, a size cap enforced as the body
-    arrives, a magic-byte check that the bytes begin as the type they claim, and then
-    :func:`reencode_avatar`, which is the only one of the four that inspects the payload
-    rather than the header. What reaches storage is a WebP this process wrote from
-    decoded pixels — never the bytes that were uploaded.
+    Five gates, cheapest first: a content-type allowlist, a configured backend (Batch 292),
+    a size cap enforced as the body arrives, a magic-byte check that the bytes begin as the
+    type they claim, and then :func:`reencode_avatar`, which is the only one that inspects
+    the payload rather than the header. What reaches storage is a WebP this process wrote
+    from decoded pixels — never the bytes that were uploaded.
+
+    The backend check sits before the body is read. With no backend there is nowhere to
+    put a picture, so there is no reason to read, sniff or decode a caller's bytes only to
+    answer 503 afterwards; the answer is the same and the parsers are never reached.
     """
     declared = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
     if declared not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail=f"Avatar must be one of: {', '.join(sorted(ALLOWED_IMAGE_TYPES))}",
+        )
+
+    if not storage.enabled:
+        log.info("avatar upload refused — no storage backend", user_id=str(user.id))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Profile pictures are not enabled yet",
         )
 
     data = await _read_capped(request, settings.avatar_max_bytes)
