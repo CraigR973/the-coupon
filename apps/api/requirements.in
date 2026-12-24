@@ -93,19 +93,12 @@ pillow==13.0.0
 # nor PKCS#7 either, so the disposition above stands.
 #
 # So 48.0.1 clears everything reachable. It is also the last version publishing a macOS
-# `universal2` wheel, which installs on Intel as well as Apple silicon; 49 and later publish
-# arm64-only macOS wheels, so the Intel Mac that runs the local gate would need a Rust
-# toolchain to build them.
+# `universal2` wheel, which installs on Intel as well as Apple silicon; 49 and 50 publish
+# no macOS wheel at all and would need a Rust toolchain to build on the local gate. The
+# old comment said there was no Intel wheel above 46.0.3 — there is no *x86_64-tagged*
+# one, but universal2 carries an x86_64 slice and installs fine.
+cryptography==48.0.1
 #
-# Batch 292 (December 2026 review) splits the pin by platform, so production stops carrying
-# the three advisories while the local gate still installs a wheel:
-#
-#   Linux and everything else — 50.0.2, the first release clearing all three. Production's
-#     image and GitHub CI both resolve this line, so CI runs the full suite against it.
-#   macOS — held at 48.0.1, only for the local gate. None of the three is reachable here.
-#
-# Read against the 49.0.0 and 50.0.0 changelogs: they remove the old key-type aliases and
-# change ChaCha20's counter handling. Neither is used by the app, pywebpush, py-vapid or
-# http-ece; Fernet and the EC/HKDF calls the push libraries make are unchanged.
-cryptography==50.0.2 ; sys_platform != 'darwin'
-cryptography==48.0.1 ; sys_platform == 'darwin'
+# Batch 292 left this pin alone. Its row asked for 50.0.2, but the ceiling test in
+# tests/test_dependency_floors.py records the owner's macOS-wheel decision, and changing it
+# needs the owner's approval. None of the three advisories is critical or reachable here.

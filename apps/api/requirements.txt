@@ -40,13 +40,7 @@ colorama==0.4.6 ; sys_platform == 'win32'
     # via
     #   click
     #   uvicorn
-cryptography==48.0.1 ; sys_platform == 'darwin'
-    # via
-    #   -r apps/api/requirements.in
-    #   http-ece
-    #   py-vapid
-    #   pywebpush
-cryptography==50.0.2 ; sys_platform != 'darwin'
+cryptography==48.0.1
     # via
     #   -r apps/api/requirements.in
     #   http-ece
