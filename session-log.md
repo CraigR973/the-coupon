@@ -11428,6 +11428,9 @@ backend, 1,773 frontend, 1 seeded journey, zero skips, tree `6b739ad4`) · CI: h
 - Game reads carry `void_rule: true`; About and the reserve tile show the rule only when it is set. The
   late line ("A result is late. The organiser has been told.") is sent as `late: true` only when true.
 - The owner approved the three copy lines exactly as written at 2026-12-24T21:10:19Z ("Release tonight").
+- Released the same evening on the owner's "Release tonight": API 21:43:34 UTC and payments 21:45:22 UTC,
+  both on `6e84624`, drift in sync, RLS 42 of 42, 0 public grants; settled picks and final games hashed
+  identical before and after; all 12 pending legs were in the 26 Dec week, so nothing was voided.
 - **Close-out safety:** PASS — API+web; shipment scheduled by the owner at 2026-12-24T21:10:19Z; pre-push deployed-API drift in sync; /ship-prod owed immediately after push
 
 ### Follow-ups
