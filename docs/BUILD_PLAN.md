@@ -3549,7 +3549,7 @@ midweek, never in a Saturday 10:00-19:00 window.
 
 The repo is public, so committed text uses roles and counts only.
 
-- [ ] **Batch 292 — Bump the flagged dependencies and watch advisories in CI** — specified
+- [x] **Batch 292 — Bump the flagged dependencies and watch advisories in CI** ✅ 2026-12-24 — specified
   from `docs/review/2026-12-23/02-security-privacy.md`: SP286-01 (High, re-verified 24 Dec)
   and SEC-30.
 
@@ -3577,6 +3577,11 @@ The repo is public, so committed text uses roles and counts only.
 
   Scope boundary: the pins, the early refusal and the new workflow. **Opus 5.5 · high.
   API-carrying: Release A, `/ship-prod` by Wed 30 Dec on the owner's word.**
+
+  Outcome (24 Dec): 8 of the 9 pins bumped. cryptography stays at 48.0.1, because its ceiling
+  test records the owner's macOS-wheel decision (owner, 24 Dec: "Ship 8 of 9 today"); it moves
+  in Batch 297. The workflow failed on a planted critical on a scratch branch and passed on the
+  batch's pins, with two dev-tooling npm criticals excused until 31 Jan 2027.
 
 - [ ] **Batch 293 — Monzo: guard the reconnect, and say the lapse in words** — specified from
   `04-money-ledger.md` and `02-security-privacy.md`: MN288-01 (b, c), SP286-04, UX290-02 and
@@ -3687,7 +3692,12 @@ The repo is public, so committed text uses roles and counts only.
   - Add a note on reading ids before a rollback.
   - Redact the two members' names and three profile ids from the tree, and add a gate step that
     checks staged text against a gitignored name list.
-  - Bump the two npm advisories.
+  - Bump the two npm advisories, and the two dev-tooling npm criticals the Advisories workflow
+    excuses until 31 Jan 2027 (vite and cross-spawn); then drop their entries from
+    `.github/osv-critical-exceptions.json`.
+  - From 292: move cryptography to 50.0.2 with a platform split (48.0.1 kept on macOS for the
+    Intel gate's wheel). Replacing the ceiling test in `tests/test_dependency_floors.py` needs
+    the owner's exact-line approval of its 2 removed lines when this batch starts.
 
   Verification:
   - An approval commit's own CI run is green.

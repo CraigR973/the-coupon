@@ -11357,3 +11357,28 @@ CI: https://github.com/CraigR973/the-coupon/actions/runs/51449792937 PASS for `a
 - None: the switch stays `FANTASY_RESERVE_FROM=2027-01-09`; the first reserve week opens Sat 2 Jan 12:00.
 
 **Next:** no batch is open to build: 211 waits for late January (Monzo re-approval) and 230 stays deferred.
+
+## Batch 292 — Bump the flagged dependencies and watch advisories in CI
+**Commits:** `1e4bea6`, `c9194f9` · verified: `scripts/ci-local.sh` PASS on the second run (12 checks, 2,524
+backend, 1,773 frontend, 1 seeded journey, zero skips, tree `6b739ad4`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/51597927767 PASS for `c9194f952ddcf9afe2712a21547b64d7878c27ab`
+
+### Key facts for future sessions
+- 8 of the 9 flagged Python pins were bumped, plus one forced transitive. cryptography stays at 48.0.1:
+  every release from 49 ships arm64-only macOS wheels, and `test_dependency_floors.py` records the owner's
+  ceiling. The first gate failed on exactly that test with a platform split; the owner chose "Ship 8 of 9
+  today" and the split moves to Batch 297.
+- An upload route with no storage backend configured now answers 503 before it reads the body.
+- `.github/workflows/advisories.yml` runs a pinned, checksum-checked osv-scanner on every push and Mondays
+  06:17 UTC; `scripts/osv-critical-gate.py` fails on a critical (GitHub's label, else CVSS ≥ 9.0) unless
+  `.github/osv-critical-exceptions.json` excuses that id for that package and the date has not passed.
+  GitHub's bash runs with `-e`, so the scan step turns it off to read the scanner's exit code itself.
+- Proved on two scratch branches (deleted): the batch's pins pass with 2 excused dev-tooling npm criticals,
+  and a planted critical pin fails. Pushing them published the diff early; the orchestrator deleted the runs.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- Batch 297 (open in BUILD_PLAN) now carries cryptography's platform split and the two excused npm criticals,
+  whose exceptions expire on 31 Jan 2027.
+
+**Next:** Batch 293. Batch 292 shipped on 24 Dec (owner: "go with all 3"): API 14:03:38 UTC and payments
+14:05:10 UTC, both on `c9194f9`, drift in sync.
