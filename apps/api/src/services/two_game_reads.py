@@ -581,7 +581,13 @@ async def project_read_data(
     from src.services.two_game_member_weeks import member_pick
     from src.services.two_game_read_history import legacy_fee, weekly_forms
     from src.services.two_game_read_models import FantasyCard, GroupCard, LegacyRoundCard
-    from src.services.two_game_results import fantasy_outcome, group_outcome
+    from src.services.two_game_results import (
+        fantasy_outcome,
+        group_outcome,
+        late_flag,
+        pending_kickoffs,
+        result_late,
+    )
     from src.services.weekly_fees import Interval, project_loaded_fees
 
     if not data.leagues:
@@ -604,6 +610,8 @@ async def project_read_data(
         db, [parent for parent in data.parents.values() if parent.format == "legacy"]
     )
     names = {profile.id: public_name(profile.display_name) for _, profile in data.roster}
+    # Batch 294: the kick-offs a pending pick waits on, for "A result is late".
+    kickoffs = await pending_kickoffs(db, [*data.group, *data.fantasy])
     output = []
     for owner, league in data.leagues.items():
         own_games = [game for game in data.games if game.league_id == owner]
@@ -699,7 +707,9 @@ async def project_read_data(
                         ),
                         my_entry=addressed_entry(data, game, 0),
                         result=dict(
-                            status=group_outcome([pick.status for pick in group_picks]), final=final
+                            status=group_outcome([pick.status for pick in group_picks]),
+                            final=final,
+                            **late_flag(result_late(group_picks, kickoffs, data.now)),
                         ),
                     )
                 )
@@ -749,7 +759,12 @@ async def project_read_data(
                         reserve=addressed_entry(data, game, RESERVE_SLOT)
                         if reserve_open or holds_reserve
                         else None,
-                        result=dict(**own_result, final=final, provisional=not final),
+                        result=dict(
+                            **own_result,
+                            final=final,
+                            provisional=not final,
+                            **late_flag(result_late(fantasy_picks, kickoffs, data.now)),
+                        ),
                         members=summaries,
                         winner_ids=list(snapshot.payload.get("winner_ids", []))
                         if snapshot and final

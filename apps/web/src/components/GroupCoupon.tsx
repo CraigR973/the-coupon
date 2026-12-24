@@ -18,6 +18,7 @@ import {
 } from "../lib/groupCoupon";
 import { cn } from "../lib/utils";
 import type { PickStatus } from "../lib/types";
+import { ResultLateLine } from "./ResultLateLine";
 
 /** The member's own pick, already reduced to words by the page. */
 export interface GroupMyPick {
@@ -60,7 +61,7 @@ export function GroupStatusCard({
   clock: ReactNode;
   /** A one-line reason the cards cannot be used yet, when there is one. */
   status: string | null;
-  result: { status: string; final: boolean };
+  result: { status: string; final: boolean; late?: boolean };
   showResult: boolean;
   picked: number;
   members: number;
@@ -156,6 +157,9 @@ export function GroupStatusCard({
           {groupResultLabel(result.status)}
           {result.final ? " · Final" : " · Provisional"}
         </p>
+      )}
+      {result.late && (
+        <ResultLateLine className="mt-1 font-sans text-sm text-text-secondary" />
       )}
       <div className="mt-3 border-t border-border pt-3">
         {members > 0 && (

@@ -898,3 +898,35 @@ test("a reserve saves as the seventh pick, swaps with a starter before the lock 
     "Reserve · Came in for Next Home 1 v Away 1",
   );
 });
+
+test("a result four hours late says so on the Fantasy screen, at both widths and in both themes", async ({
+  page,
+  context,
+  request,
+}, info) => {
+  const s = await setup(request, context, page);
+  await warm(request);
+  await login(page, s);
+  await select(page, 1);
+  await choose(page, 1, 1);
+  await saved(page, 1);
+  const result = page.getByLabel("Fantasy weekly result");
+  const line = result.getByTestId("result-late");
+  // 2 h 10 min after the 15:00 kick-off the source still says "pending": not late yet.
+  await at(request, page, "2026-11-21T17:10:00Z");
+  await post(request, "settle", { statuses: { "local-0-0": "pending" } });
+  await refresh(page);
+  await expect(result).toContainText("Waiting for results");
+  await expect(line).toHaveCount(0);
+  // From 19:00 the admins have been pushed, and the member is told.
+  await at(request, page, "2026-11-21T19:00:00Z");
+  await refresh(page);
+  await expect(line).toHaveText("A result is late. The organiser has been told.");
+  await axeClean(page, "result-late-fantasy", info.project.name);
+  // Once the result is in, the line goes.
+  await at(request, page, "2026-11-21T19:10:00Z");
+  await post(request, "settle", { statuses: { "local-0-0": "finished" } });
+  await refresh(page);
+  await expect(slot(page, 1)).toContainText("Won · 22 points");
+  await expect(line).toHaveCount(0);
+});

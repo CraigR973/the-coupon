@@ -500,3 +500,27 @@ describe("the Saturday group on the old coupon layout", () => {
     done();
   });
 });
+
+describe("Batch 294: a late result on the Group screen", () => {
+  const lockedWith = (late: boolean) => (value: GroupGame): GroupGame => ({
+    ...value,
+    entry_state: "locked",
+    result: { status: "pending", final: false, ...(late ? { late } : {}) },
+  });
+
+  it("says a result is late once the API says so", async () => {
+    const { done } = harness({ 1: claimOf("alice", 1) }, { shape: lockedWith(true) });
+    const line = await within(await screen.findByRole("region", { name: "Group progress and result" })).findByTestId(
+      "result-late",
+    );
+    expect(line.textContent).toBe("A result is late. The organiser has been told.");
+    done();
+  });
+
+  it("says nothing while results are on time", async () => {
+    const { done } = harness({ 1: claimOf("alice", 1) }, { shape: lockedWith(false) });
+    await screen.findByRole("region", { name: "Group progress and result" });
+    expect(screen.queryByTestId("result-late")).toBeNull();
+    done();
+  });
+});

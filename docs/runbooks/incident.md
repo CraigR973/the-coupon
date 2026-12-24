@@ -41,3 +41,30 @@ whose reads are refused (`forbidden`).
 - **Reversing a double credit after a gap:** if cash was recorded for a member whose link
   payment then arrived, record a −£1 adjustment on that member for each such week, with
   a note naming the gap. The pot then matches the money actually received.
+
+## A called-off match: the Monday 00:00 void rule
+
+Owner rule (decision 3, 24 Dec 2026): "A match not played by the Monday 00:00 that ends its
+football week counts as void, and a reserve can come in for it. A late result for a match
+played in time still counts." The app applies it on its own (Batch 294); About and the
+reserve tile say it to members.
+
+- **+4 h after kick-off**, a match still without a result pushes the site admins "A result
+  is missing", and members see "A result is late. The organiser has been told." on Home and
+  on both games. Enter the score in Admin → Results if you know it.
+- **Monday 00:00 (London)**, each leg still pending on a match that was not played turns
+  void, any reserve comes in, the week can go final, and the admins are pushed "A match was
+  made void". "Not played" needs evidence: the match was moved to the Monday or later, or
+  the odds source's last read since kick-off says a void word or "not started". A match the
+  source says was played (live, or finished without a score) stays pending for you to
+  enter. A late Sunday match waits for its first result read.
+- **A late result** for a match voided only because the source still said "not started" is
+  read every 3 h for 7 days. If it comes, and the source says the match kicked off before
+  the Monday, the voided legs are re-scored as a correction, members are told, and the
+  admins are pushed "A late result came in". A result for a match moved past the Monday
+  stays void.
+- **Your word wins.** A result or correction you enter in Admin → Results, before or after
+  the Monday, stops the late-result reads for that match.
+- An unused reserve no longer holds the week open: once every starter has a result and
+  none is void, the week goes final without waiting for the reserve's own match.
+- If the Monday pass ever fails to run, void by hand from Admin → Results as before.

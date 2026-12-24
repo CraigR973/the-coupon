@@ -643,3 +643,104 @@ test("a failing Monzo link tells an unpaid member why, at both widths and in bot
   await expect(line).toHaveCount(0);
   await expect(strip).toContainText("£0.99 owed through this week");
 });
+
+test("a result four hours late says so on the Group and on Home, at both widths and in both themes", async ({
+  page,
+  context,
+  request,
+}, info) => {
+  const s = await seed(request);
+  await prepare(context, page, s.now, s.players);
+  await open(page, s);
+  await choose(page, 1);
+  await confirmed(page);
+  const card = page.getByLabel("Group progress and result");
+  const line = card.getByTestId("result-late");
+  // 2 h 10 min after the 15:00 kick-off the source still says "pending": not late yet.
+  await at(request, page, "2026-11-21T17:10:00Z");
+  expect(
+    (
+      await request.post(API + "/__two_game_e2e/settle", {
+        data: { statuses: { "local-0-0": "pending" } },
+      })
+    ).ok(),
+  ).toBe(true);
+  await refresh(page);
+  await expect(card).toBeVisible();
+  await expect(line).toHaveCount(0);
+  // From 19:00 the admins have been pushed, and the member is told.
+  await at(request, page, "2026-11-21T19:00:00Z");
+  await refresh(page);
+  await expect(line).toHaveText("A result is late. The organiser has been told.");
+  await page.addScriptTag({ path: AXE });
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((name) => {
+      document.documentElement.classList.remove("dark", "light");
+      document.documentElement.classList.add(name);
+    }, theme);
+    await expect(line).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    const violations = await page.evaluate(async () => {
+      const axe = (window as typeof window & { axe: typeof import("axe-core") })
+        .axe;
+      for (const animation of document.getAnimations()) animation.finish();
+      return (
+        await axe.run(document.documentElement, {
+          runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
+        })
+      ).violations.map((value) => ({
+        id: value.id,
+        targets: value.nodes.flatMap((node) => node.target),
+      }));
+    });
+    expect(violations, theme).toEqual([]);
+    await card.screenshot({
+      path: join(ART, `result-late-group-${info.project.name}-${theme}.png`),
+    });
+  }
+  await page.goto("/");
+  const home = page.getByTestId("two-game-home");
+  await expect(home.getByTestId("result-late")).toHaveText(
+    "A result is late. The organiser has been told.",
+  );
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((name) => {
+      document.documentElement.classList.remove("dark", "light");
+      document.documentElement.classList.add(name);
+    }, theme);
+    await page.addScriptTag({ path: AXE });
+    const violations = await page.evaluate(async () => {
+      const axe = (window as typeof window & { axe: typeof import("axe-core") })
+        .axe;
+      for (const animation of document.getAnimations()) animation.finish();
+      return (
+        await axe.run(document.documentElement, {
+          runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
+        })
+      ).violations.map((value) => ({
+        id: value.id,
+        targets: value.nodes.flatMap((node) => node.target),
+      }));
+    });
+    expect(violations, theme).toEqual([]);
+    await home.screenshot({
+      path: join(ART, `result-late-home-${info.project.name}-${theme}.png`),
+    });
+  }
+  // Once the result is in, the line goes.
+  await at(request, page, "2026-11-21T19:10:00Z");
+  expect(
+    (
+      await request.post(API + "/__two_game_e2e/settle", {
+        data: { statuses: { "local-0-0": "finished" } },
+      })
+    ).ok(),
+  ).toBe(true);
+  await page.reload();
+  await expect(home).toBeVisible();
+  await expect(home.getByTestId("result-late")).toHaveCount(0);
+});

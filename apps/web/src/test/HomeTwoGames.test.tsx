@@ -626,3 +626,38 @@ describe('Batch 262: Home’s game rows and Last result lines open their game', 
     expect(within(last).getAllByRole('link')).toHaveLength(3);
   });
 });
+
+// ── Batch 294: a result 4 h late says so ───────────────────────────────────────────────
+
+describe('Batch 294: Home says when a result is late', () => {
+  const locked = (late: boolean) => {
+    const games = hibsGames();
+    games.games = games.games.map((game) =>
+      game.week_id === THIS_WEEK.id
+        ? {
+            ...game,
+            entry_state: 'locked',
+            purpose: 'results',
+            locks_at: inHours(-6),
+            result: { final: false, provisional: true, weekly_points: 15, ...(late ? { late } : {}) },
+          }
+        : game,
+    );
+    return games;
+  };
+
+  it('shows the late line once the API says a result is late', async () => {
+    renderWithGames([locked(true)]);
+    const card = await screen.findByTestId('two-game-home');
+    expect(within(card).getByTestId('result-late').textContent).toBe(
+      'A result is late. The organiser has been told.',
+    );
+  });
+
+  it('says nothing while results are on time', async () => {
+    renderWithGames([locked(false)]);
+    const card = await screen.findByTestId('two-game-home');
+    expect(card.textContent).toContain('15 pts so far');
+    expect(within(card).queryByTestId('result-late')).toBeNull();
+  });
+});

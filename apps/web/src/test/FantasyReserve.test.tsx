@@ -502,3 +502,37 @@ describe("Fantasy reserve wording", () => {
     );
   });
 });
+
+describe("Batch 294: the void rule on the reserve tile", () => {
+  it("says before the lock when an unplayed match counts as called off", async () => {
+    fill([1, 2, 3, 4, 5, 6], null);
+    serve(() => game(true, { void_rule: true }));
+    mount();
+    const tile = await waitFor(() => reserveTile());
+    expect(within(tile).getByTestId("reserve-deadline").textContent).toBe(
+      "A match not played by Monday 00:00 counts as called off.",
+    );
+  });
+
+  it("keeps today's tile until the API says it applies the rule", async () => {
+    fill([1, 2, 3, 4, 5, 6], null);
+    serve(() => game());
+    mount();
+    const tile = await waitFor(() => reserveTile());
+    expect(tile).toHaveTextContent("Reserve · Comes in if a starter's match is called off");
+    expect(within(tile).queryByTestId("reserve-deadline")).toBeNull();
+  });
+
+  it("gives way to the reserve's outcome after the lock", async () => {
+    clock.locked = true;
+    fill(
+      [1, 2, 3, 4, 5, 6],
+      pick(7, 7, { result: "pending", covers_slot: null, reserve_state: "pending" } as Partial<GamePick>),
+    );
+    serve(() => game(true, { entry_state: "locked", void_rule: true }));
+    mount();
+    await waitFor(() => expect(within(reserveTile()).getByText("Home 7 to win")).toBeTruthy());
+    expect(within(reserveTile()).getByTestId("reserve-note")).toHaveTextContent("Waiting");
+    expect(within(reserveTile()).queryByTestId("reserve-deadline")).toBeNull();
+  });
+});

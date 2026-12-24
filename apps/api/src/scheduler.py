@@ -459,6 +459,20 @@ async def run_two_game_settlement() -> bool:
         )
         stats = await worker.run()
         try:
+            # Batch 294: the owner's void rule. Monday 00:00 voids a leg on a match nobody
+            # played, and a late result for a match played in time comes in as a correction.
+            from src.services.two_game_deadline import DeadlineWorker
+
+            deadline = DeadlineWorker(
+                AsyncSessionLocal, acquire_provider, source=identity.source, clock=_utc_now
+            )
+            voided = await deadline.void_unplayed()
+            corrected = await deadline.check_late_results()
+            if voided or corrected:
+                log.info("two-game deadline pass", voided=voided, corrected=corrected)
+        except Exception:
+            log.exception("two-game deadline pass failed")
+        try:
             # Batch 253: once per fixture, after the pass that kept it pending.
             from src.services.result_alerts import report_missing_results
 

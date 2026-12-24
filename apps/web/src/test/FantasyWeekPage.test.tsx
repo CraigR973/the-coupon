@@ -612,3 +612,41 @@ describe("known offline Fantasy choices", () => {
     }
   });
 });
+
+describe("Batch 294: a late result on the Fantasy screen", () => {
+  async function shows(late: boolean) {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const engine = new GameIntents("alice", { member: () => "alice" });
+    const current = game();
+    current.entry_state = "locked";
+    current.result = {
+      status: "pending",
+      points: 0,
+      provisional: true,
+      ...(late ? { late } : {}),
+    };
+    api.mockImplementation(async (path: string) =>
+      path === gamePath(target)
+        ? current
+        : entry(Number(path.split("/").at(-1)), 0),
+    );
+    mount(client, engine);
+    await screen.findByRole("group", { name: "Fantasy weekly result" });
+    const line = screen.queryByTestId("result-late");
+    client.clear();
+    engine.dispose();
+    return line;
+  }
+
+  it("says a result is late once the API says so", async () => {
+    expect((await shows(true))?.textContent).toBe(
+      "A result is late. The organiser has been told.",
+    );
+  });
+
+  it("says nothing while results are on time", async () => {
+    expect(await shows(false)).toBeNull();
+  });
+});

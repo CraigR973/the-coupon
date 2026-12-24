@@ -48,6 +48,9 @@ class GameCard(BaseModel):
     result_version: int
     archived: bool = False
     fee: WeekFee
+    #: Batch 294: this API applies the Monday 00:00 void rule. The web shows the rule's
+    #: wording only when a card says so, because the web goes live before the API ships.
+    void_rule: bool = True
 
 
 class GroupCard(GameCard):

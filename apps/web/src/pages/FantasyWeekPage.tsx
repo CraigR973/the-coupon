@@ -71,6 +71,7 @@ import {
 import { ShortlistSwitch, type FixtureView } from "../components/Shortlist";
 import { Sheet } from "../components/ui/sheet";
 import { Button } from "../components/ui/button";
+import { ResultLateLine } from "../components/ResultLateLine";
 
 function formatCountdown(p: CountdownParts): string {
   if (p.expired) return "now";
@@ -504,6 +505,9 @@ function FantasyWeek({ target }: { target: GameTarget }) {
   const status =
     game?.result.status ?? retained?.result.entry_result ?? "no_entry";
   const provisional = game?.result.provisional ?? retained?.result.provisional;
+  const late = !!(game?.result.late ?? retained?.result.late);
+  // Batch 294: state the void rule only once the API applies it (the web ships first).
+  const voidRule = !!(game?.void_rule ?? retained?.void_rule);
   const filledCount =
     game?.progress.filled_count ?? retained?.progress.slots_filled ?? 0;
   // Batch 284: retained history (the game read is gone) shows the reserve under the six.
@@ -544,6 +548,7 @@ function FantasyWeek({ target }: { target: GameTarget }) {
       reserve={view.slot === RESERVE_SLOT}
       swapAction={swapActionFor(view)}
       reserveNote={view.slot === RESERVE_SLOT ? reserveNote() : undefined}
+      voidRule={voidRule}
     />
   );
   const slots = () => (
@@ -777,6 +782,7 @@ function FantasyWeek({ target }: { target: GameTarget }) {
               <p className="font-sans text-lg font-semibold text-text-primary">
                 {points} weekly points · {provisional ? "Provisional" : "Final"}
               </p>
+              {late && <ResultLateLine />}
             </div>
             <div className="px-4 pb-4">
               {game ? (

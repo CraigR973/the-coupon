@@ -45,6 +45,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { cn } from '../lib/utils';
 import { useExpiry } from '@/hooks/useExpiry';
 import { Countdown } from '@/components/Countdown';
+import { ResultLateLine } from '@/components/ResultLateLine';
 
 const FAR_PAST = new Date(0).toISOString();
 
@@ -835,6 +836,7 @@ function TwoGameLeagueCard({ league, entry }: { league: LeagueGames; entry?: Per
             {stateLabel}
           </Badge>
           <WeekClock open={open} upcoming={upcoming} games={games} next={facts.next} />
+          {games.some((card) => card.result.late) && <ResultLateLine />}
         </div>
         {legacyInPlay ? (
           <ul className="space-y-3">

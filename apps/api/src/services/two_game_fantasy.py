@@ -58,7 +58,7 @@ from src.services.two_game_reserve import (
     reserve_available,
     reserve_state,
 )
-from src.services.two_game_results import fantasy_entry_status
+from src.services.two_game_results import fantasy_entry_status, game_result_late, late_flag
 from src.services.weekly_fees import EntryFeeRefused, WeekFee, materialize_entry_fees, project_fees
 
 
@@ -158,6 +158,8 @@ class FantasyGameView(BaseModel):
     fee: WeekFee
     #: Batch 283: whether this week takes a reserve; ``slots`` stays the six starters.
     reserve_available: bool = False
+    #: Batch 294: this API applies the Monday 00:00 void rule (see ``GameCard.void_rule``).
+    void_rule: bool = True
     #: The reserve slot (7), present whenever the week takes one or the member holds one.
     reserve: FantasyEntry | None = None
 
@@ -870,7 +872,10 @@ class FantasyEntries:
             legs = [pick.result for pick in mine]
             if held is not None and held.covers_slot is not None:
                 legs.append(held.result)
-            elif held is not None and held.result == "pending":
+            elif (
+                held is not None and held.result == "pending" and held.reserve_state != "not_needed"
+            ):
+                # Batch 294: a reserve that has settled out no longer keeps this pending.
                 legs.append("pending")
             return FantasyGameView(
                 **target.identity(),
@@ -893,6 +898,8 @@ class FantasyEntries:
                     provisional=(
                         target.game.finalized_at is None and target.game.status != "settled"
                     ),
+                    # Batch 294: a pick still waits on its result 4 h after kick-off.
+                    **late_flag(await game_result_late(db, target.game, self.now())),
                 ),
                 fee=fantasy_fee(
                     (

@@ -79,7 +79,7 @@ from src.services.odds_provider import (
     outcomes_from_score,
     split_event_name,
 )
-from src.services.provider_budget import ProviderBudget
+from src.services.provider_budget import ProviderBudget, naive_utc
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
 
@@ -1136,9 +1136,16 @@ def _settlement_for(payload: OAEvent) -> EventSettlement:
     """
     status = payload.status.strip()
     folded = status.casefold()
+    kickoff = naive_utc(payload.date) if payload.date is not None else None
 
     if is_void_status(status):
-        return EventSettlement(provider_event_id=payload.id, status=status, settled=True, void=True)
+        return EventSettlement(
+            provider_event_id=payload.id,
+            status=status,
+            settled=True,
+            void=True,
+            kickoff_utc=kickoff,
+        )
 
     if folded in _FINISHED_STATUSES and payload.scores is not None:
         return EventSettlement(
@@ -1147,6 +1154,7 @@ def _settlement_for(payload: OAEvent) -> EventSettlement:
             settled=True,
             settled_markets=[Market.MATCH_ODDS, Market.BOTH_TEAMS_TO_SCORE],
             outcomes=outcomes_from_score(*_score_after_90(payload, payload.scores)),
+            kickoff_utc=kickoff,
         )
 
     if folded and folded not in _FINISHED_STATUSES:
@@ -1155,7 +1163,9 @@ def _settlement_for(payload: OAEvent) -> EventSettlement:
         # Finished but no score yet — the scheduler's Sunday/Monday retries will catch it.
         log.warning("odds-api event finished without a score", event_id=payload.id)
 
-    return EventSettlement(provider_event_id=payload.id, status=status, settled=False)
+    return EventSettlement(
+        provider_event_id=payload.id, status=status, settled=False, kickoff_utc=kickoff
+    )
 
 
 def outcome_results(outcomes: Iterable[OutcomeResult]) -> dict[tuple[Market, Outcome], bool]:

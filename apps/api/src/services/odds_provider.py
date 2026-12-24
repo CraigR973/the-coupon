@@ -345,6 +345,10 @@ class EventSettlement(BaseModel):
     void: bool = False
     settled_markets: list[Market] = []
     outcomes: list[OutcomeResult] = []
+    #: Batch 294. When the provider says the match kicked off, if it says. A result read
+    #: after the Monday 00:00 void counts only for a match played before that deadline,
+    #: and this is how a match moved to a later day is told apart from one played on time.
+    kickoff_utc: datetime | None = None
 
 
 # ── Shared helpers ─────────────────────────────────────────────────────────────

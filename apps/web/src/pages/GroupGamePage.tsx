@@ -440,7 +440,7 @@ export function GroupGamePage() {
             phase={phase}
             clock={clock}
             status={status}
-            result={{ status: resultStatus, final }}
+            result={{ status: resultStatus, final, late: !!shown.result.late }}
             showResult={final || (locked && resultStatus !== "pending")}
             picked={picked}
             members={members}

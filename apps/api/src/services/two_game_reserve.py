@@ -69,6 +69,29 @@ def cover(reserve: FantasyPick, starters: Sequence[FantasyPick]) -> int | None:
     return void[0] if void else None
 
 
+def settled_out(reserve: FantasyPick, starters: Sequence[FantasyPick]) -> bool:
+    """Whether a reserve can no longer come in, before its own match has a result.
+
+    Batch 294 (SX289-06): once every starter is settled and none is void, nothing can
+    bring the reserve in, so it stops holding its member's week, and the league's, open.
+    A correction that later voids a starter brings it back into play.
+    """
+    return reserve.status == "pending" and all(
+        pick.status not in ("pending", "void") for pick in starters
+    )
+
+
+def holds_open(pick: FantasyPick, picks: Sequence[FantasyPick]) -> bool:
+    """Whether this pick keeps a Fantasy week from going final: any pending pick, except a
+    reserve that has settled out. ``picks`` holds the pick's own member's picks (or more)."""
+    if pick.status != "pending":
+        return False
+    if not is_reserve(pick):
+        return True
+    starters = [row for row in picks if row.player_id == pick.player_id and not is_reserve(row)]
+    return not settled_out(pick, starters)
+
+
 def apply_reserves(picks: Sequence[FantasyPick]) -> bool:
     """Set each reserve's ``covers_slot`` and effective points from its member's starters.
 
@@ -89,7 +112,10 @@ def apply_reserves(picks: Sequence[FantasyPick]) -> bool:
         if covers is not None:
             points = own_points(reserve)
         else:
-            points = None if reserve.status == "pending" else 0
+            # Batch 294: a reserve that has settled out scores 0 at once, as it will
+            # once its own match is played, so its later result changes nothing.
+            pending = reserve.status == "pending" and not settled_out(reserve, starters)
+            points = None if pending else 0
         if (reserve.covers_slot, reserve.points_awarded) != (covers, points):
             reserve.covers_slot, reserve.points_awarded = covers, points
             changed = True
@@ -103,7 +129,7 @@ def reserve_state(reserve: FantasyPick, starters: Sequence[FantasyPick]) -> Rese
     if reserve.status == "void":
         return "not_needed"
     if reserve.status == "pending":
-        return "pending"
+        return "not_needed" if settled_out(reserve, starters) else "pending"
     if any(pick.status == "pending" for pick in starters):
         # A starter still to settle could yet be void and bring the reserve in.
         return "pending"

@@ -5,16 +5,82 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from collections.abc import Sequence
-from datetime import datetime
+from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.fixture import Fixture
 from src.models.gameweek import Gameweek, GameweekStatus
 from src.models.two_game import FantasyPick, GroupPick, ProviderSnapshot, TwoGame, TwoGameEvent
-from src.services.two_game_reserve import apply_reserves, counts, is_reserve, reserve_state
+from src.services.two_game_reserve import (
+    apply_reserves,
+    counts,
+    holds_open,
+    is_reserve,
+    reserve_state,
+)
+
+#: Batch 294 (UX290-01). When members are told a result is late: the moment the site
+#: admins get their "A result is missing" push (``SLOW_RESULT_AFTER`` in settlement), so
+#: "The organiser has been told" is true when it shows.
+RESULT_LATE_AFTER = timedelta(hours=4)
+
+
+def result_late(
+    picks: Sequence[GroupPick | FantasyPick],
+    kickoffs: Mapping[uuid.UUID, datetime],
+    now: datetime,
+) -> bool:
+    """Whether a game is waiting on a result 4 h or more past its match's kick-off.
+
+    ``picks`` are one game's picks, every member's. A reserve that has settled out is not
+    waited on, so it never makes a week look late.
+    """
+    fantasy = [pick for pick in picks if isinstance(pick, FantasyPick)]
+    for pick in picks:
+        waiting = (
+            holds_open(pick, fantasy) if isinstance(pick, FantasyPick) else pick.status == "pending"
+        )
+        kickoff = kickoffs.get(pick.fixture_id)
+        if waiting and kickoff is not None and now >= kickoff + RESULT_LATE_AFTER:
+            return True
+    return False
+
+
+def late_flag(late: bool) -> dict[str, bool]:
+    """``{"late": True}`` for a late game, else nothing, so an on-time result reads exactly
+    as it did before Batch 294."""
+    return {"late": True} if late else {}
+
+
+async def pending_kickoffs(
+    db: AsyncSession, picks: Sequence[GroupPick | FantasyPick]
+) -> dict[uuid.UUID, datetime]:
+    """The kick-off of each match a pending pick waits on, for :func:`result_late`."""
+    wanted = {pick.fixture_id for pick in picks if pick.status == "pending"}
+    if not wanted:
+        return {}
+    return {
+        fixture_id: kickoff
+        for fixture_id, kickoff in await db.execute(
+            select(Fixture.id, Fixture.kickoff_utc).where(Fixture.id.in_(wanted))
+        )
+    }
+
+
+async def game_result_late(db: AsyncSession, game: TwoGame, now: datetime) -> bool:
+    """:func:`result_late` for one stored game, read on its own."""
+    if now < game.locks_at:
+        return False
+    picks: list[GroupPick | FantasyPick]
+    if game.kind == "group":
+        picks = list(await db.scalars(select(GroupPick).where(GroupPick.game_id == game.id)))
+    else:
+        picks = list(await db.scalars(select(FantasyPick).where(FantasyPick.game_id == game.id)))
+    return result_late(picks, await pending_kickoffs(db, picks), now)
 
 
 def group_outcome(statuses: Sequence[str]) -> str:
@@ -45,13 +111,14 @@ def fantasy_outcome(picks: Sequence[FantasyPick]) -> dict[str, Any]:
     A member with no reserve gets exactly the keys and values they always had, so a
     stored result's signature does not change and no finished week is re-announced. A
     reserve adds a ``reserve`` entry; it counts as a leg only once it came in, and the
-    week stays pending while the reserve's own match is.
+    week stays pending while the reserve's own match is, unless the reserve has settled
+    out (Batch 294): every starter settled and none void.
     """
     reserve = next((pick for pick in picks if is_reserve(pick)), None)
     starters = [pick for pick in picks if not is_reserve(pick)]
     legs = [pick for pick in picks if counts(pick)]
     statuses = [pick.status for pick in legs]
-    waiting = reserve is not None and reserve.status == "pending"
+    waiting = reserve is not None and holds_open(reserve, picks)
     result = fantasy_entry_status(statuses + (["pending"] if waiting else []))
     outcome: dict[str, Any] = dict(
         entered=bool(starters) or reserve is not None and reserve.covers_slot is not None,
@@ -79,6 +146,37 @@ def weekly_winner_ids(members: Sequence[dict[str, Any]]) -> list[str]:
         return []
     highest = max(member["weekly_points"] for member in eligible)
     return sorted(member["player_id"] for member in eligible if member["weekly_points"] == highest)
+
+
+def signed_view(semantic: dict[str, Any]) -> dict[str, Any]:
+    """What a game's result signature covers. Batch 294.
+
+    A reserve that is not needed changes nothing for anybody, so its own match settling
+    later, or being voided at the deadline, must not re-announce a final week as
+    corrected. Its status is signed as ``not_needed`` whatever its own result; every other
+    value, and every week without such a reserve, is signed exactly as before.
+    """
+    unused = {
+        member["player_id"]
+        for member in semantic.get("members", [])
+        if member.get("reserve", {}).get("state") == "not_needed"
+    }
+    if not unused:
+        return semantic
+    view = dict(semantic)
+    view["members"] = [
+        {**member, "reserve": {**member["reserve"], "result": "not_needed"}}
+        if member["player_id"] in unused
+        else member
+        for member in semantic["members"]
+    ]
+    view["legs"] = [
+        {**leg, "status": "not_needed"}
+        if "covers_slot" in leg and leg["covers_slot"] is None and leg["player_id"] in unused
+        else leg
+        for leg in semantic["legs"]
+    ]
+    return view
 
 
 async def recompute_game(db: AsyncSession, game_id: uuid.UUID, now: datetime) -> bool:
@@ -127,7 +225,8 @@ async def recompute_game(db: AsyncSession, game_id: uuid.UUID, now: datetime) ->
             )
             for owner in owners
         ]
-        pending = any(pick.status == "pending" for pick in fantasy)
+        # Batch 294: a reserve that has settled out no longer holds the week open.
+        pending = any(holds_open(pick, fantasy) for pick in fantasy)
         # An unused reserve is not a leg; with no reserve this is every pick, as before.
         legs = [pick for pick in fantasy if counts(pick)]
         state = (
@@ -161,7 +260,7 @@ async def recompute_game(db: AsyncSession, game_id: uuid.UUID, now: datetime) ->
         payload["winner_ids"] = weekly_winner_ids(payload["members"]) if final else []
     semantic = dict(**payload, final=final)
     signature = hashlib.sha256(
-        json.dumps(semantic, sort_keys=True, separators=(",", ":")).encode()
+        json.dumps(signed_view(semantic), sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
     key = f"game-result:v1:{game.id}"
     previous = await db.get(ProviderSnapshot, key, populate_existing=True)

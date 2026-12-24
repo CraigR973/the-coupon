@@ -3,7 +3,12 @@ import { ArrowUpDown, ChevronUp, Plus, Ticket, X } from "lucide-react";
 import { useGameIntents } from "../hooks/useGameIntents";
 import { fantasyResultLabel, fantasyRunner } from "../lib/fantasy";
 import { fantasyPoints, type SlotView } from "../lib/fantasySlip";
-import { RESERVE_HINT, RESERVE_SLOT, slipCount } from "../lib/fantasyReserve";
+import {
+  RESERVE_DEADLINE,
+  RESERVE_HINT,
+  RESERVE_SLOT,
+  slipCount,
+} from "../lib/fantasyReserve";
 import { formatInstant } from "../lib/time";
 import { formatOdds } from "../lib/coupon";
 import { cn } from "../lib/utils";
@@ -48,6 +53,7 @@ export function FantasySlotCard({
   reserve = false,
   swapAction,
   reserveNote,
+  voidRule = false,
 }: {
   target: GameTarget;
   view: SlotView;
@@ -65,6 +71,8 @@ export function FantasySlotCard({
   swapAction?: ReserveSwapAction | null;
   /** Batch 284: after the lock, the reserve's "Came in for …", "Not needed" or "Waiting". */
   reserveNote?: string | null;
+  /** Batch 294: the API applies the void rule, so the tile may state its deadline. */
+  voidRule?: boolean;
 }) {
   const { engine } = useGameIntents();
   const { slot, pick, intent, movedPrice, ready } = view;
@@ -111,6 +119,11 @@ export function FantasySlotCard({
         <p className="font-sans text-xs text-text-secondary">
           <span className="eyebrow text-text-primary">Reserve</span>
           <span data-testid="reserve-note"> · {reserveNote ?? RESERVE_HINT}</span>
+        </p>
+      )}
+      {reserve && voidRule && !reserveNote && (
+        <p className="font-sans text-xs text-text-muted" data-testid="reserve-deadline">
+          {RESERVE_DEADLINE}
         </p>
       )}
       {pick ? (

@@ -30,6 +30,22 @@ function NinetyMinuteRule() {
   );
 }
 
+/**
+ * Batch 294: the owner's void rule (decision 3, 24 Dec 2026), applied by the app at Monday
+ * 00:00. The reserve clause shows only once a week takes a reserve, like the reserve rules.
+ */
+function VoidDeadlineRule({ reserve }: { reserve: boolean }) {
+  return (
+    <li>
+      <strong className="text-text-primary">
+        A match not played by the Monday 00:00 that ends its week counts as void
+      </strong>
+      {reserve ? ', and a reserve can come in for it.' : '.'} A late result for a match played in
+      time still counts.
+    </li>
+  );
+}
+
 /** The one-pick format: today's five rules, unchanged, and the 90-minute rule. */
 function OnePickRules() {
   return (
@@ -90,7 +106,13 @@ function ReserveRules() {
   );
 }
 
-function TwoGameRules({ reserve = false }: { reserve?: boolean }) {
+function TwoGameRules({
+  reserve = false,
+  voidRule = false,
+}: {
+  reserve?: boolean;
+  voidRule?: boolean;
+}) {
   return (
     <>
       <Section title="Two games a week">
@@ -148,6 +170,7 @@ function TwoGameRules({ reserve = false }: { reserve?: boolean }) {
       <Section title="Every match">
         <ul className="space-y-2 text-sm font-sans leading-snug text-text-secondary">
           <NinetyMinuteRule />
+          {voidRule && <VoidDeadlineRule reserve={reserve} />}
         </ul>
       </Section>
     </>
@@ -167,6 +190,9 @@ export function AboutPage() {
     leagues.some((league) =>
       league.games.some((game) => game.game_kind === "fantasy" && game.reserve_available),
     );
+  // Batch 294: the void rule shows only once the API says it applies it; the web goes live
+  // before the API ships, and must not promise a rule nothing applies yet.
+  const voidRule = twoGame && leagues.some((league) => league.games.some((game) => game.void_rule));
   const waiting = !!player && isPending;
 
   return (
@@ -177,7 +203,7 @@ export function AboutPage() {
         <Skeleton className="h-48 w-full" aria-label="Loading the rules" />
       ) : twoGame ? (
         <>
-          <TwoGameRules reserve={reserve} />
+          <TwoGameRules reserve={reserve} voidRule={voidRule} />
           {alsoOnePick && (
             <Section title="Your other leagues">
               <OnePickRules />

@@ -96,6 +96,8 @@ export interface GameCard extends GameTarget {
     entry_result?: string;
     final: boolean;
     provisional?: boolean;
+    /** Batch 294: a pick has waited 4 h past kick-off for its result. Sent only when true. */
+    late?: boolean;
     weekly_points?: number;
     /** Fantasy: how many of the member's picks won, of `slots_filled` (Batch 239 reads it). */
     won?: number;
@@ -107,6 +109,8 @@ export interface GameCard extends GameTarget {
   slots?: GameEntry[];
   /** Batch 283: whether this Fantasy week takes a reserve, and the caller's slot 7. */
   reserve_available?: boolean;
+  /** Batch 294: the API applies the Monday 00:00 void rule. Absent from an older API. */
+  void_rule?: boolean;
   reserve?: GameEntry | null;
 }
 interface GameCardMember {
@@ -275,7 +279,8 @@ export interface GroupGame extends GameTarget {
   progress: { picked_count: number; member_count: number; all_picked: boolean };
   /** Batch 234: the members still to pick, named, on the progress count's audience. */
   still_to_pick?: { player_id: string; display_name: string }[];
-  result: { status: string; final: boolean };
+  /** Batch 294: `late` is sent, as true, only once a pick waits 4 h past kick-off. */
+  result: { status: string; final: boolean; late?: boolean };
   fee: WeekFee;
 }
 export const gamePath = (target: GameTarget) =>
@@ -323,10 +328,13 @@ export interface FantasyGame extends GameTarget {
   fixtures: FantasyFixture[];
   slots: GameEntry[];
   progress: { filled_count: number; slot_count: number; partial: boolean };
-  result: { status: string; points: number; provisional: boolean };
+  /** Batch 294: `late` is sent, as true, only once a pick waits 4 h past kick-off. */
+  result: { status: string; points: number; provisional: boolean; late?: boolean };
   fee: WeekFee;
   /** Batch 283: whether this week takes a reserve; `slots` stays the six starters. */
   reserve_available?: boolean;
+  /** Batch 294: the API applies the Monday 00:00 void rule. Absent from an older API. */
+  void_rule?: boolean;
   /** The reserve slot (7), when the week takes one. */
   reserve?: GameEntry | null;
 }

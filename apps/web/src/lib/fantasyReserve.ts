@@ -16,6 +16,9 @@ export const RESERVE_SLOT = 7;
 /** What a tile says before the lock. */
 export const RESERVE_HINT = "Comes in if a starter's match is called off";
 
+/** Batch 294: the owner's void rule, under the hint, so "called off" has a deadline. */
+export const RESERVE_DEADLINE = "A match not played by Monday 00:00 counts as called off.";
+
 /** The picks count the bar and the card show: "4 of 6", or "4 of 6 + reserve". */
 export function slipCount(starters: number, hasReserve: boolean): string {
   return hasReserve ? `${starters} of 6 + reserve` : `${starters} of 6`;

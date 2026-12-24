@@ -47,7 +47,7 @@ from src.services.two_game_entry import (
     resolve_target,
     selection,
 )
-from src.services.two_game_results import group_outcome
+from src.services.two_game_results import game_result_late, group_outcome, late_flag
 from src.services.two_game_storage import london_utc
 from src.services.weekly_fees import (
     EntryFeeRefused,
@@ -609,6 +609,8 @@ class GroupEntries:
                     ),
                     "final": target.game.finalized_at is not None
                     or target.game.status == "settled",
+                    # Batch 294: a pick still waits on its result 4 h after kick-off.
+                    **late_flag(await game_result_late(db, target.game, now)),
                 },
                 fee=(
                     await project_fees(db, target.league, player_id, target.week.starts_on, now)

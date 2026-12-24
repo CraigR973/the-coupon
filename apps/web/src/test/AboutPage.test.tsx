@@ -135,3 +135,47 @@ describe('the Fantasy reserve rules (Batch 284)', () => {
     expect(screen.queryByText(/reserve/i)).toBeNull();
   });
 });
+
+describe('the void rule (Batch 294)', () => {
+  const RULE = /a match not played by the monday 00:00 that ends its week counts as void/i;
+
+  it('states the owner’s rule for every match, with the reserve once a week takes one', async () => {
+    games({
+      ...league('2-1-hibs', true),
+      games: [{ game_kind: 'fantasy', reserve_available: true, void_rule: true }] as never[],
+    });
+    renderAbout();
+
+    const rule = (await screen.findByText(RULE)).closest('li');
+    expect(rule?.textContent).toBe(
+      'A match not played by the Monday 00:00 that ends its week counts as void, and a reserve ' +
+        'can come in for it. A late result for a match played in time still counts.',
+    );
+  });
+
+  it('leaves the reserve out of the rule before the first reserve week', async () => {
+    games({
+      ...league('2-1-hibs', true),
+      games: [{ game_kind: 'fantasy', reserve_available: false, void_rule: true }] as never[],
+    });
+    renderAbout();
+
+    const rule = (await screen.findByText(RULE)).closest('li');
+    expect(rule?.textContent).toBe(
+      'A match not played by the Monday 00:00 that ends its week counts as void. A late result ' +
+        'for a match played in time still counts.',
+    );
+  });
+
+  it('says nothing of the rule until the API says it applies it', async () => {
+    games({
+      ...league('2-1-hibs', true),
+      games: [{ game_kind: 'fantasy', reserve_available: true }] as never[],
+    });
+    renderAbout();
+
+    expect(await screen.findByRole('heading', { name: 'Every match' })).toBeTruthy();
+    expect(screen.getByText(NINETY)).toBeTruthy();
+    expect(screen.queryByText(RULE)).toBeNull();
+  });
+});
