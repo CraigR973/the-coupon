@@ -3583,7 +3583,7 @@ The repo is public, so committed text uses roles and counts only.
   in Batch 297. The workflow failed on a planted critical on a scratch branch and passed on the
   batch's pins, with two dev-tooling npm criticals excused until 31 Jan 2027.
 
-- [ ] **Batch 293 — Monzo: guard the reconnect, and say the lapse in words** — specified from
+- [x] **Batch 293 — Monzo: guard the reconnect, and say the lapse in words** ✅ 2026-12-24 — specified from
   `04-money-ledger.md` and `02-security-privacy.md`: MN288-01 (b, c), SP286-04, UX290-02 and
   CR285-02 (Med-High). Monzo's approval lapses Thu 14 Jan at 21:32 UTC, and the owner
   re-approves between Sun 10 and Wed 13 Jan.
@@ -3606,6 +3606,11 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: the connect flow, the two copy lines and the re-check tests. No migration is
   expected (check at batch-start). A changed pinned copy line needs exact-line approval.
   **Opus 5.5 · high. Carries both services: Release B, `/ship-prod` for both, live by Thu 7 Jan.**
+
+  Outcome (24 Dec): live on both services the same evening, on the owner's "Tonight". The owner
+  pin uses the Monzo user id already stored, so no new variable. Admin → Payments shows a
+  "Connect Monzo" button only while the API reports it can mint a link; the owner re-approves
+  with it between 10 and 13 Jan. No migration.
 
 - [ ] **Batch 294 — Called-off matches: a written void rule the app applies** — specified from
   `05-settlement-data.md` and `06-ux-scorecard.md`: SX289-01, UX290-01 and SX289-06 (Med).

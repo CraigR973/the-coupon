@@ -11382,3 +11382,32 @@ backend, 1,773 frontend, 1 seeded journey, zero skips, tree `6b739ad4`) · CI: h
 
 **Next:** Batch 293. Batch 292 shipped on 24 Dec (owner: "go with all 3"): API 14:03:38 UTC and payments
 14:05:10 UTC, both on `c9194f9`, drift in sync.
+
+## Batch 293 — Monzo: guard the reconnect, and say the lapse in words
+**Commits:** `e138062` · verified: `scripts/ci-local.sh` PASS on the first run (12 checks, 2,536 backend,
+1,782 frontend, 1 seeded journey, zero skips, tree `e639d935`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/51628426490 PASS for `e138062a85ef234f643c9bf869e77e32c651330b`
+
+### Key facts for future sessions
+- The owner pin uses the Monzo user id already stored on the connection row, so no new variable: a grant
+  for any other Monzo user is refused in every link state, and `counting_since` resets only on a first link.
+- A connect starts only from a ten-minute, one-time token that a site admin mints with
+  `POST /api/v1/admin/monzo/connect-link` (10 an hour per admin). It sits in the row's single state slot
+  under a hash labelled apart from the OAuth state, so one can never pass for the other. A start without a
+  valid token answers 403 and changes nothing. The mint writes only the token columns; no audit row,
+  because a new action type would need a migration.
+- "Link failing" is one rule for the admin push and the member flag: `needs_reconnect`, or `connected` with
+  no read for an hour. Both games' week fee carries `payments_delayed`, and the pay strip shows its line only
+  while the member still owes.
+- `GET /payments` carries `monzo_connect_link: true`; the web shows "Connect Monzo" only when it is set.
+- One existing test line changed: the connect-pages test now mints a token and sends it with the start.
+  No assert or test was removed.
+- `scripts/verify-two-game-web.py` expects 34 browser tests now; `ci-local.sh` does not run it.
+- Released the same evening on the owner's "Tonight" (scheduled 16:21:32 UTC): API 16:53:34 UTC, payments
+  16:55:17 UTC, both on `e138062`, drift in sync, RLS 42 of 42, 0 public grants, Monzo still connected.
+- **Close-out safety:** PASS — API+web; shipment scheduled by the owner at 2026-12-24T16:21:32Z; pre-push deployed-API drift in sync; /ship-prod owed immediately after push
+
+### Follow-ups
+- None in code. The owner re-approves Monzo between Sun 10 and Wed 13 Jan with Admin → Payments →
+  "Connect Monzo again" (the approval lapses Thu 14 Jan, 21:32 UTC).
+
+**Next:** Batch 294 (needs its own release word).
