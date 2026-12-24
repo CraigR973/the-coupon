@@ -33,6 +33,11 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 294 is closed out** (24 Dec, `20bbb42`, API and web; the push deployed the web; `/ship-prod`
+  scheduled by the owner for tonight, 24 Dec, at 21:10:19 UTC). A leg on a match not played by the
+  Monday 00:00 that ends its week is made void (a reserve can come in) and the admins are pushed; a late
+  result for a match played in time corrects it; Home and both games say when a result is 4 h late.
+  About and the reserve tile state the rule only once the API reports `void_rule`.
 - **Batch 293 is live** (24 Dec, `e138062`, API and web; API 16:53:34 UTC and payments 16:55:17 UTC, on
   the owner's "Tonight"; both `/health` report `e138062`, drift in sync, RLS 42 of 42, 0 public grants,
   Monzo still connected). A Monzo connect starts only from a ten-minute link minted by a site admin;

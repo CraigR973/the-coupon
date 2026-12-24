@@ -3612,7 +3612,7 @@ The repo is public, so committed text uses roles and counts only.
   "Connect Monzo" button only while the API reports it can mint a link; the owner re-approves
   with it between 10 and 13 Jan. No migration.
 
-- [ ] **Batch 294 — Called-off matches: a written void rule the app applies** — specified from
+- [x] **Batch 294 — Called-off matches: a written void rule the app applies** ✅ 2026-12-24 — specified from
   `05-settlement-data.md` and `06-ux-scorecard.md`: SX289-01, UX290-01 and SX289-06 (Med).
 
   Owner rule (decision 3, 2026-12-24): "A match not played by the Monday 00:00 that ends its

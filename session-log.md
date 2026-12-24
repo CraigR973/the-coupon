@@ -11411,3 +11411,26 @@ backend, 1,773 frontend, 1 seeded journey, zero skips, tree `6b739ad4`) · CI: h
   "Connect Monzo again" (the approval lapses Thu 14 Jan, 21:32 UTC).
 
 **Next:** Batch 294 (needs its own release word).
+
+## Batch 294 — Called-off matches: a written void rule the app applies
+**Commits:** `20bbb42` · verified: `scripts/ci-local.sh` PASS on the first run (12 checks, 2,570 backend,
+1,795 frontend, 1 seeded journey, zero skips, tree `68e47090`); `scripts/verify-two-game-web.py` PASS 38 · CI: https://github.com/CraigR973/the-coupon/actions/runs/51667698626 PASS for `20bbb425ce23032b2c4374c10d439aad959fd345`
+
+### Key facts for future sessions
+- The void runs inside the every-minute two-game settlement job, not as a cron of its own: from Monday
+  00:00 London it voids a pending leg in a locked game only on evidence (the match moved past the
+  deadline, or the latest read after kick-off + 125 min says void or not started). No read yet means wait.
+- Each voided match keeps a `deadline-void:v1:<fixture>` provider snapshot. A "not started" void is
+  re-read every 3 h for 7 days, at most 3 reads a pass; a result for a match played before the deadline
+  corrects it. The owner's own correction (a newer generation) always wins.
+- An unused reserve stops holding the week once every starter is settled and none is void; the signed
+  result records it as "not_needed", so its own later result does not re-announce the week.
+- Game reads carry `void_rule: true`; About and the reserve tile show the rule only when it is set. The
+  late line ("A result is late. The organiser has been told.") is sent as `late: true` only when true.
+- The owner approved the three copy lines exactly as written at 2026-12-24T21:10:19Z ("Release tonight").
+- **Close-out safety:** PASS — API+web; shipment scheduled by the owner at 2026-12-24T21:10:19Z; pre-push deployed-API drift in sync; /ship-prod owed immediately after push
+
+### Follow-ups
+- None in code. Mon 28 Dec 00:00 London is the rule's first live deadline (the 26 Dec week).
+
+**Next:** Batch 295.
