@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, History, Home } from "lucide-react";
 import { useGameNavigation } from "../hooks/useGameIntents";
 import { switchTarget, weekStep, type WeekRelation } from "../lib/gameSwitch";
 import type { GameCard, GameKind, GameTarget } from "../lib/twoGameTypes";
-import { formatCalendarDate, formatInstant } from "../lib/time";
+import { formatCalendarDate, formatInstant, parseInstant } from "../lib/time";
 import { cn } from "../lib/utils";
 import { Sheet } from "./ui/sheet";
 
@@ -28,6 +28,9 @@ function standing(card: GameCard | undefined): string {
   if (card.purpose === "results") return card.result.final ? "Final" : "Results";
   if (card.entry_state === "suspended") return "Suspended";
   if (card.entry_state === "cancelled") return "Cancelled";
+  // Batch 299: a game announced but not open yet says when it opens, not that a pick is due.
+  if (card.entry_state !== "open" && parseInstant(card.opens_at).getTime() > Date.now())
+    return `Opens ${formatInstant(card.opens_at, "Europe/London", "EEE HH:mm") ?? ""}`.trim();
   if (card.game_kind === "group") return card.my_entry?.pick ? "Picked" : "Pick needed";
   return `${card.progress.slots_filled ?? 0} of 6 picked`;
 }

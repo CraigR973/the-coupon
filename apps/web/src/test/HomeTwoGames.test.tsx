@@ -350,6 +350,76 @@ beforeEach(() => {
   stubFetch();
 });
 
+/** Batch 299: this week with the Group pick in and Fantasy short of six. */
+function groupDoneFantasyShort(slots = 3): LeagueGames {
+  const games = hibsGames().games.map((game): GameCard =>
+    game.week_id !== THIS_WEEK.id
+      ? game
+      : game.game_kind === 'group'
+        ? { ...game, my_entry: {
+          league_id: 'hibs-id',
+          week_id: THIS_WEEK.id,
+          game_id: 'w-now-group',
+          game_kind: 'group' as const,
+          revision: 1,
+          operation_id: null,
+          pick: {
+            id: 'g2',
+            fixture_id: 'f2',
+            player_id: 'p1',
+            market: 'MATCH_ODDS',
+            outcome: 'HOME',
+            runner_name: 'Hibernian',
+            revision: 1,
+            operation_id: 'op-2',
+            result: 'pending',
+          },
+        } }
+        : { ...game, progress: { slots_filled: slots } },
+  );
+  return hibsGames({ games });
+}
+
+describe('Batch 299: Home and the week bar agree on what is due', () => {
+  it('says Fantasy open, in a neutral chip, when only Fantasy is short of six', async () => {
+    stubFetch(HIBS_SUMMARY);
+    renderWithGames([groupDoneFantasyShort()]);
+    const card = await screen.findByTestId('two-game-home');
+    const chip = within(within(card).getByTestId('home-state-hibs')).getByText('Fantasy open');
+    expect(chip).toBeVisible();
+    expect(within(card).queryByText('Pick required')).toBeNull();
+  });
+
+  it('does not count an optional Fantasy as a league needing a pick', async () => {
+    stubFetch(HIBS_SUMMARY);
+    renderWithGames([groupDoneFantasyShort()]);
+    const hero = await screen.findByTestId('home-hero');
+    await within(hero).findByText('Fantasy open');
+    expect(within(hero).queryByText(/needs a pick/)).toBeNull();
+    expect(within(hero).getByRole('link', { name: /2-1 Hibs Fantasy locks in/ })).toHaveAttribute(
+      'href',
+      '/leagues/hibs-id/weeks/w-now/fantasy',
+    );
+  });
+
+  it('counts down to the unfinished game, not the one already picked', async () => {
+    stubFetch(HIBS_SUMMARY);
+    renderWithGames([groupDoneFantasyShort()]);
+    const card = await screen.findByTestId('two-game-home');
+    expect(within(card).getByText('Fantasy locks in')).toBeVisible();
+    expect(within(card).queryByText('Saturday Group locks in')).toBeNull();
+    expect(within(card).queryByText('Group locks in')).toBeNull();
+  });
+
+  it('counts down to nothing it has already been given: six Fantasy and the Group pick in', async () => {
+    stubFetch(HIBS_SUMMARY);
+    renderWithGames([groupDoneFantasyShort(6)]);
+    const card = await screen.findByTestId('two-game-home');
+    expect(within(within(card).getByTestId('home-state-hibs')).getByText('Pick submitted')).toBeVisible();
+    expect(within(card).queryByText(/locks in$/)).toBeNull();
+  });
+});
+
 describe('the old home page for two-game leagues (Batch 239)', () => {
   it('brings back the hero, its figures from the season table, for a two-game member', async () => {
     stubFetch(HIBS_SUMMARY);
@@ -362,11 +432,12 @@ describe('the old home page for two-game leagues (Batch 239)', () => {
     expect(summary).toHaveTextContent('Win rate44%');
     expect(screen.queryByRole('heading', { name: 'Hello, Alice' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Your games' })).toBeNull();
-    // The fantasy entry locks first, so the hero's link opens it, not a legacy coupon.
+    // Batch 299: the Group pick is the one the member needs, so the hero's link opens it,
+    // though the optional Fantasy locks first.
     expect(within(hero).getByText('1 league needs a pick')).toBeInTheDocument();
     expect(within(hero).getByRole('link', { name: /2-1 Hibs locks in/ })).toHaveAttribute(
       'href',
-      '/leagues/hibs-id/weeks/w-now/fantasy',
+      '/leagues/hibs-id/weeks/w-now/group',
     );
   });
 

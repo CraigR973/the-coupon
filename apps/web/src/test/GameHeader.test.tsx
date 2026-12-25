@@ -100,6 +100,32 @@ describe("the week bar", () => {
     expect(within(next).getByTestId("next-week-dot")).toBeTruthy();
   });
 
+  it("says when a Group game opens, not that a pick is needed, before it is open (Batch 299)", () => {
+    nav.leagues = [
+      league([
+        card("fantasy", "2099-01-03", "entry", { progress: { slots_filled: 0 } }),
+        card("group", "2099-01-03", "entry", { entry_state: "not_open" }),
+      ]),
+    ];
+    renderHeader("2099-01-03");
+    const games = screen.getByRole("navigation", { name: "Game switch" });
+    const group = within(games).getByRole("link", { name: /Group/ });
+    expect(group).toHaveTextContent("Opens Sat 03:00");
+    expect(group).not.toHaveTextContent("Pick needed");
+  });
+
+  it("still asks for the Group pick once that game is open (Batch 299)", () => {
+    nav.leagues = [
+      league([
+        card("fantasy", "2099-01-03", "entry", { progress: { slots_filled: 0 } }),
+        card("group", "2099-01-03", "entry", { opens_at: "2026-01-01T03:00:00Z" }),
+      ]),
+    ];
+    renderHeader("2099-01-03");
+    const games = screen.getByRole("navigation", { name: "Game switch" });
+    expect(within(games).getByRole("link", { name: /Group/ })).toHaveTextContent("Pick needed");
+  });
+
   it("keeps Home and the archive at either end of the bar", () => {
     const bar = renderHeader("2026-11-28");
     expect(within(bar).getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");

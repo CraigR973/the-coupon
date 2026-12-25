@@ -57,6 +57,8 @@ const PICKABLE: ReadonlySet<GameweekStatus> = new Set(['scheduled', 'open']);
 
 type HomeAction =
   | { kind: 'pick'; count: number; slug: string; league: string; at: string; to: string }
+  // Batch 299: no required pick, but a Fantasy game is open and short of six.
+  | { kind: 'fantasy'; slug: string; league: string; at: string; to: string }
   | {
       kind: 'upcoming';
       slug: string;
@@ -136,6 +138,24 @@ function homeActionFor(
       count: needsPick.length,
       slug: first.slug,
       league: first.league,
+      at: first.at,
+      to: first.to,
+    };
+  }
+
+  const fantasyOpen = facts
+    .flatMap(({ league, facts: { fantasy } }) =>
+      fantasy.length > 0
+        ? [{ league, at: fantasy[0]!.locksAt, to: fantasy[0]!.destination }]
+        : [],
+    )
+    .sort((a, b) => parseInstant(a.at).getTime() - parseInstant(b.at).getTime());
+  if (fantasyOpen.length > 0) {
+    const first = fantasyOpen[0]!;
+    return {
+      kind: 'fantasy',
+      slug: first.league.slug,
+      league: first.league.name,
       at: first.at,
       to: first.to,
     };
@@ -471,7 +491,9 @@ function HomeHero({
               <p className="font-sans text-base font-semibold leading-snug text-text-primary">
                 {action.kind === 'pick'
                   ? `${action.count} ${action.count === 1 ? 'league needs' : 'leagues need'} a pick`
-                  : action.openPicksReady
+                  : action.kind === 'fantasy'
+                    ? 'Fantasy open'
+                    : action.openPicksReady
                     ? 'All open picks are in'
                     : action.kind === 'upcoming'
                       ? 'Nothing needs you yet'
@@ -484,7 +506,12 @@ function HomeHero({
                 >
                   <span>
                     {action.league}{' '}
-                    {action.kind === 'pick' ? 'locks' : 'opens'} in{' '}
+                    {action.kind === 'fantasy'
+                      ? 'Fantasy locks'
+                      : action.kind === 'pick'
+                        ? 'locks'
+                        : 'opens'}{' '}
+                    in{' '}
                     <Countdown target={action.at} format={formatCountdown} />
                   </span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -774,13 +801,15 @@ function isUpcoming(card: GameCard, now: number): boolean {
  */
 function TwoGameLeagueCard({ league, entry }: { league: LeagueGames; entry?: PerLeagueSummary }) {
   const facts = twoGameEntryFacts(league);
-  const deadline = facts.needs[0] ?? facts.ready[0];
+  const deadline = facts.needs[0] ?? facts.fantasy[0] ?? facts.ready[0];
   // Re-draw at the boundary the state hangs on: the soonest lock, else the next opening.
   useExpiry(deadline?.locksAt ?? facts.next?.opensAt ?? FAR_PAST);
   const state: HomeCardState =
     facts.needs.length > 0
       ? 'pick_required'
-      : facts.ready.length > 0
+      : facts.fantasy.length > 0
+        ? 'fantasy_open'
+        : facts.ready.length > 0
         ? 'pick_submitted'
         : facts.inProgress
           ? 'round_in_progress'
@@ -940,6 +969,9 @@ function FeeChip({ fee }: { fee: GameCard['fee'] }) {
  * The deadline that matters next, large: the soonest open game's lock with the other open
  * game's lock beside it; else the soonest opening; else, once the week is locked, its
  * results so far; else the next week's opening (Batch 243).
+ *
+ * Batch 299: only a game the member has not finished leads with its lock. A Group pick
+ * already in, or six Fantasy picks, no longer counts down as if something were due.
  */
 function WeekClock({
   open,
@@ -952,9 +984,10 @@ function WeekClock({
   games: GameCard[];
   next: { opensAt: string } | null;
 }) {
-  const lead = open[0];
+  const lead = open.find((card) => !finishedEntry(card));
   if (lead) {
-    const other = open[1] ?? upcoming[0];
+    const rest = open.filter((card) => card !== lead);
+    const other = rest[0] ?? upcoming[0];
     return (
       <div className="min-w-0">
         <p className="font-sans text-sm text-text-secondary">{GAME_NAME[lead.game_kind]} locks in</p>
@@ -964,7 +997,7 @@ function WeekClock({
         <p className="font-sans text-xs text-text-muted">
           {formatInstant(lead.locks_at, 'Europe/London', 'EEE HH:mm')}
           {other &&
-            (open[1]
+            (rest[0]
               ? ` · ${GAME_NAME[other.game_kind]} locks at ${formatInstant(other.locks_at, 'Europe/London', 'HH:mm')}`
               : ` · ${GAME_NAME[other.game_kind]} opens ${formatInstant(other.opens_at, 'Europe/London', 'EEE HH:mm')}`)}
         </p>
@@ -1005,6 +1038,13 @@ function WeekClock({
     );
   }
   return null;
+}
+
+/** Whether the member has done everything an open game asks: a Group pick, or six Fantasy. */
+function finishedEntry(card: GameCard): boolean {
+  return card.game_kind === 'group'
+    ? !!card.my_entry?.pick
+    : (card.progress.slots_filled ?? 0) >= 6;
 }
 
 /** The one button a week card offers: whatever needs the member soonest (Batch 243). */
