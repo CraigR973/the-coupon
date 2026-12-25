@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 
@@ -11,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.database import AsyncSessionLocal
-from src.services.job_records import scheduler_state
+from src.services import job_records
 
 router = APIRouter(prefix="/api/v1/health", tags=["health"])
 
@@ -85,10 +84,10 @@ async def scheduler_health(response: Response) -> dict[str, object]:
     has been silent for twice its interval, or when the weekly backup has not worked for
     8 days. ``overdue`` names the silent jobs.
     """
-    now = datetime.now(UTC).replace(tzinfo=None)
+    now = job_records._utc_now()
     try:
         async with AsyncSessionLocal() as session:
-            state = await scheduler_state(session, now)
+            state = await job_records.scheduler_state(session, now)
     except Exception:
         log.warning("scheduler health check failed — db unreachable")
         response.status_code = 503

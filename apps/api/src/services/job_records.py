@@ -143,8 +143,8 @@ def recorded(job: str, fn: Callable[[], Awaitable[Any]]) -> Callable[[], Awaitab
 def expected_every(trigger: Any, now: datetime | None = None) -> timedelta | None:
     """How often a trigger fires: an interval's own length, or a cron's longest gap.
 
-    A cron's gap is measured over the next eight days, so a weekly job's is seven days
-    and a daily job's at most a day either side of a clock change.
+    A cron's gap is measured over the next fifteen days, so a weekly job's is seven days
+    (an hour more or less across a clock change) and a daily job's about a day.
     """
     interval = getattr(trigger, "interval", None)
     if isinstance(interval, timedelta):
@@ -154,7 +154,8 @@ def expected_every(trigger: Any, now: datetime | None = None) -> timedelta | Non
     start = now or datetime.now(UTC)
     if start.tzinfo is None:
         start = start.replace(tzinfo=UTC)
-    end = start + timedelta(days=8)
+    # Fifteen days, so a weekly job always fires at least twice inside the window.
+    end = start + timedelta(days=15)
     fires: list[datetime] = []
     moment = trigger.get_next_fire_time(None, start)
     while moment is not None and moment <= end and len(fires) < 20_000:
