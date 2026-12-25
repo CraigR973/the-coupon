@@ -13,20 +13,23 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from src.config import settings
+from src.models.notification import AuditLog
 from src.models.two_game import (
     FantasyPick,
     GameOperation,
     ProviderAttempt,
     ProviderSnapshot,
+    TwoGame,
     WeeklyFeeObligation,
 )
 from src.routers import two_game_reads as read_routes
 from src.services.scoring import standings
 from src.services.two_game_reads import GameReads
 from src.services.two_game_results import recompute_game
+from src.services.two_game_settlement import result_key
 from src.services.two_game_storage import london_utc
 from tests import test_two_game_settlement as settlement_tests
 
@@ -472,3 +475,120 @@ async def test_reserve_price_is_the_saved_one_after_the_price_moves(fantasy):
         )
     assert saved == Decimal("2.1500")
     assert (await view(f))["reserve"]["pick"]["frozen_odds"] == "2.1500"
+
+
+# ── Batch 304: a fixture correction weighs a reserve by its effective points ─────────
+
+
+async def unused_winning_reserve(results):
+    """Six starters who all played, and a reserve on fixture 6 that won but was never needed."""
+    f = results.fantasy
+    for slot in range(1, 7):
+        await pick(f, slot, slot - 1)
+    await pick(f, RESERVE, 6)
+    await settle(results)
+    picks = await own_picks(f)
+    assert (picks[RESERVE].status, picks[RESERVE].points_awarded) == ("won", 0)
+    return f
+
+
+async def correct(f, monkeypatch, *, home, away, fixture=6):
+    response = await settlement_tests.admin_correction(
+        f, monkeypatch, fixture=fixture, home=home, away=away
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def audits(f, fixture=6):
+    async with f.sessions() as db:
+        return await db.scalar(
+            select(func.count())
+            .select_from(AuditLog)
+            .where(AuditLog.target_id == f.fixtures[fixture].id)
+        )
+
+
+@pytest.mark.asyncio
+async def test_a_correction_that_leaves_an_unused_reserve_alone_reports_no_change(
+    results, monkeypatch
+):
+    """SX289-04: an unused reserve that won holds 0, its effective points.
+
+    Weighed raw, a correction on its match saw "0 → 22": it listed the reserve as changed in
+    the admin's answer and in the league's audit log, and the reserve rule then put it back
+    to 0. A new score with the same outcome changes nothing about the reserve, so nothing is
+    listed and nothing is audited.
+    """
+    f = await unused_winning_reserve(results)
+    body = await correct(f, monkeypatch, home=3, away=1)
+    assert body["picks_checked"] == 1
+    assert body["fantasy_changed"] == [] and body["leagues_audited"] == []
+    assert await audits(f) == 0
+    picks = await own_picks(f)
+    assert (picks[RESERVE].status, picks[RESERVE].points_awarded) == ("won", 0)
+    assert picks[RESERVE].covers_slot is None
+    assert (await total(f)).total_points == 6 * WIN
+
+
+@pytest.mark.asyncio
+async def test_a_repeated_correction_on_a_reserves_match_changes_nothing(results, monkeypatch):
+    """The handler's promise holds with a reserve on the match: a repeat lists nothing, audits
+    nothing, and publishes no new version of the result or of the week."""
+    f = await unused_winning_reserve(results)
+    await correct(f, monkeypatch, home=3, away=1)
+    async with f.sessions() as db:
+        generation = (await db.get(ProviderSnapshot, result_key(f.fixtures[6].id))).payload[
+            "generation"
+        ]
+        version = (await db.get(TwoGame, f.game.id)).result_version
+    before = await audits(f)
+    again = await correct(f, monkeypatch, home=3, away=1)
+    assert again["fantasy_changed"] == [] and again["leagues_audited"] == []
+    assert await audits(f) == before
+    async with f.sessions() as db:
+        assert (await db.get(ProviderSnapshot, result_key(f.fixtures[6].id))).payload[
+            "generation"
+        ] == generation
+        assert (await db.get(TwoGame, f.game.id)).result_version == version
+
+
+@pytest.mark.asyncio
+async def test_an_unused_reserve_whose_result_changes_reports_the_points_it_holds(
+    results, monkeypatch
+):
+    """Still listed when its own result moves, won to lost, with the points it holds: 0 to 0,
+    never the 22 it did not score."""
+    f = await unused_winning_reserve(results)
+    body = await correct(f, monkeypatch, home=0, away=2)
+    assert [
+        (row["slot"], row["status_before"], row["status"], row["points_before"], row["points"])
+        for row in body["fantasy_changed"]
+    ] == [(RESERVE, "won", "lost", 0, 0)]
+    assert len(body["leagues_audited"]) == 1 and await audits(f) == 1
+    picks = await own_picks(f)
+    assert (picks[RESERVE].status, picks[RESERVE].points_awarded) == ("lost", 0)
+    assert (await total(f)).total_points == 6 * WIN
+
+
+@pytest.mark.asyncio
+async def test_a_reserve_in_use_is_still_weighed_by_its_own_result(results, monkeypatch):
+    """A reserve covering a void starter scores its own result, so a correction that keeps it
+    winning lists nothing, and one that turns it into a loss lists 22 to 0."""
+    f = results.fantasy
+    await pick(f, 1, 0)
+    await pick(f, RESERVE, 2)
+    postpone(results, 0)
+    await settle(results)
+    assert (await own_picks(f))[RESERVE].points_awarded == WIN
+    kept = await correct(f, monkeypatch, fixture=2, home=3, away=1)
+    assert kept["fantasy_changed"] == []
+    lost = await correct(f, monkeypatch, fixture=2, home=0, away=2)
+    assert [
+        (row["slot"], row["points_before"], row["points"]) for row in lost["fantasy_changed"]
+    ] == [(RESERVE, WIN, 0)]
+    picks = await own_picks(f)
+    # A reserve that lost still came in for the void starter; it scores its own 0.
+    assert (picks[RESERVE].status, picks[RESERVE].points_awarded) == ("lost", 0)
+    assert picks[RESERVE].covers_slot == 1
+    assert (await total(f)).total_points == 0

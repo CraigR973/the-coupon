@@ -57,13 +57,17 @@ def own_points(pick: FantasyPick) -> int | None:
     return points_for(pick.frozen_odds) if pick.status == "won" else 0
 
 
-def cover(reserve: FantasyPick, starters: Sequence[FantasyPick]) -> int | None:
+def cover(
+    reserve: FantasyPick, starters: Sequence[FantasyPick], *, status: str | None = None
+) -> int | None:
     """The starter this reserve comes in for, or ``None``.
 
     The lowest-numbered void starter, so "came in for" is stable however the results
-    arrive. Only a reserve whose own match resolved won or lost can come in.
+    arrive. Only a reserve whose own match resolved won or lost can come in. ``status``
+    asks the same question for a result the reserve does not carry yet: Batch 304's
+    correction weighs a reserve's new result before it writes it.
     """
-    if reserve.status not in ("won", "lost"):
+    if (reserve.status if status is None else status) not in ("won", "lost"):
         return None
     void = sorted(pick.slot for pick in starters if pick.status == "void")
     return void[0] if void else None

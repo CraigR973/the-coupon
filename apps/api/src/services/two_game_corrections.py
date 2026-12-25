@@ -15,6 +15,7 @@ from src.models.pick import Pick, PickMarket, PickOutcome
 from src.models.two_game import FantasyPick, GroupPick, ProviderSnapshot
 from src.services.odds_provider import EventSettlement
 from src.services.scoring import resolve_pick, resolve_status
+from src.services.two_game_reserve import RESERVE_SLOT, cover, is_reserve
 from src.services.two_game_results import recompute_game
 from src.services.two_game_settlement import result_key, result_lock, settlement_locks
 
@@ -31,6 +32,24 @@ class Correction:
 
 class CorrectionScopeChanged(Exception):
     """A new affected league appeared while ordered locks were being acquired."""
+
+
+async def _reserve_points(db: AsyncSession, reserve: FantasyPick, status: str, points: int) -> int:
+    """The points the reserve rule leaves a reserve with this result. Batch 304 (SX289-04).
+
+    A reserve scores its own result only while it covers a void starter; otherwise it holds
+    0, which is what ``apply_reserves`` writes when the game is recomputed. Weighed raw, an
+    unused reserve that won always read as "0 → N": it was listed as changed and audited, the
+    reserve rule then put it back to 0, and no correction on its match was ever idempotent.
+    """
+    starters = await db.scalars(
+        select(FantasyPick).where(
+            FantasyPick.game_id == reserve.game_id,
+            FantasyPick.player_id == reserve.player_id,
+            FantasyPick.slot != RESERVE_SLOT,
+        )
+    )
+    return points if cover(reserve, list(starters), status=status) is not None else 0
 
 
 async def correct_shared_fixture(
@@ -107,23 +126,25 @@ async def correct_shared_fixture(
                 resolution = resolve_pick(
                     PickMarket(pick.market), PickOutcome(pick.outcome), odds, settlement
                 )
-                if resolution is None or (resolution.status.value, resolution.points) == (
-                    prior_status,
-                    pick.points_awarded,
-                ):
+                if resolution is None:
+                    continue
+                points = resolution.points
+                if isinstance(pick, FantasyPick) and is_reserve(pick):
+                    points = await _reserve_points(db, pick, resolution.status.value, points)
+                if (resolution.status.value, points) == (prior_status, pick.points_awarded):
                     continue
                 before_points = pick.points_awarded
                 pick.status = (
                     resolution.status if isinstance(pick, Pick) else resolution.status.value
                 )
-                pick.points_awarded = resolution.points
+                pick.points_awarded = points
                 change = dict(
                     pick_id=str(pick.id),
                     league_slug=slug,
                     status_before=prior_status,
                     points_before=before_points,
                     status=resolution.status.value,
-                    points=resolution.points,
+                    points=points,
                 )
                 if isinstance(pick, Pick):
                     result.legacy.append(change)
