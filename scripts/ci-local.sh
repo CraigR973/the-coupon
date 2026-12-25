@@ -149,18 +149,14 @@ if [[ -n "${CI_LOCAL_REBUILD:-}" || ! -x "$VENV/bin/python" \
       || "$(cat "$STAMP" 2>/dev/null)" != "$REQ_HASH" ]]; then
   echo "building pinned venv at $VENV"
   rm -rf "$VENV"
-  # --only-binary=cryptography is kept as a guard, not a workaround. The
-  # deviation it used to paper over is gone: apps/api/requirements.txt is now a
-  # fully-pinned universal lock generated from requirements.in, and it bounds
-  # cryptography at the newest release with wheels for both platforms, so this
-  # venv and the production image install the same versions. The flag stays so
-  # that a future bump past that bound fails loudly here rather than starting a
-  # silent source build that needs a Rust toolchain.
+  # --only-binary=cryptography is a guard, not a workaround. requirements.txt is a
+  # fully-pinned universal lock generated from requirements.in, with one cryptography
+  # pin for every platform, so this venv and the production image install the same
+  # version. The flag makes a release with no wheel for this machine fail loudly here
+  # rather than start a silent source build that needs a Rust toolchain.
   #
-  # Batch 59 raised that bound from 46.0.3 to 48.0.1 and this still holds: 48.0.1
-  # publishes a macOS `universal2` wheel, which carries an x86_64 slice and so
-  # installs on Intel as well as Apple silicon. 49.0.0 is where macOS wheels stop
-  # entirely — that is the bump this flag is now waiting to catch.
+  # Since 49.0.0 the macOS wheels are arm64 only. Batch 297 moved the pin to 50.0.2 on
+  # an Apple-silicon Mac; an Intel Mac would stop on this line.
   if ! uv venv --python "$PY_VERSION" "$VENV" >/dev/null 2>&1 \
      || ! VIRTUAL_ENV="$VENV" uv pip install --quiet --only-binary=cryptography -r "$REQ"; then
     echo "Could not build the pinned venv from $REQ" >&2

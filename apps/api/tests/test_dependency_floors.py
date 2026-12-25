@@ -59,19 +59,18 @@ def test_cryptography_wheels_carry_a_patched_openssl() -> None:
     assert _pin("cryptography") >= (48, 0, 1)
 
 
-def test_the_cryptography_ceiling_is_a_wheel_decision_not_a_security_one() -> None:
-    """48.0.1 is deliberate, and the two advisories above it are unreachable.
+def test_cryptography_is_one_patched_pin_on_every_platform() -> None:
+    """Batch 297 (owner decision, 2026-12-28): one unmarked pin, 50.0.2 or later.
 
-    49.0.0 fixes exponential X.509 path-building on chains with duplicate self-signed
-    intermediates; 50.0.0 fixes a Bleichenbacher oracle in PKCS#7 ``EnvelopedData``
-    decryption. This application validates no certificate chains and decrypts no PKCS#7.
-
-    48.0.1 is also the last release publishing a macOS ``universal2`` wheel, so it is the
-    highest version the local gate can install on either Intel or Apple silicon without a
-    Rust toolchain. If either advisory above ever becomes reachable, that trade changes and
-    this test should be deleted rather than relaxed.
+    49.0.0 fixes exponential X.509 path building and a wildcard-SAN escape, and 50.0.0 a
+    Bleichenbacher oracle in PKCS#7 ``EnvelopedData``. None is reachable here, so this is
+    hygiene. The pin carries no platform marker, so the local gate tests the version the
+    API and payments services run: the one that seals the stored Monzo tokens.
     """
-    assert _pin("cryptography") <= (48, 0, 1)
+    pins = re.findall(r"^cryptography\b.*$", REQUIREMENTS_IN.read_text(), re.MULTILINE)
+    assert len(pins) == 1, pins
+    assert re.fullmatch(r"cryptography==[0-9][0-9.]*", pins[0]), "no platform marker"
+    assert _pin("cryptography") >= (50, 0, 2)
 
 
 def test_python_dotenv_cannot_follow_a_symlink_out_of_the_project() -> None:
