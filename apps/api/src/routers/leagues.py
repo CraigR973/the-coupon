@@ -1016,16 +1016,12 @@ async def create_league(
 
     log.info("league created", league_id=str(league.id), slug=slug, player_id=str(player.id))
 
-    try:
-        await _populate_rounds(request, db, provider, league)
-    except Exception:
-        # The league exists and the response is owed. Discovery will populate it at 06:00,
-        # which is precisely the behaviour every league had before this ran at all.
-        await db.rollback()
-        log.exception("new league round population failed", league_id=str(league.id))
-
-    return LeagueResponse(
-        id=str(league.id),
+    # Batch 302 (CR285-01): the answer is built before round population, not after. Its
+    # failure rolls back, and a rollback expires every object in the session, so reading
+    # the committed league afterwards raised and turned a created league into a 500.
+    league_id = str(league.id)
+    response = LeagueResponse(
+        id=league_id,
         slug=league.slug,
         name=league.name,
         description=league.description,
@@ -1040,6 +1036,16 @@ async def create_league(
         created_at=league.created_at,
         join_code=league.join_code,
     )
+
+    try:
+        await _populate_rounds(request, db, provider, league)
+    except Exception:
+        # The league exists and the response is owed. Discovery will populate it at 06:00,
+        # which is precisely the behaviour every league had before this ran at all.
+        await db.rollback()
+        log.exception("new league round population failed", league_id=league_id)
+
+    return response
 
 
 # ---------------------------------------------------------------------------

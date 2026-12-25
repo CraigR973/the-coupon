@@ -555,23 +555,31 @@ async def register(
     device_hint = request.headers.get("User-Agent", "")[:100]
     access, refresh = await _issue_token_pair(user, db, device_hint)
 
-    if joined_league is not None:
-        # The account, membership, spent invite and refresh token have committed together.
-        # A failed push must not turn that completed registration into an HTTP failure.
-        try:
-            await notify_member_joined(db, user.display_name, joined_league.name, joined_league.id)
-            await db.commit()
-        except Exception:
-            await db.rollback()
-            log.warning("invite registration notification failed", league_id=str(joined_league.id))
-
-    log.info("registration successful", user_id=str(user.id))
-    return RegisterResponse(
+    # Batch 302 (CR285-01): everything the answer and the logs need is read now. The notice
+    # below rolls back on failure, and a rollback expires every object in the session, so a
+    # read afterwards raised and answered 500 for a registration that had committed.
+    user_id = str(user.id)
+    response = RegisterResponse(
         access_token=access,
         refresh_token=refresh,
         player=_player_info(user),
         joined_league_slug=joined_league.slug if joined_league is not None else None,
     )
+
+    if joined_league is not None:
+        # The account, membership, spent invite and refresh token have committed together.
+        # A failed push must not turn that completed registration into an HTTP failure.
+        league_id = joined_league.id
+        league_name = joined_league.name
+        try:
+            await notify_member_joined(db, user.display_name, league_name, league_id)
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            log.warning("invite registration notification failed", league_id=str(league_id))
+
+    log.info("registration successful", user_id=user_id)
+    return response
 
 
 @router.post("/refresh", response_model=AccessTokenResponse)
