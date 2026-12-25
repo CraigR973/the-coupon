@@ -276,6 +276,7 @@ async def settle_gameweeks_via_provider(
     resolved: dict[uuid.UUID, int] = {}
     if event_ids:
         settlements = await provider.settle(event_ids)
+        await _tell_admins_of_held(db, settlements)
         resolved = {
             gameweek.id: await settle_gameweek(db, gameweek, settlements)
             for gameweek in gameweeks
@@ -285,6 +286,29 @@ async def settle_gameweeks_via_provider(
         db, [gameweek for gameweek in gameweeks if gameweek.id not in by_gameweek]
     )
     return resolved
+
+
+async def _tell_admins_of_held(db: AsyncSession, settlements: Sequence[EventSettlement]) -> None:
+    """Batch 295: a held match's legacy picks stay pending, and the admins hear of it once.
+
+    The provider's verdict already keeps them pending (``settled=False``); this is the push
+    the two-game passes send from :func:`~src.services.result_holds.report_held_results`.
+    """
+    held = [settlement.provider_event_id for settlement in settlements if settlement.held]
+    if not held:
+        return
+    from src.services.result_holds import tell_admins_held
+
+    now = _now()
+    fixtures = list(
+        await db.scalars(
+            select(Fixture)
+            .where(Fixture.provider_event_id.in_(held))
+            .order_by(Fixture.kickoff_utc, Fixture.id)
+        )
+    )
+    for fixture in fixtures:
+        await tell_admins_held(db, fixture, now)
 
 
 async def _settle_empty_rounds(

@@ -39,6 +39,7 @@ from src.services.odds_api import (
     _market_of,
 )
 from src.services.odds_provider import (
+    HELD_EXTRA_TIME,
     SATURDAY_THREE_PM,
     Market,
     OddsFailure,
@@ -54,7 +55,7 @@ from src.services.odds_provider import (
     is_void_status,
     odds_failure,
 )
-from src.services.scoring import resolve_pick
+from src.services.scoring import resolve_pick, resolve_status
 
 SATURDAY = date(2026, 8, 8)
 
@@ -868,10 +869,56 @@ class TestExtraTimeNeverCounts:
                 )
             )
 
-        assert {o.outcome for o in settlement.outcomes if o.won} == {Outcome.AWAY, Outcome.YES}
+        assert settlement.settled is False and settlement.held == HELD_EXTRA_TIME
         log.warning.assert_called_once_with(
-            "odds-api tie settled on its score after extra time", event_id="72203846"
+            "odds-api tie held for its score after 90 minutes", event_id="72203846"
         )
+
+    @pytest.mark.parametrize(
+        "periods",
+        [
+            {"ot": {"home": 2, "away": 3}},
+            {"ft": None, "ot": {"home": 2, "away": 3}},
+            {"ft": {"home": 2}, "ot": {"home": 2, "away": 3}},
+            {"ft": "2-2", "ot": {"home": 2, "away": 3}, "ap": {"home": 4, "away": 3}},
+        ],
+    )
+    async def test_extra_time_without_a_90_minute_score_waits_for_a_person(
+        self, periods: dict[str, Any]
+    ) -> None:
+        """Batch 295 (SX289-03): the headline includes extra time, so it settles nothing."""
+        settlement = await _settle_one(
+            _event("settled", {"home": 2, "away": 3, "periods": periods})
+        )
+
+        assert settlement.settled is False and settlement.void is False
+        assert settlement.held == HELD_EXTRA_TIME
+        assert settlement.outcomes == [] and settlement.settled_markets == []
+        # Still the provider's finished word, so the Monday 00:00 rule counts it as played.
+        assert settlement.status == "settled"
+
+    async def test_a_held_tie_leaves_every_pick_on_it_pending(self) -> None:
+        settlement = await _settle_one(
+            _event("settled", {"home": 2, "away": 3, "periods": {"ot": {"home": 2, "away": 3}}})
+        )
+
+        for outcome in (PickOutcome.HOME, PickOutcome.DRAW, PickOutcome.AWAY):
+            priced = resolve_pick(PickMarket.MATCH_ODDS, outcome, Decimal("2.50"), settlement)
+            assert priced is None
+            assert resolve_status(PickMarket.MATCH_ODDS, outcome, settlement) is None
+        for outcome in (PickOutcome.YES, PickOutcome.NO):
+            market = PickMarket.BOTH_TEAMS_TO_SCORE
+            assert resolve_pick(market, outcome, Decimal("1.80"), settlement) is None
+            assert resolve_status(market, outcome, settlement) is None
+
+    async def test_penalties_straight_after_90_minutes_are_not_held(self) -> None:
+        """Only extra time moves the headline off the 90 minutes; a shoot-out never counts."""
+        settlement = await _settle_one(
+            _event("settled", {"home": 1, "away": 1, "periods": {"ap": {"home": 4, "away": 3}}})
+        )
+
+        assert settlement.settled is True and settlement.held is None
+        assert {o.outcome for o in settlement.outcomes if o.won} == {Outcome.DRAW, Outcome.YES}
 
 
 # ── Transport ──────────────────────────────────────────────────────────────────

@@ -479,12 +479,37 @@ async def run_two_game_settlement() -> bool:
             await report_missing_results(AsyncSessionLocal, _utc_now())
         except Exception:
             log.exception("missing-result alert failed")
+        try:
+            # Batch 295: a match that went to extra time with no score after 90 minutes
+            # waits for a person, and the admins hear of it once, as soon as it is read.
+            from src.services.result_holds import report_held_results
+
+            await report_held_results(AsyncSessionLocal, _utc_now())
+        except Exception:
+            log.exception("held-result alert failed")
         await lifecycle_events(AsyncSessionLocal, _utc_now())
         await deliver_events(AsyncSessionLocal, clock=_utc_now)
         log.info("two-game settlement pass", **stats)
         return stats["failures"] == 0
     except Exception:
         log.exception("two-game settlement pass failed")
+        return False
+
+
+async def run_cross_check_results() -> bool:
+    """Batch 295: settle last week's two-game legs again from the stored results.
+
+    Each morning after the 06:30 football read, and after the usual quiet hours, so the
+    push about a disagreement is not held back by an admin's quiet hours and then lost:
+    its claim is taken either way. No provider request (SX289-02).
+    """
+    try:
+        from src.services.result_cross_check import cross_check_results
+
+        await cross_check_results(AsyncSessionLocal, _utc_now())
+        return True
+    except Exception:
+        log.exception("results cross-check failed")
         return False
 
 
@@ -1443,5 +1468,19 @@ def create_scheduler() -> AsyncIOScheduler:
             coalesce=True,
             max_instances=1,
             misfire_grace_time=_FREQUENT_JOB_GRACE_SECONDS,
+        )
+        # Batch 295: after the 06:30 football read and outside common quiet hours, on a
+        # minute no other cron job uses.
+        scheduler.add_job(
+            run_cross_check_results,
+            trigger="cron",
+            hour=9,
+            minute=45,
+            timezone="Europe/London",
+            id="cross_check_results",
+            replace_existing=True,
+            coalesce=True,
+            max_instances=1,
+            misfire_grace_time=_INFREQUENT_JOB_GRACE_SECONDS,
         )
     return scheduler

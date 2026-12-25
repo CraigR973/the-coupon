@@ -22,9 +22,10 @@ Three differences from the Exchange shape the code here:
   Match Odds is derived by comparing the two numbers and Both Teams To Score from both
   being non-zero (:func:`~src.services.odds_provider.outcomes_from_score`). The numbers are
   the score after 90 minutes, which is what the prices are for, so extra time in a cup tie
-  never counts (:func:`_score_after_90`). Settlement reads the *events* endpoint, never the
-  odds ones — those carry only what is still priced and drop the scores the moment a
-  fixture finishes.
+  never counts (:func:`_score_after_90`), and a tie that went to extra time without a score
+  after 90 minutes waits for a person (Batch 295). Settlement reads the *events* endpoint,
+  never the odds ones — those carry only what is still priced and drop the scores the
+  moment a fixture finishes.
 * **Requests are rate-limited** — 100/hour and 500/day on the free plan — so odds are
   fetched in batches and served through :class:`~src.services.odds_cache.CachingOddsProvider`
   rather than hitting the API once per pick-page load.
@@ -53,6 +54,7 @@ from src.config import settings
 from src.services.competitions import census_keeps, is_fantasy_only, is_played
 from src.services.odds_provider import (
     EVENTS_PER_ODDS_REQUEST,
+    HELD_EXTRA_TIME,
     CensusPage,
     Competition,
     EventSettlement,
@@ -1107,21 +1109,26 @@ def _bookmaker_markets(bookmakers: Mapping[str, list[OAMarket]], wanted: str) ->
     return variants[0][1]
 
 
-def _score_after_90(event: OAEvent, scores: OAScore) -> tuple[int, int]:
+def _score_after_90(event: OAEvent, scores: OAScore) -> tuple[int, int] | None:
     """The score both markets are priced on: 90 minutes, never extra time (Batch 278).
 
     A bookmaker's price on either market stops at 90 minutes and the headline goals do not.
     Rochdale 2-2 Newport became 2-3 in extra time, and a pick on Newport was paid although the
     90 minutes it was priced on were drawn. Without a 90-minute score to read, the headline
-    settles the match, as it always did. That is worth a warning only when the match says it
-    went to extra time.
+    settles a match that never went to extra time, as it always did, because there the two
+    are the same score.
+
+    **A match that says it went to extra time and gives no 90-minute score has none to settle
+    on** (Batch 295): ``None``, and the caller holds the match for a person. Until then the
+    headline settled it with only a log line, which is how the 5 Dec case could come back.
     """
     periods = scores.periods if isinstance(scores.periods, dict) else {}
     try:
         after_90 = OAGoals.model_validate(periods.get("ft"))
     except ValidationError:
         if "ot" in periods:
-            log.warning("odds-api tie settled on its score after extra time", event_id=event.id)
+            log.warning("odds-api tie held for its score after 90 minutes", event_id=event.id)
+            return None
         return scores.home, scores.away
     return after_90.home, after_90.away
 
@@ -1148,12 +1155,23 @@ def _settlement_for(payload: OAEvent) -> EventSettlement:
         )
 
     if folded in _FINISHED_STATUSES and payload.scores is not None:
+        after_90 = _score_after_90(payload, payload.scores)
+        if after_90 is None:
+            # Batch 295: finished, but with no score its markets were priced on. Every leg
+            # on it stays pending, and the held reason is what pushes the admins.
+            return EventSettlement(
+                provider_event_id=payload.id,
+                status=status,
+                settled=False,
+                held=HELD_EXTRA_TIME,
+                kickoff_utc=kickoff,
+            )
         return EventSettlement(
             provider_event_id=payload.id,
             status=status,
             settled=True,
             settled_markets=[Market.MATCH_ODDS, Market.BOTH_TEAMS_TO_SCORE],
-            outcomes=outcomes_from_score(*_score_after_90(payload, payload.scores)),
+            outcomes=outcomes_from_score(*after_90),
             kickoff_utc=kickoff,
         )
 
