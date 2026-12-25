@@ -1302,6 +1302,165 @@ async def test_assigning_a_queued_payment_remembers_the_payer(
 # ── The season pot ─────────────────────────────────────────────────────────────
 
 
+async def _balances(client: AsyncClient, league: League, admin: Profile) -> dict[str, int]:
+    body = (
+        await client.get(f"/api/v1/leagues/{league.slug}/payments", headers=_auth(admin))
+    ).json()
+    return {row["player_id"]: row["balance_pence"] for row in body["balances"]}
+
+
+async def _top_up_world(world: World) -> tuple[Profile, Profile, Profile, League, LedgerEntry]:
+    """The owner tops up through the link in a league they play in, booked as their own."""
+    async with AsyncSessionLocal() as db:
+        owner = await _profile(db, world, "owner", UserRole.admin)
+        member_e = await _profile(db, world, "e")
+        member_k = await _profile(db, world, "k")
+        league = await _league(db, world, [owner, member_e, member_k])
+        await db.commit()
+    top_up = LedgerEntry(
+        league_id=league.id,
+        player_id=owner.id,
+        kind=LedgerKind.payment,
+        amount_pence=FEE,
+        monzo_transaction_id=f"tx_top_up_{uuid.uuid4().hex[:8]}",
+        payer_name="The Owner",
+        occurred_at=datetime(2026, 11, 21, 9, 30),
+    )
+    await _record(league, top_up)
+    return owner, member_e, member_k, league, top_up
+
+
+async def test_moving_a_top_up_writes_a_pair_and_leaves_the_total_unchanged(
+    client_and_fake: tuple[AsyncClient, FakeBetfair], world: World
+) -> None:
+    """Batch 307 (MN288-04): the owner's top-up for member E becomes E's in one step.
+
+    The pair is the repair built by hand three times: an adjustment off the owner and a
+    cash payment onto E, both dated when the money moved, summing to nothing.
+    """
+    client, _fake = client_and_fake
+    owner, member_e, member_k, league, top_up = await _top_up_world(world)
+    before = await _balances(client, league, owner)
+
+    response = await client.post(
+        f"/api/v1/leagues/{league.slug}/payments/{top_up.id}/move",
+        json={"player_id": str(member_e.id), "note": "E's pound"},
+        headers=_auth(owner),
+    )
+
+    assert response.status_code == 201, response.text
+    moved_out, moved_in = response.json()["moved_out"], response.json()["moved_in"]
+    assert (moved_out["kind"], moved_out["amount_pence"], moved_out["player_id"]) == (
+        "adjustment",
+        -FEE,
+        str(owner.id),
+    )
+    assert (moved_in["kind"], moved_in["amount_pence"], moved_in["player_id"]) == (
+        "payment",
+        FEE,
+        str(member_e.id),
+    )
+    for entry in (moved_out, moved_in):
+        assert str(top_up.id) in entry["note"]
+        assert entry["note"].endswith("E's pound")
+        assert entry["occurred_at"].startswith("2026-11-21T09:30")
+        assert entry["created_by"] == str(owner.id)
+    after = await _balances(client, league, owner)
+    assert sum(after.values()) == sum(before.values())
+    assert after[str(owner.id)] == before[str(owner.id)] - FEE
+    assert after[str(member_e.id)] == before[str(member_e.id)] + FEE
+    assert after[str(member_k.id)] == before[str(member_k.id)]
+    # The top-up itself is untouched: every entry is permanent.
+    entries = await _entries(league.id)
+    (kept,) = (entry for entry in entries if entry.id == top_up.id)
+    assert (kept.player_id, kept.amount_pence) == (owner.id, FEE)
+
+
+async def test_a_payment_moves_once_and_moves_on_from_the_entry_it_wrote(
+    client_and_fake: tuple[AsyncClient, FakeBetfair], world: World
+) -> None:
+    """A second press is refused with nothing written; a wrong move is put right by moving
+    the new payment on, so every step stays a pair."""
+    client, _fake = client_and_fake
+    owner, member_e, member_k, league, top_up = await _top_up_world(world)
+    base = f"/api/v1/leagues/{league.slug}/payments"
+    first = await client.post(
+        f"{base}/{top_up.id}/move", json={"player_id": str(member_e.id)}, headers=_auth(owner)
+    )
+    assert first.status_code == 201, first.text
+    written = len(await _entries(league.id))
+
+    again = await client.post(
+        f"{base}/{top_up.id}/move", json={"player_id": str(member_k.id)}, headers=_auth(owner)
+    )
+
+    assert again.status_code == 409, again.text
+    assert again.json()["detail"] == "PAYMENT_ALREADY_MOVED"
+    assert len(await _entries(league.id)) == written
+    onward = await client.post(
+        f"{base}/{first.json()['moved_in']['id']}/move",
+        json={"player_id": str(member_k.id)},
+        headers=_auth(owner),
+    )
+    assert onward.status_code == 201, onward.text
+    after = await _balances(client, league, owner)
+    assert (after[str(owner.id)], after[str(member_e.id)], after[str(member_k.id)]) == (
+        0,
+        0,
+        FEE,
+    )
+
+
+async def test_a_move_is_refused_where_it_cannot_apply_and_writes_nothing(
+    client_and_fake: tuple[AsyncClient, FakeBetfair], world: World
+) -> None:
+    """Only a payment already booked to a member, in this league, to another member of it,
+    by a site admin."""
+    client, _fake = client_and_fake
+    owner, member_e, _member_k, league, top_up = await _top_up_world(world)
+    async with AsyncSessionLocal() as db:
+        outsider = await _profile(db, world, "outsider")
+        other_league = await _league(db, world, [outsider])
+        await db.commit()
+    queued = LedgerEntry(
+        league_id=league.id,
+        kind=LedgerKind.payment,
+        amount_pence=FEE,
+        monzo_transaction_id=f"tx_queued_{uuid.uuid4().hex[:8]}",
+        payer_name="Nobody Yet",
+    )
+    correction = LedgerEntry(
+        league_id=league.id,
+        player_id=owner.id,
+        kind=LedgerKind.adjustment,
+        amount_pence=FEE,
+        note="opening balance",
+    )
+    elsewhere = _cash(other_league, outsider, FEE)
+    await _record(league, queued, correction, elsewhere)
+    written = len(await _entries(league.id))
+    base = f"/api/v1/leagues/{league.slug}/payments"
+
+    async def move(entry_id: uuid.UUID, player: Profile, caller: Profile = owner) -> Any:
+        return await client.post(
+            f"{base}/{entry_id}/move", json={"player_id": str(player.id)}, headers=_auth(caller)
+        )
+
+    cases = [
+        (await move(queued.id, member_e), 409, "PAYMENT_NOT_ASSIGNED"),
+        (await move(correction.id, member_e), 404, "Payment not found"),
+        (await move(elsewhere.id, member_e), 404, "Payment not found"),
+        (await move(top_up.id, owner), 409, "PAYMENT_ALREADY_THEIRS"),
+        (await move(top_up.id, outsider), 404, "Member not found"),
+        (await move(top_up.id, member_e, caller=member_e), 403, None),
+    ]
+    for response, code, detail in cases:
+        assert response.status_code == code, response.text
+        if detail is not None:
+            assert response.json()["detail"] == detail
+    assert len(await _entries(league.id)) == written
+
+
 async def test_the_season_pot_counts_each_seasons_paid_dues_across_the_boundary(
     session: AsyncSession,
 ) -> None:

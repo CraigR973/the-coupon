@@ -61,6 +61,10 @@ MAX_ENTRY_PENCE = 100_000
 
 #: Refusal codes, so the admin screen can say what happened.
 PAYMENT_ALREADY_ASSIGNED = "PAYMENT_ALREADY_ASSIGNED"
+# Batch 307. Moving a recorded payment to the member whose money it was.
+PAYMENT_NOT_ASSIGNED = "PAYMENT_NOT_ASSIGNED"
+PAYMENT_ALREADY_THEIRS = "PAYMENT_ALREADY_THEIRS"
+PAYMENT_ALREADY_MOVED = "PAYMENT_ALREADY_MOVED"
 CASH_OUT_EXCEEDS_CREDIT = "CASH_OUT_EXCEEDS_CREDIT"
 
 
@@ -181,6 +185,20 @@ class RecordAdjustment(BaseModel):
 
 class AssignPayment(BaseModel):
     player_id: uuid.UUID
+
+
+class MovePayment(BaseModel):
+    """Whose money a recorded payment really was (Batch 307)."""
+
+    player_id: uuid.UUID
+    note: str | None = Field(default=None, max_length=250)
+
+
+class MovedPayment(BaseModel):
+    """The pair that moves it: off the member it was booked to, onto the one it was for."""
+
+    moved_out: LedgerEntryOut
+    moved_in: LedgerEntryOut
 
 
 class AssignedPayment(LedgerEntryOut):
@@ -546,6 +564,115 @@ async def assign_payment(
 
 
 _STATUS_ORDER = {"owes": 0, "paid_up": 1, "credit": 2}
+
+
+def _moved_marker(entry_id: uuid.UUID) -> str:
+    """What both entries of a move say, so the pair can be traced to the payment it moved."""
+    return f"payment {entry_id}"
+
+
+def _move_note(lead: str, entry_id: uuid.UUID, note: str | None) -> str:
+    text = f"{lead}, {_moved_marker(entry_id)}"
+    return (f"{text}: {note}" if note else text)[:500]
+
+
+@router.post(
+    "/{slug}/payments/{entry_id}/move",
+    response_model=MovedPayment,
+    status_code=status.HTTP_201_CREATED,
+)
+@limiter.limit("120/hour", key_func=per_user_key)
+async def move_payment(
+    request: Request,
+    slug: str,
+    entry_id: uuid.UUID,
+    body: MovePayment,
+    admin: AdminUser,
+    db: Db,
+) -> MovedPayment:
+    """Say that a recorded payment was another member's money (Batch 307, MN288-04).
+
+    The owner tops up for members through the link, and the payer map books every top-up to
+    whoever moved the money, so it lands as the owner's own. Nothing recorded is edited: a
+    pair of entries moves it, an adjustment taking it off the member it was booked to and a
+    cash payment crediting the member it was for, both dated when the money moved. That is
+    the repair built by hand three times before this. The pair sums to nothing, so only those
+    two balances change.
+
+    A payment moves once, and the row lock makes a second press wait for the first and then
+    be refused. Moving the same money on again acts on the payment this writes.
+    """
+    league = await get_league_or_404(slug, db)
+    entry = (
+        await db.execute(
+            select(LedgerEntry)
+            .where(
+                LedgerEntry.id == entry_id,
+                LedgerEntry.league_id == league.id,
+                LedgerEntry.kind == LedgerKind.payment,
+            )
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if entry is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+    if entry.player_id is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PAYMENT_NOT_ASSIGNED)
+    if entry.player_id == body.player_id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PAYMENT_ALREADY_THEIRS)
+    await _require_member_row(db, league, body.player_id)
+    already = await db.scalar(
+        select(LedgerEntry.id)
+        .where(
+            LedgerEntry.league_id == league.id,
+            LedgerEntry.kind == LedgerKind.adjustment,
+            LedgerEntry.note.contains(_moved_marker(entry.id)),
+        )
+        .limit(1)
+    )
+    if already is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PAYMENT_ALREADY_MOVED)
+    names = {
+        profile.id: public_name(profile.display_name)
+        for profile in (
+            await db.scalars(
+                select(Profile).where(Profile.id.in_([entry.player_id, body.player_id]))
+            )
+        ).all()
+    }
+    from_id = entry.player_id
+    moved_out = LedgerEntry(
+        league_id=league.id,
+        player_id=from_id,
+        kind=LedgerKind.adjustment,
+        amount_pence=-entry.amount_pence,
+        note=_move_note(f"Moved to {names[body.player_id]}", entry.id, body.note),
+        occurred_at=entry.occurred_at,
+        created_by=admin.id,
+    )
+    moved_in = LedgerEntry(
+        league_id=league.id,
+        player_id=body.player_id,
+        kind=LedgerKind.payment,
+        amount_pence=entry.amount_pence,
+        note=_move_note(f"Moved from {names[from_id]}", entry.id, body.note),
+        occurred_at=entry.occurred_at,
+        created_by=admin.id,
+    )
+    db.add_all([moved_out, moved_in])
+    await db.commit()
+    await db.refresh(moved_out)
+    await db.refresh(moved_in)
+    log.info(
+        "payment moved",
+        league_id=str(league.id),
+        entry_id=str(entry.id),
+        from_player=str(from_id),
+        to_player=str(body.player_id),
+        amount_pence=moved_in.amount_pence,
+        by=str(admin.id),
+    )
+    return MovedPayment(moved_out=_entry_out(moved_out), moved_in=_entry_out(moved_in))
 
 
 @router.get("/{slug}/money", response_model=LeagueMoneyOut)
