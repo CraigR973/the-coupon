@@ -297,6 +297,8 @@ async def notify_tables_overdue(
                 "League tables not updating",
                 f"{listed}: no new table for over {_how_long(after)}. Positions leave the "
                 f"cards after {_how_long(CONTEXT_MAX_AGE)}.",
+                # Batch 296: so the alarm leaves an inbox copy, like the backup alarm.
+                data={"type": "tables_overdue", "url": "/admin"},
                 timezone_name=admin.timezone,
             )
     still = set(names) if sent else told & set(names)

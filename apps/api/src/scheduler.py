@@ -29,11 +29,13 @@ from sqlalchemy import and_, delete, or_, text
 
 from src.config import FootballDataProviderName, FootballTablesProviderName, settings
 from src.database import AsyncSessionLocal
+from src.job_context import note
 from src.models.gameweek import GameweekStatus
 from src.models.league import League
 from src.models.notification import ActionType, ActorType, AuditLog, MemberNotification
 from src.models.rate_limit import RateLimitCounter
 from src.models.refresh_token import RefreshToken
+from src.services import job_records
 from src.services.backup import archive_key, create_archive, create_backup
 from src.services.backup_storage import (
     BackupTargetError,
@@ -183,6 +185,7 @@ async def run_offsite_backup() -> bool:
             size = await create_archive(settings.database_url, archive)
             await store.put(key, archive.read_bytes())
         log.info("offsite backup complete", key=key, size_bytes=size)
+        note(key=key, size_bytes=size)
         return True
     except Exception as exc:
         reason = str(exc)[:500] or type(exc).__name__
@@ -210,14 +213,19 @@ async def run_connection_warmup() -> bool:
     request after a quiet spell re-establishes a pooler connection (TLS + auth)
     before it can even start querying. A cheap ``SELECT 1`` every few minutes
     keeps at least one pooled connection alive.
+
+    Batch 296: it also runs the job watch pass, :func:`job_records.watch` — the silent-job,
+    backup and weekly-dues alarms. Inside this job rather than as one of its own, because a
+    watch that is itself a scheduled job is one more thing to go quiet, and this one runs
+    every ten minutes already. A watch pass that fails makes this run fail.
     """
     try:
         async with AsyncSessionLocal() as session:
             await session.execute(text("SELECT 1"))
-        return True
     except Exception:
         log.exception("connection warmup failed")
         return False
+    return await job_records.watch()
 
 
 async def run_prune_refresh_tokens() -> bool:
@@ -282,9 +290,12 @@ async def run_prune_rate_limit_counters() -> bool:
                     MemberNotification.created_at < _utc_now() - MEMBER_NOTIFICATION_RETENTION
                 )
             )
+            # Batch 296: job records past their week, keeping what the alarms read.
+            job_runs_removed = await job_records.prune(session, _utc_now())
             await session.commit()
         log.info("pruned rate limit counters", removed=result.rowcount or 0)
         log.info("pruned member notifications", removed=notification_result.rowcount or 0)
+        log.info("pruned job records", removed=job_runs_removed)
         return True
     except Exception:
         log.exception("rate limit counter prune failed")
@@ -490,6 +501,7 @@ async def run_two_game_settlement() -> bool:
         await lifecycle_events(AsyncSessionLocal, _utc_now())
         await deliver_events(AsyncSessionLocal, clock=_utc_now)
         log.info("two-game settlement pass", **stats)
+        note(**stats)
         return stats["failures"] == 0
     except Exception:
         log.exception("two-game settlement pass failed")
@@ -517,6 +529,7 @@ async def run_weekly_dues() -> bool:
     try:
         charged = await bill_all(AsyncSessionLocal, _utc_now())
         log.info("weekly fee catch-up", obligations=charged)
+        note(obligations=charged)
         return True
     except Exception:
         log.exception("weekly fee catch-up failed")
@@ -1483,4 +1496,6 @@ def create_scheduler() -> AsyncIOScheduler:
             max_instances=1,
             misfire_grace_time=_INFREQUENT_JOB_GRACE_SECONDS,
         )
+    # Batch 296: every job writes a row per run, and the watch learns each one's cadence.
+    job_records.register(scheduler.get_jobs())
     return scheduler

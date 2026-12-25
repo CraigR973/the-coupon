@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, field_validator
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -146,7 +146,8 @@ class PreferencesPatch(BaseModel):
 
 class InboxItem(BaseModel):
     id: uuid.UUID
-    league_id: uuid.UUID
+    #: Batch 296: empty on a site-wide alarm's copy to a site admin.
+    league_id: uuid.UUID | None
     kind: str
     title: str
     body: str
@@ -286,7 +287,13 @@ async def _visible_inbox_filters(
         .all()
     )
     if muted_leagues:
-        filters.append(MemberNotification.league_id.not_in(muted_leagues))
+        # A site-wide alarm's copy has no league, so no league mute hides it.
+        filters.append(
+            or_(
+                MemberNotification.league_id.is_(None),
+                MemberNotification.league_id.not_in(muted_leagues),
+            )
+        )
     return filters
 
 
