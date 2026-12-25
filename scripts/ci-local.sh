@@ -187,6 +187,12 @@ echo " · $("$RUFF" --version)"
 
 if [[ "$PROFILE" == full ]]; then
   echo
+  echo "repository"
+  # Batch 297 (SP286-07): no listed member name or id in this branch's text. The list is
+  # gitignored and kept on the owner's Mac; without it (CI) the step says it skipped.
+  step "private names"               "$ROOT" "$ROOT/scripts/check-private-names.sh"
+
+  echo
   echo "backend"
   step "ruff check"          "$ROOT/apps/api" "$RUFF" check .
   step "ruff format --check" "$ROOT/apps/api" "$RUFF" format --check .

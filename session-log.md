@@ -3915,7 +3915,7 @@ Not a `BUILD_PLAN` batch — reported from use, closed on the hotfix path like `
   `_apply_pick_scope_change` refuses the switch with `PICK_SCOPE_CONFLICT` when two members
   already share a pending game, and restamps pending rows — `picks.pick_scope` is what the
   partial unique index reads, so rows left on the old value are exempt from the new rule.
-- **`zoe` cannot switch yet.** Zoe Waddell (HOME) and Craig (DRAW) both hold Everton v
+- **One league cannot switch yet.** A member (HOME) and Craig (DRAW) both hold Everton v
   Crystal Palace on the 2026-08-22 round. That clash has to clear first. The other four
   leagues would take the switch today.
 - **Ship the API before flipping the scope.** Production ran a slate that marked *every*

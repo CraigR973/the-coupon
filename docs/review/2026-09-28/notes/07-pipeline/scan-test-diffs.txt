@@ -187,7 +187,7 @@
        - assert {p.member for p in undocumented} == {"Lewis", "[member name redacted]"}
        + assert {p.member for p in undocumented} == {"Member B", "Member H"}
     CHANGED-EXPECT apps/api/tests/test_backfill_august_2026.py
-       - assert by_name["Adam wales"].picks_played == 2, "the two backfilled rounds"
+       - assert by_name["Member X"].picks_played == 2, "the two backfilled rounds"
        - assert by_name["Lewis"].picks_played == 3, "plus the 22 August pick that was missing"
        - assert by_name["[member name redacted]"].picks_played == 3
        + assert by_name["Member C"].picks_played == 2, "the two backfilled rounds"
