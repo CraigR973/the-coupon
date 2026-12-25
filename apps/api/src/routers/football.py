@@ -50,6 +50,7 @@ from src.services.football_data import (
     season_or_default,
     team_season_matches,
 )
+from src.services.football_provider import current_season
 from src.services.gameweek import uk_today
 from src.services.season_calendar import season_label
 
@@ -72,22 +73,23 @@ async def competition_tables(
     omitted, so an empty list means "no football data yet" rather than an error.
 
     "Every competition" means every one some league's card has covered, which is what the
-    pool holds; it is not every competition in Britain. For the current season it is the
-    ones covered within the sync's lookback (Batch 305), so a competition that has left
-    every card stops being served as current.
+    pool holds; it is not every competition in Britain. For the season the calendar is in it
+    is the ones covered within the sync's lookback (Batch 305), so a competition that has
+    left every card stops being served as current.
 
     Each row carries the matches behind its form line (Batch 53), on the same
     ``football_form_matches`` setting the pick screen uses, and for one more query over
     the whole read — see :func:`~src.services.football_data.league_tables`.
     """
     wanted = season_or_default(season or settings.football_season)
-    # Batch 305 (SX289-05): the current season lists only what the sync keeps fresh, the
-    # competitions with a fixture on a card within its lookback. Eight that dropped off every
-    # card in October went on being served with their October tables. A past season asked
-    # for by name is an archive, so it stays whole.
+    # Batch 305 (SX289-05): the season the calendar is in lists only what the sync keeps
+    # fresh, the competitions with a fixture on a card within its lookback. Eight that dropped
+    # off every card in October went on being served with their October tables. Any other
+    # season, a past one asked for by name or one a deployment pins, is an archive and stays
+    # whole.
     since = (
         uk_today() - timedelta(days=settings.football_results_lookback_days)
-        if wanted == season_or_default(settings.football_season)
+        if wanted == current_season()
         else None
     )
     competitions = await pooled_competitions(db, since=since)

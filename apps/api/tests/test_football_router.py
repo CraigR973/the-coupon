@@ -46,6 +46,7 @@ from src.models.match import Match
 from src.models.profile import Profile, UserRole
 from src.models.standing import Standing
 from src.models.team import Team, TeamAlias
+from src.routers import football as football_router
 from src.services.fake_football import SAMPLE_EPL, SAMPLE_SEASON, SAMPLE_SL2, FakeFootballData
 from src.services.football_data import sync_competition
 from src.services.football_provider import CompetitionKey
@@ -220,6 +221,12 @@ async def _kicks_off(competition: CompetitionKey, days_from_now: int) -> None:
         await session.commit()
 
 
+def _is_current(monkeypatch: pytest.MonkeyPatch, season: int) -> None:
+    """Make the sample season both the one served by default and the one the calendar is in."""
+    monkeypatch.setattr(settings, "football_season", season)
+    monkeypatch.setattr(football_router, "current_season", lambda: season)
+
+
 async def _served(client: AsyncClient, seed: Seed, **params: object) -> set[object]:
     response = await client.get(TABLES_URL, params=params, headers=seed.auth(seed.member))
     assert response.status_code == 200
@@ -233,7 +240,7 @@ async def test_a_competition_that_has_left_every_card_is_not_served_as_current(
     """Batch 305 (SX289-05): eight competitions left every card in October and went on
     being served with their October tables. The current season now lists only what the sync
     keeps fresh: a competition with a fixture on a card within its lookback."""
-    monkeypatch.setattr(settings, "football_season", SAMPLE_SEASON)
+    _is_current(monkeypatch, SAMPLE_SEASON)
     await _kicks_off(seed.played, -3)
     await _kicks_off(seed.unplayed, -(settings.football_results_lookback_days + 30))
     assert await _served(client, seed) == {seed.played.slug}
@@ -247,11 +254,12 @@ async def test_upcoming_fixtures_keep_a_competition_current_and_a_past_season_st
 ) -> None:
     """A competition whose only fixture is still to come is current. A past season asked for
     by name is an archive, so every competition it held is still served."""
-    monkeypatch.setattr(settings, "football_season", SAMPLE_SEASON)
+    _is_current(monkeypatch, SAMPLE_SEASON)
     await _kicks_off(seed.played, -(settings.football_results_lookback_days + 30))
     await _kicks_off(seed.unplayed, 5)
     assert await _served(client, seed) == {seed.unplayed.slug}
-    monkeypatch.setattr(settings, "football_season", SAMPLE_SEASON + 1)
+    # The calendar moves on to the next season: the one asked for is now an archive.
+    monkeypatch.setattr(football_router, "current_season", lambda: SAMPLE_SEASON + 1)
     assert await _served(client, seed, season=SAMPLE_SEASON) == seed.slugs
 
 
