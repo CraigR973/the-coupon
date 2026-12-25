@@ -172,3 +172,106 @@ async def test_the_reader_reads_payments_through_earlier_links_too(db) -> None:
     await _changed_link(db, league, old, new)
     links = await PaymentsReader._league_links(db)
     assert {old, new} <= links
+
+
+# ── Batch 300 (MN288-03): a recorded payment Monzo later declines ────────────
+
+
+async def _member(db: AsyncSession, league: League) -> Profile:
+    from src.models.league_membership import LeagueMembership
+
+    member = Profile(display_name=f"t300-m-{uuid.uuid4().hex[:8]}", pin_hash="x")
+    db.add(member)
+    await db.flush()
+    db.add(LeagueMembership(league_id=league.id, player_id=member.id))
+    await db.flush()
+    return member
+
+
+async def _recorded(db: AsyncSession, league: League, player: Profile | None) -> LedgerEntry:
+    entry = LedgerEntry(
+        league_id=league.id,
+        player_id=player.id if player else None,
+        kind=LedgerKind.payment,
+        amount_pence=100,
+        monzo_transaction_id=f"tx_{uuid.uuid4().hex}",
+        payer_name="Synthetic Payer",
+        occurred_at=COUNTING + timedelta(days=1),
+    )
+    db.add(entry)
+    await db.flush()
+    return entry
+
+
+def _declined(transaction_id: str) -> dict:
+    return {"id": transaction_id, "decline_reason": "INSUFFICIENT_FUNDS", "amount": 100}
+
+
+async def test_a_declined_update_writes_exactly_one_reversing_entry(db) -> None:
+    from src.payments_service.ingest import declined_update, reverse_declined_payment
+
+    league = await _league(db, _link())
+    member = await _member(db, league)
+    original = await _recorded(db, league, member)
+    declined = declined_update(_declined(original.monzo_transaction_id))
+    assert declined == (original.monzo_transaction_id, "INSUFFICIENT_FUNDS")
+
+    now = COUNTING + timedelta(days=2)
+    assert await reverse_declined_payment(db, *declined, now=now) == Recorded.reversed
+    assert await reverse_declined_payment(db, *declined, now=now) == Recorded.duplicate
+    entries = list(
+        await db.scalars(
+            select(LedgerEntry).where(
+                LedgerEntry.league_id == league.id, LedgerEntry.player_id == member.id
+            )
+        )
+    )
+    reversals = [entry for entry in entries if entry.kind == LedgerKind.adjustment]
+    assert len(reversals) == 1
+    assert reversals[0].amount_pence == -100
+    assert "declined" in (reversals[0].note or "")
+    assert sum(entry.amount_pence for entry in entries) == 0
+
+
+async def test_a_declined_payment_still_waiting_leaves_the_queue(db) -> None:
+    from src.payments_service.ingest import reverse_declined_payment
+
+    league = await _league(db, _link())
+    queued = await _recorded(db, league, None)
+    transaction_id = queued.monzo_transaction_id
+    outcome = await reverse_declined_payment(db, transaction_id, "X", now=COUNTING)
+    assert outcome == Recorded.reversed
+    await db.flush()
+    assert await _entry(db, transaction_id) is None
+
+
+async def test_a_declined_transaction_never_recorded_changes_nothing(db) -> None:
+    from src.payments_service.ingest import declined_update, reverse_declined_payment
+
+    assert declined_update({"id": "tx_x", "amount": 100}) is None
+    assert await reverse_declined_payment(db, f"tx_{uuid.uuid4().hex}", "X", now=COUNTING) is None
+
+
+async def test_the_site_admins_are_told_once_about_a_reversal(db) -> None:
+    from src.payments_service.ingest import reverse_declined_payment
+    from src.services.payment_notices import PAYMENT_REVERSED, notify_reversed_payments
+
+    league = await _league(db, _link())
+    member = await _member(db, league)
+    original = await _recorded(db, league, member)
+    await reverse_declined_payment(db, original.monzo_transaction_id, "X", now=COUNTING)
+    await db.flush()
+    reversal = await _entry(db, f"rev_{original.monzo_transaction_id}"[:64])
+    assert reversal is not None
+    admin = await db.get(Profile, league.created_by)
+
+    now = reversal.created_at + timedelta(minutes=1)
+    with patch("src.services.payment_notices._admin_players", return_value=[admin]):
+        assert await notify_reversed_payments(db, now) == 1
+        assert await notify_reversed_payments(db, now + timedelta(minutes=10)) == 0
+    claim = await db.scalar(
+        select(NotificationSend).where(
+            NotificationSend.kind == PAYMENT_REVERSED, NotificationSend.subject == str(reversal.id)
+        )
+    )
+    assert claim is not None

@@ -123,6 +123,8 @@ INBOX_KIND_CATEGORY = {
     "game_corrected": "results",
     "result_corrected": "results",
     "payment_queued": "payment_queue",
+    # Batch 300: the same site admins' queue, when a recorded payment is reversed.
+    "payment_reversed": "payment_queue",
     "monzo_link_down": "monzo_link",
     "monzo_link_recovered": "monzo_link",
     "monzo_approval_due": "monzo_link",

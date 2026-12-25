@@ -167,6 +167,8 @@ class Recorded(StrEnum):
     not_a_league_pot = "not_a_league_pot"
     #: A payment through a league's earlier link, queued for the owner. Batch 300.
     earlier_link = "earlier_link"
+    #: A recorded payment Monzo later marked declined, now reversed. Batch 300.
+    reversed = "reversed"
 
 
 def _link_id(transaction: Mapping[str, Any]) -> str | None:
@@ -588,6 +590,62 @@ async def record_link_payment(
     if not written:
         return Recorded.duplicate
     return Recorded.matched if player_id is not None else Recorded.queued
+
+
+#: The prefix a reversing entry's Monzo id carries: the original's id behind it is what
+#: makes a reversal happen at most once, however often the declined update is read.
+REVERSAL_PREFIX = "rev_"
+
+
+def declined_update(transaction: Mapping[str, Any]) -> tuple[str, str] | None:
+    """The transaction id and reason, when Monzo now marks a transaction declined."""
+    transaction_id = _transaction_id(transaction)
+    reason = transaction.get("decline_reason")
+    if transaction_id is None or not isinstance(reason, str) or not reason:
+        return None
+    return transaction_id, reason[:60]
+
+
+async def reverse_declined_payment(
+    db: AsyncSession, transaction_id: str, reason: str, *, now: datetime
+) -> Recorded | None:
+    """Undo a recorded link payment that Monzo has since declined. Batch 300 (MN288-03).
+
+    A payment already a member's gets one reversing adjustment, keyed to the original, so
+    reading the declined update again writes nothing. One still waiting to be matched never
+    counted for anyone, so it leaves the queue. ``None`` when nothing was recorded for it,
+    which is the usual answer: most declined transactions were never payments here. The
+    caller commits.
+    """
+    original = await db.scalar(
+        select(LedgerEntry).where(
+            LedgerEntry.monzo_transaction_id == transaction_id,
+            LedgerEntry.kind == LedgerKind.payment,
+        )
+    )
+    if original is None:
+        return None
+    if original.player_id is None:
+        await db.delete(original)
+        return Recorded.reversed
+    written = await db.scalar(
+        insert(LedgerEntry)
+        .values(
+            id=uuid.uuid4(),
+            league_id=original.league_id,
+            player_id=original.player_id,
+            kind=LedgerKind.adjustment,
+            amount_pence=-original.amount_pence,
+            monzo_transaction_id=f"{REVERSAL_PREFIX}{transaction_id}"[:64],
+            payer_monzo_user_id=original.payer_monzo_user_id,
+            payer_name=original.payer_name,
+            occurred_at=now,
+            note=f"Reversed: Monzo declined this payment after it was recorded ({reason}).",
+        )
+        .on_conflict_do_nothing(constraint="uq_ledger_entries_monzo_transaction")
+        .returning(LedgerEntry.id)
+    )
+    return Recorded.reversed if written is not None else Recorded.duplicate
 
 
 async def _learn(

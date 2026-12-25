@@ -41,6 +41,13 @@ whose reads are refused (`forbidden`).
 - **Reversing a double credit after a gap:** if cash was recorded for a member whose link
   payment then arrived, record a −£1 adjustment on that member for each such week, with
   a note naming the gap. The pot then matches the money actually received.
+- **Refunding a member (Batch 300):** the app never reads a refund. Send it from Monzo, then
+  record a −£1 adjustment on that member for each £1 returned, with a note saying it was a
+  refund. A payment Monzo itself declines after it was recorded is reversed by the app,
+  and the site admins are told once ("A payment was reversed").
+- **A payment through an old link (Batch 300):** a payment through a league's earlier link
+  is not matched by itself; it waits in "Waiting to be matched" and the site admins get the
+  usual queued-payment notice. Assign it as any other.
 
 ## A called-off match: the Monday 00:00 void rule
 

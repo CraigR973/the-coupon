@@ -50,6 +50,8 @@ from src.services.push_notification_service import (
 
 PAYMENT_QUEUED = "payment_queued"
 PAYMENT_RECORDED = "payment_recorded"
+#: Batch 300 (MN288-03): a recorded link payment Monzo later declined, now reversed.
+PAYMENT_REVERSED = "payment_reversed"
 MONZO_LINK_DOWN = "monzo_link_down"
 MONZO_LINK_RECOVERED = "monzo_link_recovered"
 MONZO_APPROVAL_DUE = "monzo_approval_due"
@@ -159,6 +161,53 @@ async def notify_queued_payments(session: AsyncSession, now: datetime) -> int:
                     "url": _payments_url(league),
                 },
                 tag=f"payment-queued-{entry.id}",
+                timezone_name=admin.timezone,
+                now_utc=now,
+                league_id=league.id,
+            )
+            told += 1
+    return told
+
+
+async def notify_reversed_payments(session: AsyncSession, now: datetime) -> int:
+    """Tell the site admins once about each payment reversed because Monzo declined it."""
+    rows = (
+        await session.execute(
+            select(LedgerEntry, League, Profile)
+            .join(League, League.id == LedgerEntry.league_id)
+            .join(Profile, Profile.id == LedgerEntry.player_id)
+            .where(
+                LedgerEntry.kind == LedgerKind.adjustment,
+                LedgerEntry.monzo_transaction_id.like("rev\\_%"),
+                LedgerEntry.created_at >= now - LOOKBACK,
+                _not_yet_sent(PAYMENT_REVERSED),
+            )
+            .order_by(LedgerEntry.created_at, LedgerEntry.id)
+        )
+    ).all()
+    if not rows:
+        return 0
+    admins = await _admin_players(session)
+    told = 0
+    for entry, league, member in rows:
+        if not await _claim(session, PAYMENT_REVERSED, str(entry.id), now):
+            continue
+        body = (
+            f"{format_pence(-entry.amount_pence)} from {member.display_name} to {league.name} "
+            "was declined by Monzo after it was recorded, so it no longer counts."
+        )
+        for admin in admins:
+            await send_notification(
+                session,
+                admin.id,
+                "A payment was reversed",
+                body,
+                data={
+                    "type": PAYMENT_REVERSED,
+                    "league_id": str(league.id),
+                    "url": _payments_url(league),
+                },
+                tag=f"payment-reversed-{entry.id}",
                 timezone_name=admin.timezone,
                 now_utc=now,
                 league_id=league.id,
@@ -426,6 +475,7 @@ async def prepare_payment_notices(session: AsyncSession, now: datetime) -> Prepa
     with collect_notification_intents() as intents:
         targeted = (
             await notify_queued_payments(session, now)
+            + await notify_reversed_payments(session, now)
             + await notify_monzo_link(session, now)
             + await notify_monzo_approval(session, now)
             + await notify_recorded_payments(session, now)
