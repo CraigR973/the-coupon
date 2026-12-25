@@ -36,7 +36,7 @@ The following contract remains the default and preserves existing rounds:
   paid to the organiser's Monzo payment link. The app records them and refuses an unpaid
   pick, and it never holds or moves money.
 
-### Two-game format — inactive, local build only
+### Two-game format — live since 23 Nov 2026
 
 The approved future format has one football-week parent, labelled by Saturday,
 with independent group and fantasy children. The parent format is immutable;

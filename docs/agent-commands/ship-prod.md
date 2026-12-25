@@ -247,7 +247,13 @@ Then run Railway from the repository root with every selector explicit.
 `git status --porcelain` immediately before this line, or uncommitted work ships
 to production:
 
+**Give the upload time on a slow line.** The archive is about 40 MB, and the CLI gives up
+after about 95 s by default: on a ~60 KB/s uplink on 22 Dec it failed six times that way,
+each leaving a `FAILED` deployment stuck at `SNAPSHOT_CODE` while production kept serving.
+`RAILWAY_HTTP_TIMEOUT=1500` (seconds) lets it wait, so set it on every upload:
+
 ```bash
+RAILWAY_HTTP_TIMEOUT=1500 \
 PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
 /opt/homebrew/bin/railway \
   up /Users/craigrobinson/the-coupon \
@@ -259,6 +265,13 @@ PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
 
 Poll for a terminal status with a delay between requests; a tight loop against
 the deployment API will rate-limit.
+
+**Record every failed upload.** An upload or build that fails leaves production unchanged,
+which is why such failures have gone unrecorded (seven of the last 60 API deployments by
+22 Dec, none named in STATUS). For each one, add to the shipment's STATUS line and
+`session-log.md` entry: the deployment id, the UTC time, the step it stopped at
+(`SNAPSHOT_CODE`, build, health check) and the error the CLI printed. Suspect this Mac's
+network before Railway: on 22 Dec the status page was green throughout.
 
 **When a deployment sits in `DEPLOYING` past its `healthcheckTimeout`, ask which
 step is stalled before touching anything.** `deployment list` reports only

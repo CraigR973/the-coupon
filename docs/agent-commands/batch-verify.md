@@ -16,13 +16,13 @@ Confirm the current branch is not `main`, then run **the whole gate as one comma
 That is the gate. It builds a venv from the pins, starts a clean `pgserver`, runs
 `alembic upgrade head`, and then runs ruff, mypy, the **complete** pytest suite, the
 deployment-config assertions, the frontend's install/lint/typecheck/test/build, the
-Playwright deep-link smoke, and the seeded coupon journey — twelve checks.
+Playwright deep-link smoke, and the seeded coupon journey. The counts it expects are in
+`scripts/ci-test-counts.env`, the one place they are kept.
 `SKIP_PROD_BUNDLE=1` drops the two browser checks, the smoke and the journey, and a run
 without them cannot stamp a tree for close-out.
 
-**Running pytest without a database is not this gate.** It is `800 passed, 550 skipped`
-(measured 2026-09-29, at 1,350 tests),
-and the skipped set is the HTTP pick flow, settlement, the scheduler jobs, slate
+**Running pytest without a database is not this gate.** It skips every Postgres-backed
+test, and the skipped set is the HTTP pick flow, settlement, the scheduler jobs, slate
 persistence, seeds and every migration test. Treating the database run as conditional —
 "when database behavior is in scope" — is how a batch reaches `main` without the core of
 the game having executed once, and `/phase-closeout` pushes `main`, which deploys the web
@@ -51,9 +51,8 @@ before the gate. They are not a substitute for it.
 
 ---
 
-**Ruff — use the version CI pins, not the shared venv's.** The venv this repo
-borrows (app-starter's) ships a much newer ruff than `requirements-dev.txt`
-pins, and the two disagree about formatting. Because `ruff format --check` is
+**Ruff — use the version CI pins, through `uvx`.** Another ruff (a newer one on
+`PATH`, or another project's venv) can disagree with the pin about formatting. Because `ruff format --check` is
 the *first* backend step in `.github/workflows/ci.yml`, a disagreement fails the
 job before `mypy`, `alembic upgrade head`, and `pytest` ever run — so a green
 local gate can hide a red main entirely. That happened across Batches 11-13.
@@ -71,8 +70,7 @@ not need the project's dependencies the way mypy does. Passing the directory
 rather than `.` keeps the "never `cd`" rule and still finds
 `apps/api/pyproject.toml`, so the non-default `line-length = 100` applies.
 
-Then the rest, from the gate's own venv (app-starter's venv has no Pillow and cannot
-collect the suite — see `AGENTS.md`):
+Then the rest, from the gate's own venv:
 
 ```bash
 PYTHONPATH=/Users/craigrobinson/the-coupon/apps/api \
