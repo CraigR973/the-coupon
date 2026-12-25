@@ -38,7 +38,7 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import exists, select, update
+from sqlalchemy import exists, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -165,6 +165,8 @@ class Recorded(StrEnum):
     before_pot_known = "before_pot_known"
     #: A top-up into a pot that no one league's link names. Batch 214.
     not_a_league_pot = "not_a_league_pot"
+    #: A payment through a league's earlier link, queued for the owner. Batch 300.
+    earlier_link = "earlier_link"
 
 
 def _link_id(transaction: Mapping[str, Any]) -> str | None:
@@ -514,15 +516,64 @@ async def _write_payment(
     return written is not None
 
 
+#: A league's earlier payment links, from the audit row a site admin's link change writes
+#: (``routers/leagues.py``: ``league_updated`` with ``monzo_link_id: {from, to}``). Batch 300:
+#: no column is needed, because every change through the app is already recorded there. The
+#: newest change wins, the league must still be live, and a link that is now any league's
+#: current link belongs to that league instead.
+_EARLIER_LINKS = text(
+    """
+    SELECT DISTINCT ON (a.changes->'monzo_link_id'->>'from')
+        a.changes->'monzo_link_id'->>'from' AS link_id,
+        a.target_id AS league_id
+    FROM audit_log a
+    JOIN leagues l ON l.id = a.target_id AND l.deleted_at IS NULL
+    WHERE a.action_type = 'league_updated'
+      AND a.target_table = 'leagues'
+      AND a.changes ? 'monzo_link_id'
+      AND a.changes->'monzo_link_id'->>'from' IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM leagues current
+          WHERE current.monzo_link_id = a.changes->'monzo_link_id'->>'from'
+      )
+    ORDER BY a.changes->'monzo_link_id'->>'from', a.timestamp DESC
+    """
+)
+
+
+async def earlier_links(db: AsyncSession) -> dict[str, uuid.UUID]:
+    """Each earlier payment link a live league used, and that league. Batch 300."""
+    rows = await db.execute(_EARLIER_LINKS)
+    return {str(row.link_id): row.league_id for row in rows if row.link_id}
+
+
 async def record_link_payment(
     db: AsyncSession, payment: LinkPayment, *, counting_since: datetime
 ) -> Recorded:
-    """Write one link payment to its league's ledger, once. The caller commits."""
+    """Write one link payment to its league's ledger, once. The caller commits.
+
+    Batch 300: a payment through a league's earlier link is written too, always unassigned,
+    so it waits in "Waiting to be matched" for the owner, and the payment-queued notice
+    tells the site admins. It used to be dropped without a word.
+    """
     if payment.occurred_at < counting_since:
         return Recorded.before_counting
     league_id = await db.scalar(select(League.id).where(League.monzo_link_id == payment.link_id))
     if league_id is None:
-        return Recorded.not_a_league_link
+        earlier = (await earlier_links(db)).get(payment.link_id)
+        if earlier is None:
+            return Recorded.not_a_league_link
+        written = await _write_payment(
+            db,
+            earlier,
+            None,
+            transaction_id=payment.transaction_id,
+            amount_pence=payment.amount_pence,
+            occurred_at=payment.occurred_at,
+            payer_user_id=payment.payer_user_id,
+            payer_name=payment.payer_name,
+        )
+        return Recorded.earlier_link if written else Recorded.duplicate
     player_id = await _member_for(db, league_id, payment.payer_user_id, payment.payer_name)
     written = await _write_payment(
         db,

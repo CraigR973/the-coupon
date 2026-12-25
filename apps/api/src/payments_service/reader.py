@@ -63,6 +63,7 @@ from src.payments_service.ingest import (
     a_league_lacks_its_pot,
     a_top_up_was_recognised,
     account_holders,
+    earlier_links,
     filing,
     league_pot_refs,
     learn_pots,
@@ -353,10 +354,11 @@ class PaymentsReader:
 
     @staticmethod
     async def _league_links(db: AsyncSession) -> set[str]:
+        """Every link a payment may count through: each league's, and its earlier ones."""
         rows = await db.scalars(
             select(League.monzo_link_id).where(League.monzo_link_id.is_not(None))
         )
-        return {link for link in rows if link}
+        return {link for link in rows if link} | set(await earlier_links(db))
 
     async def _register_webhooks(self, access_token: str, account_ids: list[str]) -> None:
         url = self.settings.webhook_url
