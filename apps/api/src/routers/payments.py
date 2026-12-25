@@ -24,7 +24,7 @@ from typing import Annotated, Literal
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,7 +36,7 @@ from src.models.league import League
 from src.models.league_membership import LeagueMembership
 from src.models.ledger import LedgerEntry, LedgerKind, PayerMapping
 from src.models.monzo_connection import APPROVAL_LASTS, MonzoConnection
-from src.models.profile import Profile
+from src.models.profile import Profile, UserRole
 from src.rate_limit import limiter, per_user_key
 from src.schemas import UtcDatetime
 from src.services.dues import (
@@ -109,6 +109,23 @@ class QueuedPayment(BaseModel):
     occurred_at: UtcDatetime
 
 
+class TopUp(BaseModel):
+    """A payment booked to a site admin, which may have been a member's money (Batch 307)."""
+
+    id: str
+    player_id: str
+    display_name: str
+    amount_pence: int
+    payer_name: str | None
+    occurred_at: UtcDatetime
+    #: Already moved to the member it was for, so it cannot move again.
+    moved: bool
+
+
+#: How many of the newest payments booked to a site admin the screen lists.
+TOP_UPS_LISTED = 20
+
+
 class SeasonPot(BaseModel):
     season: int
     label: str
@@ -152,6 +169,10 @@ class PaymentsOverview(BaseModel):
     #: screen may offer to connect. An older API sends nothing, and the screen keeps pointing
     #: at the payments service, whose start page that API's payments image still serves.
     monzo_connect_link: bool = True
+    #: Batch 307. The newest payments booked to a site admin, so the owner can move a top-up
+    #: to the member whose money it was. An older API sends nothing, and the screen offers
+    #: no move.
+    top_ups: list[TopUp] = Field(default_factory=list)
 
 
 class RecordCash(BaseModel):
@@ -383,6 +404,7 @@ async def payments_overview(
     )
     wanted = current_season() if season is None else season
     return PaymentsOverview(
+        top_ups=await _top_ups(db, league),
         entry_fee_pence=league.entry_fee_pence,
         payment_link_url=league.payment_link_url,
         monzo_link_id=league.monzo_link_id,
@@ -403,6 +425,47 @@ async def payments_overview(
             pot_pence=await season_pot(db, league.id, wanted),
         ),
     )
+
+
+async def _top_ups(db: AsyncSession, league: League) -> list[TopUp]:
+    """The newest payments booked to a site admin, and whether each has been moved."""
+    rows = (
+        await db.execute(
+            select(LedgerEntry, Profile)
+            .join(Profile, Profile.id == LedgerEntry.player_id)
+            .where(
+                LedgerEntry.league_id == league.id,
+                LedgerEntry.kind == LedgerKind.payment,
+                Profile.role == UserRole.admin,
+            )
+            .order_by(LedgerEntry.occurred_at.desc(), LedgerEntry.id)
+            .limit(TOP_UPS_LISTED)
+        )
+    ).all()
+    markers = {_moved_marker(entry.id): entry.id for entry, _ in rows}
+    moved: set[uuid.UUID] = set()
+    if markers:
+        notes = await db.scalars(
+            select(LedgerEntry.note).where(
+                LedgerEntry.league_id == league.id,
+                LedgerEntry.kind == LedgerKind.adjustment,
+                or_(*(LedgerEntry.note.contains(marker) for marker in markers)),
+            )
+        )
+        for note in notes:
+            moved.update(entry_id for marker, entry_id in markers.items() if marker in (note or ""))
+    return [
+        TopUp(
+            id=str(entry.id),
+            player_id=str(profile.id),
+            display_name=public_name(profile.display_name),
+            amount_pence=entry.amount_pence,
+            payer_name=entry.payer_name,
+            occurred_at=entry.occurred_at,
+            moved=entry.id in moved,
+        )
+        for entry, profile in rows
+    ]
 
 
 @router.post(

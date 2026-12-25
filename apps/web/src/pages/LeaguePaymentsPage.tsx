@@ -13,6 +13,7 @@ import type {
   MonzoLinkHealth,
   PaymentsOverview,
   QueuedPayment,
+  TopUp,
 } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -49,6 +50,12 @@ function paymentsErrorMessage(detail: string): string {
   switch (detail) {
     case 'PAYMENT_ALREADY_ASSIGNED':
       return 'That payment has already been assigned — the list was out of date.';
+    case 'PAYMENT_ALREADY_MOVED':
+      return 'That top-up has already been moved — the list was out of date.';
+    case 'PAYMENT_ALREADY_THEIRS':
+      return 'That top-up is already booked to them.';
+    case 'PAYMENT_NOT_ASSIGNED':
+      return 'Match that payment to a member first.';
     case 'CASH_OUT_EXCEEDS_CREDIT':
       return 'That is more than the member holds in credit.';
     case 'Member not found':
@@ -155,6 +162,16 @@ export function LeaguePaymentsPage() {
             timezone={timezone}
             onWritten={refresh}
           />
+
+          {data.top_ups !== undefined && (
+            <TopUps
+              slug={slug}
+              topUps={data.top_ups}
+              members={members}
+              timezone={timezone}
+              onWritten={refresh}
+            />
+          )}
 
           <Balances members={members} />
 
@@ -448,6 +465,148 @@ function QueuedRow({
           {assign.isPending ? 'Assigning…' : 'Assign'}
         </Button>
       </div>
+    </li>
+  );
+}
+
+/**
+ * Batch 307 (MN288-04). The payer map books every top-up to whoever moved the money, so the
+ * owner's top-ups for members land as the owner's own. Moving one writes a pair of entries,
+ * off the admin and onto the member, and the top-up itself stays on record. Shown only when
+ * the API sends the list: an older API cannot move a payment.
+ */
+function TopUps({
+  slug,
+  topUps,
+  members,
+  timezone,
+  onWritten,
+}: {
+  slug: string;
+  topUps: TopUp[];
+  members: MemberBalance[];
+  timezone: string;
+  onWritten: () => void;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Top-ups booked to an admin</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {topUps.length === 0 ? (
+          <p className="text-xs font-sans text-text-muted" data-testid="top-ups-empty">
+            None. A payment booked to a site admin shows here, in case it was a member’s money.
+          </p>
+        ) : (
+          <>
+            <p className="text-xs font-sans text-text-muted">
+              If one was a member’s money, move it to them. The top-up stays on record, and a
+              matching pair of entries moves it.
+            </p>
+            <ul className="flex flex-col gap-2" data-testid="top-ups">
+              {topUps.map((topUp) => (
+                <TopUpRow
+                  key={topUp.id}
+                  slug={slug}
+                  topUp={topUp}
+                  members={members}
+                  timezone={timezone}
+                  onWritten={onWritten}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function TopUpRow({
+  slug,
+  topUp,
+  members,
+  timezone,
+  onWritten,
+}: {
+  slug: string;
+  topUp: TopUp;
+  members: MemberBalance[];
+  timezone: string;
+  onWritten: () => void;
+}) {
+  const [playerId, setPlayerId] = useState('');
+  const move = useMutation({
+    mutationFn: () =>
+      apiFetch(`/api/v1/leagues/${slug}/payments/${topUp.id}/move`, {
+        method: 'POST',
+        body: JSON.stringify({ player_id: playerId }),
+      }),
+    onSuccess: () => {
+      const member = members.find((m) => m.player_id === playerId);
+      toast.success(`${formatPence(topUp.amount_pence)} moved to ${member?.display_name ?? 'the member'}`);
+      onWritten();
+    },
+    onError: (err) => {
+      toast.error('Could not move the top-up', {
+        description: paymentsErrorMessage(err instanceof Error ? err.message : ''),
+      });
+      onWritten();
+    },
+  });
+  const selectId = `move-${topUp.id}`;
+  const when = formatInstant(topUp.occurred_at, timezone, 'EEE d MMM, HH:mm');
+  const others = members.filter((m) => m.player_id !== topUp.player_id);
+
+  return (
+    <li
+      data-testid={`top-up-${topUp.id}`}
+      className="space-y-2 rounded-md border border-border bg-surface px-3 py-2 font-sans"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-text-primary">{topUp.display_name}</p>
+          <p className="text-xs text-text-muted">
+            {when}
+            {topUp.payer_name ? ` · ${topUp.payer_name}` : ''}
+          </p>
+        </div>
+        <p className="shrink-0 font-mono text-sm tabular-nums text-text-primary">
+          {formatPence(topUp.amount_pence)}
+        </p>
+      </div>
+      {topUp.moved ? (
+        <Badge variant="muted">Moved</Badge>
+      ) : (
+        <div className="flex gap-2">
+          <label htmlFor={selectId} className="sr-only">
+            Whose money was it?
+          </label>
+          <select
+            id={selectId}
+            value={playerId}
+            onChange={(e) => setPlayerId(e.target.value)}
+            className={SELECT_CLASS}
+          >
+            <option value="">Whose was it?</option>
+            {others.map((m) => (
+              <option key={m.player_id} value={m.player_id}>
+                {m.display_name}
+              </option>
+            ))}
+          </select>
+          <Button
+            type="button"
+            size="sm"
+            className="h-10 shrink-0"
+            disabled={!playerId || move.isPending}
+            onClick={() => move.mutate()}
+          >
+            {move.isPending ? 'Moving…' : 'Move'}
+          </Button>
+        </div>
+      )}
     </li>
   );
 }

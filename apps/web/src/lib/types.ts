@@ -408,6 +408,17 @@ export interface QueuedPayment {
   occurred_at: string;
 }
 
+/** Batch 307: a payment booked to a site admin, which may have been a member's money. */
+export interface TopUp {
+  id: string;
+  player_id: string;
+  display_name: string;
+  amount_pence: number;
+  payer_name: string | null;
+  occurred_at: string;
+  moved: boolean;
+}
+
 /**
  * How the payments service's Monzo connection is doing (Batch 208's API, Batch 210's
  * screen). `last_error` is a short code, and is news only when `last_error_at` is later
@@ -447,6 +458,12 @@ export interface PaymentsOverview {
    * from an older API, whose payments service still starts a connect from its own page.
    */
   monzo_connect_link?: boolean;
+  /**
+   * Batch 307. The newest payments booked to a site admin, so one can be moved to the member
+   * whose money it was. Absent from an older API, which cannot move a payment, so the screen
+   * offers nothing.
+   */
+  top_ups?: TopUp[];
 }
 
 // ── Pick — POST /leagues/{slug}/picks · GET .../gameweeks/{id}/pick ─────────

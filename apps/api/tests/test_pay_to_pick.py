@@ -1411,6 +1411,29 @@ async def test_a_payment_moves_once_and_moves_on_from_the_entry_it_wrote(
     )
 
 
+async def test_the_payments_screen_lists_top_ups_booked_to_an_admin_and_which_moved(
+    client_and_fake: tuple[AsyncClient, FakeBetfair], world: World
+) -> None:
+    """The screen's list to move from: payments booked to a site admin, not to members."""
+    client, _fake = client_and_fake
+    owner, member_e, _member_k, league, top_up = await _top_up_world(world)
+    await _record(league, _cash(league, member_e, FEE))
+    base = f"/api/v1/leagues/{league.slug}/payments"
+
+    listed = (await client.get(base, headers=_auth(owner))).json()["top_ups"]
+
+    assert [(row["id"], row["player_id"], row["amount_pence"], row["moved"]) for row in listed] == [
+        (str(top_up.id), str(owner.id), FEE, False)
+    ]
+    assert listed[0]["payer_name"] == "The Owner"
+    moved = await client.post(
+        f"{base}/{top_up.id}/move", json={"player_id": str(member_e.id)}, headers=_auth(owner)
+    )
+    assert moved.status_code == 201, moved.text
+    after = (await client.get(base, headers=_auth(owner))).json()["top_ups"]
+    assert [(row["id"], row["moved"]) for row in after] == [(str(top_up.id), True)]
+
+
 async def test_a_move_is_refused_where_it_cannot_apply_and_writes_nothing(
     client_and_fake: tuple[AsyncClient, FakeBetfair], world: World
 ) -> None:
