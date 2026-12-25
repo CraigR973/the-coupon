@@ -95,7 +95,6 @@ MEMBER_NOTIFICATION_RETENTION = timedelta(days=30)
 # is normal here, so every registration gets an explicit recovery window: at most half the
 # cadence, capped at one hour so a stale provider run cannot replay deep into another window.
 _FREQUENT_JOB_GRACE_SECONDS = 5 * 60
-_HOURLY_JOB_GRACE_SECONDS = 30 * 60
 _INFREQUENT_JOB_GRACE_SECONDS = 60 * 60
 
 log: structlog.stdlib.BoundLogger = structlog.get_logger(__name__)
@@ -734,6 +733,8 @@ async def run_discover_fixtures() -> bool:
 async def run_refresh_slate() -> bool:
     """Firm up the imminent card shortly before lock.
 
+    Not scheduled since Batch 306: the single-pick game is frozen, so this runs by hand only.
+
     Discovery already walked this round in days ago; this is the late pass that catches
     a postponement or a kick-off change. The horizon is 1 rather than the whole set,
     because the far weeks have not firmed up yet and re-fetching them would spend the
@@ -808,6 +809,8 @@ async def run_refresh_slate() -> bool:
 async def run_open_gameweeks() -> bool:
     """Open any scheduled gameweek whose announced pick-open time has passed.
 
+    Not scheduled since Batch 306: the single-pick game is frozen, so this runs by hand only.
+
     Label-keeping only, and deliberately so: the submit endpoint decides on the stored
     instant, so a member is never held out by a job that has not run. This is what makes
     the badge on the screen agree with the rule — which is the whole point of announcing
@@ -836,7 +839,10 @@ async def run_open_gameweeks() -> bool:
 
 
 async def run_lock_gameweeks() -> bool:
-    """Lock any open gameweek whose 14:30 deadline has passed (fires 14:30 UK, Saturdays)."""
+    """Lock any open gameweek whose deadline has passed.
+
+    Not scheduled since Batch 306: the single-pick game is frozen, so this runs by hand only.
+    """
     try:
         async with AsyncSessionLocal() as session:
             locked = await lock_due_gameweeks(session, _utc_now())
@@ -852,6 +858,8 @@ async def run_lock_gameweeks() -> bool:
 
 async def run_settle_gameweeks() -> bool:
     """Settle locked gameweeks against the provider's results and recompute standings.
+
+    Not scheduled since Batch 306: the single-pick game is frozen, so this runs by hand only.
 
     Every settleable round is settled from **one** provider read, not one read per round:
     :func:`~src.services.scoring.settle_gameweeks_via_provider` de-duplicates the
@@ -1111,6 +1119,8 @@ async def run_backfill_football_season() -> bool:
 async def run_pick_reminders() -> bool:
     """Nudge members who still owe a pick, about three hours before their round locks.
 
+    Not scheduled since Batch 306: the single-pick game is frozen, so this runs by hand only.
+
     Iterates rather than taking "the" open round: since Batch 14 each league has its
     own, so reminding only one would silently leave every other league unreminded.
 
@@ -1266,23 +1276,6 @@ def create_scheduler() -> AsyncIOScheduler:
         max_instances=1,
         misfire_grace_time=_INFREQUENT_JOB_GRACE_SECONDS,
     )
-    scheduler.add_job(
-        run_refresh_slate,
-        trigger="cron",
-        # Twice daily: leagues may play any day, so no day_of_week filter. The hours come
-        # from `ODDS_REFRESH_SLATE_HOURS` rather than from here (Batch 114) — they were
-        # `9,13`, and 13:00 London is ninety minutes before the default 14:30 lock, so the
-        # pass spent ~30 requests in the hour members are hardest to serve. A cron a
-        # deployment cannot change without a release is one nobody can move mid-incident.
-        hour=settings.odds_refresh_slate_hours,
-        minute=5,
-        timezone="Europe/London",
-        id="refresh_slate",
-        replace_existing=True,
-        coalesce=True,
-        max_instances=1,
-        misfire_grace_time=_INFREQUENT_JOB_GRACE_SECONDS,
-    )
     # Every ten minutes, and almost always free: the job reads the database first and
     # returns without a request unless some league has a round in play. Ten minutes is
     # chosen against what it is for — a member glancing at a score during the round —
@@ -1313,33 +1306,6 @@ def create_scheduler() -> AsyncIOScheduler:
         misfire_grace_time=_INFREQUENT_JOB_GRACE_SECONDS,
     )
     scheduler.add_job(
-        run_pick_reminders,
-        trigger="cron",
-        # Hourly at :15 — Batch 76. Clear of `open_gameweeks` at :01 and the lock sweep at
-        # :00 so the three never interleave. Daily at 11:00 could not deliver a reminder
-        # three hours before a deadline that moves with each league's window.
-        minute=15,
-        # **UTC, alone among the domain jobs** (Batch 147). On an hourly Europe/London
-        # cron the October fall-back skips an hour: firing goes 23:15 UTC straight to
-        # 01:15 UTC, because 00:15 occurs twice in local time and the trigger takes it
-        # once. Every other job recovers from a skipped hour — a round locks an hour
-        # late, discovery runs an hour late — but a reminder does not: its predicate is
-        # a narrow window around a deadline three hours out, so a round locking roughly
-        # 03:15-04:15 UTC that morning is simply never reminded.
-        #
-        # `gameweeks_due_a_reminder` already selects on the UTC lock instant, so the
-        # wall clock was never load-bearing here; it only had to fire once an hour, and
-        # UTC is the only zone in which "once an hour" is always true. The minute is
-        # unchanged, and London's offsets are whole hours, so the :15/:01/:00 separation
-        # from the other two hourly jobs holds exactly as before.
-        timezone="UTC",
-        id="pick_reminders",
-        replace_existing=True,
-        coalesce=True,
-        max_instances=1,
-        misfire_grace_time=_HOURLY_JOB_GRACE_SECONDS,
-    )
-    scheduler.add_job(
         run_payment_notices,
         trigger="cron",
         # Every ten minutes — Batch 213. :07 and its tens are free: live scores take :x2,
@@ -1352,40 +1318,13 @@ def create_scheduler() -> AsyncIOScheduler:
         max_instances=1,
         misfire_grace_time=_FREQUENT_JOB_GRACE_SECONDS,
     )
-    scheduler.add_job(
-        run_open_gameweeks,
-        trigger="cron",
-        minute=1,  # hourly, a minute clear of the lock sweep so the two never interleave
-        timezone="Europe/London",
-        id="open_gameweeks",
-        replace_existing=True,
-        coalesce=True,
-        max_instances=1,
-        misfire_grace_time=_HOURLY_JOB_GRACE_SECONDS,
-    )
-    scheduler.add_job(
-        run_lock_gameweeks,
-        trigger="cron",
-        minute=0,  # hourly: each round carries its own lock, this only decides when to look
-        timezone="Europe/London",
-        id="lock_gameweeks",
-        replace_existing=True,
-        coalesce=True,
-        max_instances=1,
-        misfire_grace_time=_HOURLY_JOB_GRACE_SECONDS,
-    )
-    scheduler.add_job(
-        run_settle_gameweeks,
-        trigger="cron",
-        hour="18,20,22",  # evening sweeps, every day — leagues may finish on any of them
-        minute=5,  # after the hourly lock/open sweep, so a just-finished round is eligible
-        timezone="Europe/London",
-        id="settle_gameweeks",
-        replace_existing=True,
-        coalesce=True,
-        max_instances=1,
-        misfire_grace_time=_INFREQUENT_JOB_GRACE_SECONDS,
-    )
+    # Batch 306 (CR285-05): the single-pick game is frozen as a read-only archive (owner
+    # decision, 24 Dec), so its five jobs are no longer scheduled: the hourly open and lock
+    # sweeps, the slate refresh, the evening settlement sweeps and the pick reminders. Each
+    # touched only single-pick rounds, or handed off to the two-game passes registered
+    # below, which run every minute on their own. Their coroutines stay runnable by hand
+    # from ``run_scheduled`` and the admin jobs page, and the history they wrote stays
+    # readable.
     # Batch 95. Registered only once the owner has switched it on, so a deployment without
     # a bucket schedules nothing and spends no egress. Monday 04:00 London is the owner's
     # choice (2026-09-25): clear of Sunday's 04:00 catalogue walk and of the 06:00 jobs, and

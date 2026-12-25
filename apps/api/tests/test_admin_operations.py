@@ -45,6 +45,7 @@ from src.models.league_membership import LeagueMembership
 from src.models.pick import Pick, PickMarket, PickOutcome, PickStatus
 from src.models.profile import Profile, UserRole
 from src.rate_limit import limiter
+from src.scheduler import create_scheduler
 from src.services.admin_ops import (
     REQUESTS_PER_SLATE_WALK,
     job_by_key,
@@ -446,6 +447,35 @@ async def test_the_sync_screen_says_what_a_run_costs_before_it_is_pressed(
     assert by_key["refresh-slate"]["spends_budget"] is True
     assert by_key["refresh-slate"]["provider_requests"] == REQUESTS_PER_SLATE_WALK
     assert by_key["sync-football"]["spends_budget"] is False
+
+
+async def test_the_sync_screen_shows_no_next_run_for_the_frozen_single_pick_jobs(
+    client: AsyncClient,
+) -> None:
+    """Batch 306: the single-pick game's jobs still run by hand but are no longer scheduled.
+
+    The screen reads the live scheduler, so it says "not scheduled" for them rather than a
+    time that never comes, while a job that still runs keeps its next time.
+    """
+    admin = await _profile(UserRole.admin)
+    scheduler = create_scheduler()
+    scheduler.start(paused=True)
+    had_scheduler = hasattr(app.state, "scheduler")
+    previous = getattr(app.state, "scheduler", None)
+    app.state.scheduler = scheduler
+    try:
+        body = (await client.get("/api/v1/admin/jobs", headers=_auth(admin))).json()
+    finally:
+        if had_scheduler:
+            app.state.scheduler = previous
+        else:
+            del app.state.scheduler
+        scheduler.shutdown(wait=False)
+
+    by_key = {job["key"]: job for job in body["jobs"]}
+    for key in ("open", "lock", "settle", "remind", "refresh-slate"):
+        assert by_key[key]["next_run_utc"] is None, key
+    assert by_key["discover-fixtures"]["next_run_utc"] is not None
 
 
 async def test_a_free_job_runs_and_is_never_refused_for_budget(client: AsyncClient) -> None:

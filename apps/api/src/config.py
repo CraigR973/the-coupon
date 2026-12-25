@@ -262,6 +262,9 @@ class Settings(BaseSettings):
     #
     # A setting rather than a literal because a cron a deployment cannot change without a
     # release is one nobody can move during an incident.
+    #
+    # Since Batch 306 no job reads it: the slate pass belonged to the frozen single-pick
+    # game and is no longer scheduled. Kept until the owner retires the variable.
     odds_refresh_slate_hours: str = "9,11"
 
     # How many upcoming Saturdays the daily discovery job walks into `fixtures`. Fixture

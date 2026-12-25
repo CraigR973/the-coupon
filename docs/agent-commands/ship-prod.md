@@ -283,10 +283,12 @@ to roll back *to* that differs from what is already live.
 
 While such a stall lasts, **two containers are running and both have
 `SCHEDULER_ENABLED=true`**, against the "exactly one scheduler" invariant L3 and
-L4 rest on. The hourly open/lock sweeps are idempotent status transitions and the
-settlement sweeps no-op when nothing is settleable, but the 11:00 pick reminders
-would double-notify every member. If a stall looks like it will outlast the next
-reminder window, say so rather than waiting silently.
+L4 rest on. Since Batch 306 the single-pick game's open, lock, settlement and
+reminder sweeps no longer run. The two-game passes run every minute in both
+containers while a stall lasts, but each notice is claimed once per recipient
+before it is sent (`claim_recipient`, on `uq_notification_sends_kind_subject`), so a
+second container cannot send it again. If a stall looks like it will outlast a few
+minutes, say so rather than waiting silently.
 
 Capture the new deployment ID. Poll its status with the same explicit project,
 environment, and service selectors until it is `SUCCESS`, or stop and roll

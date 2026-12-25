@@ -102,11 +102,6 @@ def test_create_scheduler_registers_baseline_jobs() -> None:
             "discover_fixtures",
             "discover_full_catalogue",
             "warm_odds_marker",
-            "refresh_slate",
-            "pick_reminders",
-            "open_gameweeks",
-            "lock_gameweeks",
-            "settle_gameweeks",
             "sync_football_data",
             "live_scores",
             "prune_refresh_tokens",
@@ -160,17 +155,12 @@ def test_create_scheduler_registers_baseline_jobs() -> None:
         expected_grace = {
             "connection_warmup": 300,
             "live_scores": 300,
-            "lock_gameweeks": 1800,
-            "open_gameweeks": 1800,
-            "pick_reminders": 1800,
             "prune_refresh_tokens": 3600,
             "prune_rate_limit_counters": 3600,
             "discover_fixtures": 3600,
             "discover_full_catalogue": 3600,
             "warm_odds_marker": 3600,
-            "refresh_slate": 3600,
             "sync_football_data": 3600,
-            "settle_gameweeks": 3600,
             "payment_notices": 300,
         }
         for job_id, grace in expected_grace.items():
@@ -185,7 +175,7 @@ def test_create_scheduler_registers_baseline_jobs() -> None:
 
 
 def test_create_scheduler_domain_jobs_fire_on_uk_wall_clock() -> None:
-    """The Coupon jobs run on Europe/London wall-clock so 14:30 lock survives BST/GMT."""
+    """The Coupon's daily jobs run on Europe/London wall-clock, so each keeps its hour."""
     scheduler = create_scheduler()
     try:
         # None of these filter on a weekday. They did when every league played the
@@ -194,13 +184,6 @@ def test_create_scheduler_domain_jobs_fire_on_uk_wall_clock() -> None:
         expected = {
             # Discovery is daily and early — the pre-fetch half of the Batch 11 split.
             "discover_fixtures": "cron[hour='6', minute='5']",
-            # Batch 114 took the hours out of the source and moved the late pass clear of
-            # the lock; `test_the_late_slate_pass_is_clear_of_the_lock_hour` is the rule.
-            "refresh_slate": f"cron[hour='{settings.odds_refresh_slate_hours}', minute='5']",
-            # Hourly, a minute clear of the lock sweep so the two never interleave.
-            "open_gameweeks": "cron[minute='1']",
-            "lock_gameweeks": "cron[minute='0']",
-            "settle_gameweeks": "cron[hour='18,20,22', minute='5']",
             # Batch 119. The weekly full-catalogue walk gets its own hour on the quietest
             # morning — it costs the untrimmed catalogue, so sharing 06:05 with the daily
             # run would put both back over the 100/hour plan that caused the outage.
@@ -216,11 +199,39 @@ def test_create_scheduler_domain_jobs_fire_on_uk_wall_clock() -> None:
             assert str(job.trigger.timezone) == "Europe/London"
             assert job.coalesce is True
             assert job.max_instances == 1
+    finally:
+        if scheduler.running:
+            scheduler.shutdown(wait=False)
 
-        # `pick_reminders` is deliberately **not** in that set — see Batch 147 below.
-        reminders = scheduler.get_job("pick_reminders")
-        assert reminders is not None
-        assert str(reminders.trigger.timezone) != "Europe/London"
+
+#: The single-pick game's jobs, frozen with it by Batch 306 (CR285-05, owner decision 24 Dec).
+FROZEN_SINGLE_PICK_JOBS = (
+    "open_gameweeks",
+    "lock_gameweeks",
+    "refresh_slate",
+    "settle_gameweeks",
+    "pick_reminders",
+)
+
+
+@pytest.mark.parametrize("two_games_enabled", [False, True])
+def test_the_frozen_single_pick_games_jobs_are_not_scheduled(
+    monkeypatch: pytest.MonkeyPatch, two_games_enabled: bool
+) -> None:
+    """Batch 306: the single-pick game is a read-only archive, so none of its five jobs runs.
+
+    The evening settlement sweep and the slate refresh handed off to the two-game passes
+    when a two-game week was active. Those passes run every minute on their own, so with
+    two games on they are still registered and nothing the live game needs went with them.
+    """
+    monkeypatch.setattr(settings, "two_games_enabled", two_games_enabled)
+    scheduler = create_scheduler()
+    try:
+        for job_id in FROZEN_SINGLE_PICK_JOBS:
+            assert scheduler.get_job(job_id) is None, job_id
+        if two_games_enabled:
+            job_ids = {job.id for job in scheduler.get_jobs()}
+            assert {"two_game_settlement", "two_game_discovery"} <= job_ids
     finally:
         if scheduler.running:
             scheduler.shutdown(wait=False)
@@ -234,6 +245,10 @@ def test_create_scheduler_domain_jobs_fire_on_uk_wall_clock() -> None:
 # hour late — but a reminder does not: its predicate is a narrow window around a deadline
 # three hours out, so a round locking roughly 03:15-04:15 UTC that morning is never
 # reminded at all.
+#
+# Batch 306 stopped scheduling the reminder with the rest of the single-pick game, so the
+# tests that read its trigger went with it. The rule stands for any hourly job whose
+# window is narrow, which is what the test left here shows.
 
 #: The 2026 fall-back: 02:00 BST becomes 01:00 GMT, so 01:00-02:00 local happens twice.
 FALL_BACK = datetime(2026, 10, 25, tzinfo=ZoneInfo("UTC"))
@@ -273,26 +288,6 @@ def test_registered_cron_jobs_do_not_share_a_minute() -> None:
             scheduler.shutdown(wait=False)
 
 
-def test_the_lock_sweep_stays_before_opening_and_settlement() -> None:
-    """Staggering must preserve the state transition order at an evening boundary."""
-    scheduler = create_scheduler()
-    try:
-        london = ZoneInfo("Europe/London")
-        start = datetime(2026, 8, 8, 17, 59, tzinfo=london)
-        next_fires = {
-            job_id: scheduler.get_job(job_id).trigger.get_next_fire_time(None, start)
-            for job_id in ("lock_gameweeks", "open_gameweeks", "settle_gameweeks")
-        }
-        assert next_fires == {
-            "lock_gameweeks": datetime(2026, 8, 8, 18, 0, tzinfo=london),
-            "open_gameweeks": datetime(2026, 8, 8, 18, 1, tzinfo=london),
-            "settle_gameweeks": datetime(2026, 8, 8, 18, 5, tzinfo=london),
-        }
-    finally:
-        if scheduler.running:
-            scheduler.shutdown(wait=False)
-
-
 @pytest.mark.asyncio
 async def test_a_job_runs_after_the_event_loop_is_busy_past_its_old_grace() -> None:
     """A 1.5-second stall used to miss the job; the registered grace now recovers it."""
@@ -306,12 +301,14 @@ async def test_a_job_runs_after_the_event_loop_is_busy_past_its_old_grace() -> N
         ran.set()
 
     try:
+        # Batch 306 moved this onto the payment notices, whose five-minute grace is the
+        # tightest of the cron jobs always registered, when the lock sweep stopped running.
         for job in scheduler.get_jobs():
-            if job.id != "lock_gameweeks":
+            if job.id != "payment_notices":
                 scheduler.remove_job(job.id)
-        scheduler.modify_job("lock_gameweeks", func=record_run)
+        scheduler.modify_job("payment_notices", func=record_run)
         scheduler.reschedule_job(
-            "lock_gameweeks",
+            "payment_notices",
             trigger="date",
             run_date=datetime.now(UTC) + timedelta(seconds=0.5),
         )
@@ -330,29 +327,6 @@ async def test_a_job_runs_after_the_event_loop_is_busy_past_its_old_grace() -> N
             scheduler.shutdown(wait=False)
 
 
-def test_the_reminder_fires_in_every_utc_hour_across_the_fall_back() -> None:
-    """The fix, as the hours it actually fires in."""
-    scheduler = create_scheduler()
-    try:
-        job = scheduler.get_job("pick_reminders")
-        assert job is not None
-        fired = _firings(job.trigger, FALL_BACK - timedelta(hours=2), 8)
-    finally:
-        if scheduler.running:
-            scheduler.shutdown(wait=False)
-
-    hours = [moment.hour for moment in fired]
-    # Not `sorted()`: the window crosses midnight, so the sequence is 22, 23, 0, 1…
-    assert len(hours) == len(set(hours)), f"it fired twice in one hour: {hours}"
-    # Eight consecutive UTC hours, none missing — 22:00, 23:00 the night before, then
-    # 00:00 through 05:00, which is the range the skipped firing sat in.
-    assert len(fired) == 8, f"fired {len(fired)} times in eight hours: {hours}"
-    assert all(
-        (later - earlier) == timedelta(hours=1)
-        for earlier, later in zip(fired, fired[1:], strict=False)
-    ), hours
-
-
 def test_a_london_hourly_cron_would_have_skipped_one() -> None:
     """The premise, so the test above is a fix rather than a coincidence.
 
@@ -367,31 +341,6 @@ def test_a_london_hourly_cron_would_have_skipped_one() -> None:
         "re-derive whether Batch 147's fix is still needed before relaxing it"
     )
     assert len(fired) < 8
-
-
-def test_a_round_locking_in_the_repeated_hour_is_reminded_exactly_once() -> None:
-    """End to end on the arithmetic: the firing exists, and it is the right one.
-
-    A round locking at 04:00 UTC that morning is due its reminder three hours earlier,
-    at 01:00 UTC — inside the window the London cron used to skip.
-    """
-    scheduler = create_scheduler()
-    try:
-        job = scheduler.get_job("pick_reminders")
-        assert job is not None
-        fired = _firings(job.trigger, FALL_BACK, 6)
-    finally:
-        if scheduler.running:
-            scheduler.shutdown(wait=False)
-
-    locks_at = FALL_BACK + timedelta(hours=4)
-    due_from = locks_at - timedelta(hours=3, minutes=30)
-    due_to = locks_at - timedelta(hours=2, minutes=30)
-    covering = [moment for moment in fired if due_from <= moment <= due_to]
-
-    assert (
-        len(covering) == 1
-    ), f"a round locking at {locks_at:%H:%M} UTC is covered by {len(covering)} firings"
 
 
 # ── Batch 114: the late slate pass must not spend the pick hour ──────────────
@@ -420,22 +369,6 @@ def test_the_late_slate_pass_is_clear_of_the_lock_hour() -> None:
             f"{DEFAULT_LOCK_HOUR:g} lock, which is the spend this batch removed"
         )
     assert max(hours) < DEFAULT_LOCK_HOUR, "a pass after the lock cannot firm up a card"
-
-
-def test_the_late_slate_pass_schedule_is_a_setting_rather_than_a_literal() -> None:
-    """A cron a deployment cannot change without a release is one nobody can move.
-
-    2026-09-05's answer to an exhausted quota was to change two environment variables on
-    the running service. The schedule that was spending it was not reachable that way.
-    """
-    scheduler = create_scheduler()
-    try:
-        job = scheduler.get_job("refresh_slate")
-        assert job is not None
-        assert settings.odds_refresh_slate_hours in str(job.trigger)
-    finally:
-        if scheduler.running:
-            scheduler.shutdown(wait=False)
 
 
 # ---------------------------------------------------------------------------
@@ -861,6 +794,26 @@ async def test_run_settle_gameweeks_swallows_errors() -> None:
     ):
         ok = await run_settle_gameweeks()
     assert ok is False
+
+
+@pytest.mark.asyncio
+async def test_settling_by_hand_still_hands_a_two_game_week_to_its_own_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Batch 306: with the evening sweeps gone, "Settle locked rounds" on the sync screen is
+    the only way this runs. During a two-game week it must still hand the work to the
+    two-game pass rather than ask the odds provider for single-pick results."""
+    monkeypatch.setattr(settings, "two_games_enabled", True)
+    two_game = AsyncMock(return_value=True)
+    with (
+        patch("src.services.two_game_settlement.active", new=AsyncMock(return_value=True)),
+        patch("src.scheduler.run_two_game_settlement", new=two_game),
+        patch("src.scheduler.odds_session.acquire", new=AsyncMock()) as acquire,
+    ):
+        ok = await run_settle_gameweeks()
+    assert ok is True
+    two_game.assert_awaited_once()
+    acquire.assert_not_awaited()
 
 
 @pytest.mark.asyncio
