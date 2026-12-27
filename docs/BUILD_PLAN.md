@@ -3653,6 +3653,22 @@ The repo is public, so committed text uses roles and counts only.
   **Opus 5.5 · high. API-carrying: Release B, live by Thu 7 Jan, before the first January cup
   weekend.**
 
+  **Oracle changes approved (owner, 27 Dec 2026, recorded 14:41:13 UTC):** this batch may change
+  only these two expected lines, sent to the owner in chat and approved ("Approve both lines
+  (Recommended)"). The go for this approval-only commit on `main` was recorded at 14:55:56 UTC
+  ("Yes, and record 295's approval (Recommended)"). Both are in
+  `apps/api/tests/test_odds_api.py`, in `test_a_tie_with_no_90_minute_score_says_so`: that tie no
+  longer settles on its score after extra time, but is held for a person.
+  - `assert {o.outcome for o in settlement.outcomes if o.won} == {Outcome.AWAY, Outcome.YES}`
+    becomes `assert settlement.settled is False and settlement.held == HELD_EXTRA_TIME`.
+  - The warning it checks, "odds-api tie settled on its score after extra time", becomes
+    "odds-api tie held for its score after 90 minutes".
+
+  Only the first is a removed oracle, so only that line is fingerprinted in the guard. The same
+  line also stands in `test_without_a_90_minute_score_the_headline_settles_it`, where it is not
+  approved to change and must stay. The two other test lines the batch replaces are imports that
+  gain a name. Everything else is added.
+
 - [ ] **Batch 296 — Job records, a scheduler heartbeat, alarms that cannot go missing** —
   specified from `03-operations.md`: OP287-01 (the code half), OP287-02 and OP287-03
   (Med-High), plus OP287-05's drift check.

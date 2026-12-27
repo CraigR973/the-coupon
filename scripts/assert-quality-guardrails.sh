@@ -297,6 +297,10 @@ EOF
 apps/web/src/test/LoginPage.test.tsx|expect(screen.getByText(/one pick\. one coupon\. every saturday/i)).toBeTruthy();
 EOF
       ;;
+    295) cat <<'EOF'
+apps/api/tests/test_odds_api.py|assert {o.outcome for o in settlement.outcomes if o.won} == {Outcome.AWAY, Outcome.YES}
+EOF
+      ;;
   esac
 }
 
@@ -329,6 +333,7 @@ approved_oracle_paths() {
     272) echo "apps/web/src/test/PlayerProfilePage.test.tsx apps/web/src/test/FantasyMemberPicks.test.tsx apps/web/src/test/HomeTwoGames.test.tsx" ;;
     275) echo "apps/web/src/test/FootballPage.test.tsx apps/web/src/test/footballResults.test.ts" ;;
     280) echo "apps/web/src/test/LoginPage.test.tsx" ;;
+    295) echo "apps/api/tests/test_odds_api.py" ;;
   esac
 }
 
