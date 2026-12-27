@@ -11535,10 +11535,13 @@ commits for Batches 272 and 280 did
 - Migration `034` is additive: `job_runs`, and an inbox row may name no league. The API image cannot roll back
   past it; `docs/runbooks/migration-034-recovery.md` is a forward fix.
 - The owner approved the three alarm texts and the inbox change on 27 Dec (recorded 14:41:13 UTC).
+- Released the same day: API by 18:13:55 UTC, which applied `034`, and payments by 18:15:42 UTC, both on `a8ac340`;
+  drift in sync, RLS 43 of 43, 0 public grants, settled picks and final games identical before and after; the
+  first jobs recorded `ok` and the scheduler route answered 200.
 - **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
 
 ### Follow-ups
 - Owner: point an uptime monitor at `/api/v1/health/scheduler`; until then nothing outside the app watches it.
 - The deploy-drift workflow first runs by itself on Mon 28 Dec at 07:30 UTC; only that run proves it on GitHub.
 
-**Next:** 296's release, then Batch 297, which waits for the owner's answers.
+**Next:** Batch 297, which waits for the owner's answers.
