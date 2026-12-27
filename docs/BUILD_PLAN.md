@@ -3636,7 +3636,7 @@ The repo is public, so committed text uses roles and counts only.
   phrases need exact-line approval. If this slips past Sat 9 Jan, the owner voids by hand from
   Admin → Results. **Opus 5.5 · high. API-carrying: Release B, live by Thu 7 Jan.**
 
-- [ ] **Batch 295 — Results that disagree, or include extra time, wait for a person** —
+- [x] **Batch 295 — Results that disagree, or include extra time, wait for a person** ✅ 2026-12-27 —
   specified from `05-settlement-data.md`: SX289-02 and SX289-03 (Med).
 
   Work:

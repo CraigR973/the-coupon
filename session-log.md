@@ -11501,3 +11501,22 @@ commits for Batches 272 and 280 did
   `AGENTS.md`, which is protected, and `scripts/agent/batch-verify.sh`.
 
 **Next:** Batch 295.
+
+## Batch 295 — Results that disagree, or include extra time, wait for a person
+**Commits:** `9ca0f46` · verified: `scripts/ci-local.sh` PASS (12 checks, 2,584 backend, 1,795 frontend,
+1 seeded journey, zero skips, tree `e8eb5705`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52141507899 PASS for `9ca0f467b66e675317a1d28dca33dfefa64626d1`
+
+### Key facts for future sessions
+- A finished result with extra time (`ot` in its periods) and no 90-minute score is held: every pick stays
+  pending and the site admins get one push per match, from the two-game pass, the legacy settle and the late
+  read after the Monday 00:00 void. A match without extra time still settles on its headline score.
+- `cross_check_results` runs at 09:45 London, not straight after the 06:30 read, because an admin's quiet hours
+  drop a push while its once-only claim is still taken. It reads only the database.
+- The check skips a stored match marked `AET` or `Pen`: its stored goals include extra time.
+- The owner approved both alert texts and the two expected lines on 27 Dec (recorded 14:41:13 UTC).
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push
+
+### Follow-ups
+- None in code. 295's `/ship-prod` also carries Batch 311's test-only debt.
+
+**Next:** 295's release, then Batch 296.

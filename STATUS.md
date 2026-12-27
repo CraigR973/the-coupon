@@ -33,6 +33,10 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 295 is merged** (27 Dec, `9ca0f46`, API-only; **a `/ship-prod` is owed**, on the owner's word, "as
+  soon as the code is done"): a cup tie with extra time and no 90-minute score settles nothing and pushes the
+  admins once; at 09:45 London each day last week's settled legs are settled again from the stored results,
+  and a disagreement pushes the admins once. No provider request.
 - **Batch 310 is merged** (27 Dec, `2fe29a7`, docs only; nothing to ship): the release, rollback and
   verify commands name the Railway tool and Node 24.24.0 installed on the new Mac.
 - **Batch 311 is merged** (27 Dec, `d7213d1`, test-only under `apps/api`; **a behaviour-neutral `/ship-prod` is
@@ -597,7 +601,7 @@ Checked 2026-10-03.
   that stamp when only `docs/BUILD_PLAN.md`, `session-log.md` and `STATUS.md` changed, otherwise it
   reruns the gate, and waits for both pushed SHAs to pass CI before the group continues. It refuses a test
   count that falls, or that rises without `scripts/ci-test-counts.env` being raised
-  (backend 2,570, frontend 1,795, journey 1; checked 2026-12-27). About 9 minutes on the
+  (backend 2,584, frontend 1,795, journey 1; checked 2026-12-27). About 9 minutes on the
   Apple-silicon Mac the project moved to on 27 Dec (2026-12-27). Without a database the backend
   suite is 800 passed and 550 skipped at 1,350 tests (2026-09-29) — not the gate.
 - **Backend** runs from the gate's own venv, `~/.cache/the-coupon/ci-local-venv`, built from
@@ -632,7 +636,7 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** Batch 295, then 296, each released as soon as it
+**Next:** 295's release, then Batch 296, each released as soon as it
 is ready (the owner, 27 Dec). The other parked review batches wait for the owner's answers. Before
 activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
 card. Confirm a natural payment on the organiser's Payments screen. Batch 211 stays deferred; the
