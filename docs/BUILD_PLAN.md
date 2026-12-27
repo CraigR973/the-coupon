@@ -3669,7 +3669,7 @@ The repo is public, so committed text uses roles and counts only.
   approved to change and must stay. The two other test lines the batch replaces are imports that
   gain a name. Everything else is added.
 
-- [ ] **Batch 296 — Job records, a scheduler heartbeat, alarms that cannot go missing** —
+- [x] **Batch 296 — Job records, a scheduler heartbeat, alarms that cannot go missing** ✅ 2026-12-27 —
   specified from `03-operations.md`: OP287-01 (the code half), OP287-02 and OP287-03
   (Med-High), plus OP287-05's drift check.
 

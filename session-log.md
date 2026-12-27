@@ -11522,3 +11522,23 @@ commits for Batches 272 and 280 did
 - None in code. 295's `/ship-prod` also carries Batch 311's test-only debt.
 
 **Next:** Batch 296.
+
+## Batch 296 — Job records, a scheduler heartbeat, alarms that cannot go missing
+**Commits:** `76b5790`, `04e5f54` · verified: `scripts/ci-local.sh` PASS (12 checks, 2,607 backend,
+1,795 frontend, 1 seeded journey, zero skips, tree `b8638d37`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52146132850 PASS for `04e5f547a436f9e1d642f4ace95b11e54cf70b1a`
+
+### Key facts for future sessions
+- `job_records.register(scheduler.get_jobs())` must stay the last line of `create_scheduler`: a job added after
+  it runs unrecorded and unwatched. A job's returned success flag decides `ok` or `failed`, so a job must return one.
+- The watch runs inside the ten-minute warmup, not as a job of its own. `/api/v1/health/scheduler` answers 503
+  when nothing has started for 20 minutes or any job, the weekly backup included, is overdue.
+- Migration `034` is additive: `job_runs`, and an inbox row may name no league. The API image cannot roll back
+  past it; `docs/runbooks/migration-034-recovery.md` is a forward fix.
+- The owner approved the three alarm texts and the inbox change on 27 Dec (recorded 14:41:13 UTC).
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- Owner: point an uptime monitor at `/api/v1/health/scheduler`; until then nothing outside the app watches it.
+- The deploy-drift workflow first runs by itself on Mon 28 Dec at 07:30 UTC; only that run proves it on GitHub.
+
+**Next:** 296's release, then Batch 297, which waits for the owner's answers.
