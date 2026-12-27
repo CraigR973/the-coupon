@@ -11514,9 +11514,11 @@ commits for Batches 272 and 280 did
   drop a push while its once-only claim is still taken. It reads only the database.
 - The check skips a stored match marked `AET` or `Pen`: its stored goals include extra time.
 - The owner approved both alert texts and the two expected lines on 27 Dec (recorded 14:41:13 UTC).
+- Released the same day, the first release from the new Mac: API by 17:33:54 UTC and payments by 17:35:35 UTC, both
+  on `43ef734`, drift in sync, RLS 42 of 42, 0 public grants; settled picks and final games identical before and after.
 - **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push
 
 ### Follow-ups
 - None in code. 295's `/ship-prod` also carries Batch 311's test-only debt.
 
-**Next:** 295's release, then Batch 296.
+**Next:** Batch 296.
