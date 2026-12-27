@@ -23,7 +23,7 @@ from unittest.mock import patch
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from src.auth import create_access_token, hash_pin
 from src.database import AsyncSessionLocal
@@ -47,6 +47,30 @@ pytestmark = pytest.mark.skipif(
 #: failing when the calendar moves past it.
 ROUND_DAY = date(2027, 3, 6)
 
+# The API reads through a session of its own, so every helper below commits. What they make is
+# recorded here and deleted after each test (the pattern Batch 266 set). Left behind, a round
+# settled "2 days ago" locks that football week for every later module: from 25 to 31 Dec it
+# locked the Christmas week that two `test_season_calendar` tests declare an extra date into.
+_COMMITTED: dict[str, list[uuid.UUID]] = {"profiles": [], "leagues": [], "fixtures": []}
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _delete_committed_rows() -> AsyncIterator[None]:
+    yield
+    profiles, leagues, fixtures = (
+        list(_COMMITTED[key]) for key in ("profiles", "leagues", "fixtures")
+    )
+    for ids in _COMMITTED.values():
+        ids.clear()
+    async with AsyncSessionLocal() as db:
+        # A fixture takes its round links and picks with it; a league, its rounds.
+        await db.execute(delete(Fixture).where(Fixture.id.in_(fixtures)))
+        await db.execute(delete(Gameweek).where(Gameweek.league_id.in_(leagues)))
+        await db.execute(delete(LeagueMembership).where(LeagueMembership.league_id.in_(leagues)))
+        await db.execute(delete(League).where(League.id.in_(leagues)))
+        await db.execute(delete(Profile).where(Profile.id.in_(profiles)))
+        await db.commit()
+
 
 @pytest_asyncio.fixture
 async def client() -> AsyncIterator[AsyncClient]:
@@ -68,6 +92,7 @@ async def _profile(role: UserRole = UserRole.player) -> Profile:
         session.add(profile)
         await session.commit()
         await session.refresh(profile)
+        _COMMITTED["profiles"].append(profile.id)
         return profile
 
 
@@ -119,6 +144,8 @@ async def _settled_pick(
         session.add(pick)
         await session.commit()
         await session.refresh(pick)
+        _COMMITTED["leagues"].append(league.id)
+        _COMMITTED["fixtures"].append(fixture.id)
         return pick
 
 
@@ -376,6 +403,8 @@ async def _one_match_in_two_leagues() -> _Match:
             session.add(pick)
             picks[key] = pick
         await session.commit()
+        _COMMITTED["leagues"].extend([first.id, second.id])
+        _COMMITTED["fixtures"].append(fixture.id)
         return _Match(
             admin,
             alice,
@@ -426,6 +455,8 @@ async def _pending_only_match() -> Pick:
         )
         session.add(pick)
         await session.commit()
+        _COMMITTED["leagues"].append(league.id)
+        _COMMITTED["fixtures"].append(fixture.id)
         return pick
 
 

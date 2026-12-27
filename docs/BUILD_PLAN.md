@@ -3861,6 +3861,52 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: the owner's top-up reassignment. **Opus 5.5 · high, low priority.
   API-carrying: released only after Sat 16 Jan.**
 
+Batches 310 and 311 were added on 2026-12-27, when the project moved to a new Mac. That day the
+owner also moved Releases B and C up: 295 and then 296 are each released as soon as they are ready
+("I want it as soon as the code is done"), one at a time and never in the Saturday window. The
+order is 311, 310, 295, 296.
+
+- [ ] **Batch 310 — The release docs work on the new Mac** — found 2026-12-27; the owner said "Yes,
+  as its own batch" that day. Without it a release from the new Mac stops at its first Railway
+  step, and the documented rollback fails too.
+
+  Work, in `ship-prod.md` and `ship-staging.md` unless named:
+  - The Railway commands (7 and 5) call a copy of the tool under Node v20.20.2 that is not there.
+    They call the installed one, `/opt/homebrew/bin/railway`.
+  - The Vercel deploy and rollback commands put Node v20.20.2 first, and the installed Vercel tool
+    asks for Node 22 or later. They put the installed Node v24.24.0 first.
+  - `ship-staging.md` switches to Node 22, which is not installed. It uses 24, as `ship-prod.md`
+    does.
+  - Every other mention of Node v24.21.0 in those two, `batch-verify.md` and `README.md` names
+    v24.24.0.
+
+  Verification:
+  - The diff changes tool and Node paths only: no flag, id, step or order.
+  - Under each edited command's own PATH, `railway whoami`, `vercel whoami` and both `--version`
+    checks exit 0. Nothing is deployed and no variable is set.
+
+  Scope boundary: those four docs. `AGENTS.md` names the old Node path too, but it is protected,
+  so that line goes to 297. **Docs-only: no `/ship-prod`. Lands before 295's release.**
+
+- [ ] **Batch 311 — The pick-correction tests delete what they commit, so `main` is green over
+  Christmas** — found by 295's gate on 25 Dec; on 27 Dec the owner said "Yes, and record 295's
+  approval". `test_pick_correction.py` must commit, because the API reads through a session of its
+  own, and nothing deleted its rows. One helper settles a round dated 2 days before today. From 25
+  to 31 Dec that falls in the Christmas football week (Wed 23 Dec – Tue 29 Dec), so the two
+  `test_season_calendar` tests that declare 23 Dec and 29 Dec as extra dates are refused
+  `EXTRA_WEEK_LOCKED` and every full gate fails. Batch 266 fixed the same fault in the Home tests;
+  its sweep ran at 24 Dec, 1 Jan and 6 Jan, and all three miss this one.
+
+  - The module records every profile, league and fixture it makes, and an autouse fixture deletes
+    them after each test, taking their rounds, round links and picks with them.
+
+  Tests: test-only. No test, assertion or expectation line changes, and the backend count stays
+  2,570. Proof: on 27 Dec the two files run together fail 2 tests before the change and none after.
+  Every backend test file was also run on a database of its own: none leaves a settled round dated
+  within three weeks of today, so no other file springs this trap later in the window. Scope
+  boundary: `test_pick_correction.py`. **API-carrying** by path, though nothing the API runs
+  changes: a `/ship-prod` is owed after the push, and 295's release carries it.
+
 ## Verification
 
 - **Backend:** pytest covers both pick-uniqueness directions, odds scoring,
