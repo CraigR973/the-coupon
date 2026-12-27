@@ -11462,3 +11462,23 @@ backend, 1,773 frontend, 1 seeded journey, zero skips, tree `6b739ad4`) · CI: h
 - Batch 310 (unchecked in BUILD_PLAN): the release docs call tools at paths the new Mac does not have.
 
 **Next:** 295's approval-only commit on `main`, then Batch 310, then 295 and 296, one release at a time.
+
+## Gate maintenance — Batch 295 oracle approval
+**Commit:** `81761c9` · owner-approved 27 Dec 2026 ("Approve both lines (Recommended)", recorded 14:41:13 UTC;
+the go for this commit, "Yes, and record 295's approval (Recommended)", recorded 14:55:56 UTC) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52131596653 failed as expected at the
+old-trusted-guard comparison (the commit changes `scripts/assert-quality-guardrails.sh`), as the approval
+commits for Batches 272 and 280 did
+
+### Key facts for future sessions
+- Batch 295 may remove only the one oracle line fingerprinted in the guard, and only from
+  `test_a_tie_with_no_90_minute_score_says_so` in `test_odds_api.py`. The same line also stands in
+  `test_without_a_90_minute_score_the_headline_settles_it` and must stay there: the guard matches by file and
+  line, so it cannot tell the two apart. The changed log text beside it is quoted in the row; the guard does
+  not treat it as an oracle.
+- Rehearsed in a throwaway clone first. With the approval on `main`, the guard passes 295's branch
+  ("owner-approved exact oracle replacements applied"). It still refuses any other removed assertion on that
+  branch, and the same line removed on another batch's branch.
+- No application code, API contract, database schema or production data changed.
+
+**Next:** Batch 310, then 295 from this attestation state.
