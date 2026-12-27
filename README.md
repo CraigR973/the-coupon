@@ -51,7 +51,7 @@ export PYTHONPATH=/Users/craigrobinson/the-coupon/apps/api
 In another terminal:
 
 ```bash
-PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH" \
+PATH="$HOME/.nvm/versions/node/v24.24.0/bin:$PATH" \
   pnpm --dir /Users/craigrobinson/the-coupon/apps/web dev
 ```
 
