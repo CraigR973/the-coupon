@@ -3888,8 +3888,8 @@ order is 311, 310, 295, 296.
   Scope boundary: those four docs. `AGENTS.md` names the old Node path too, but it is protected,
   so that line goes to 297. **Docs-only: no `/ship-prod`. Lands before 295's release.**
 
-- [ ] **Batch 311 — The pick-correction tests delete what they commit, so `main` is green over
-  Christmas** — found by 295's gate on 25 Dec; on 27 Dec the owner said "Yes, and record 295's
+- [x] **Batch 311 — The pick-correction tests delete what they commit, so `main` is green over
+  Christmas** ✅ 2026-12-27 — found by 295's gate on 25 Dec; on 27 Dec the owner said "Yes, and record 295's
   approval". `test_pick_correction.py` must commit, because the API reads through a session of its
   own, and nothing deleted its rows. One helper settles a round dated 2 days before today. From 25
   to 31 Dec that falls in the Christmas football week (Wed 23 Dec – Tue 29 Dec), so the two

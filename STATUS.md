@@ -33,6 +33,9 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 311 is merged** (27 Dec, `d7213d1`, test-only under `apps/api`; **a behaviour-neutral `/ship-prod` is
+  owed**, and 295's release carries it): `test_pick_correction` deletes every row it commits, so its settled
+  rounds no longer lock the Christmas football week and `main` is green again from 25 to 31 Dec.
 - **Batch 294 is live** (24 Dec, `6e84624`, API and web; API 21:43:34 UTC and payments 21:45:22 UTC, on
   the owner's "Release tonight" at 21:10:19 UTC; both `/health` report `6e84624`, drift in sync, RLS 42 of 42,
   0 public grants, settled picks and final games unchanged). A leg on a match not played by the Monday 00:00
@@ -592,14 +595,13 @@ Checked 2026-10-03.
   that stamp when only `docs/BUILD_PLAN.md`, `session-log.md` and `STATUS.md` changed, otherwise it
   reruns the gate, and waits for both pushed SHAs to pass CI before the group continues. It refuses a test
   count that falls, or that rises without `scripts/ci-test-counts.env` being raised
-  (backend 2,087, frontend 1,505, journey 1; checked 2026-11-22). 13m04s on this Mac
-  with the journey (2026-09-30), and 38 minutes when macOS's storage scan loads it
-  (2026-09-25). Without a database the backend suite is 800 passed and 550 skipped at
-  1,350 tests (2026-09-29) — not the gate.
+  (backend 2,570, frontend 1,795, journey 1; checked 2026-12-27). About 9 minutes on the
+  Apple-silicon Mac the project moved to on 27 Dec (2026-12-27). Without a database the backend
+  suite is 800 passed and 550 skipped at 1,350 tests (2026-09-29) — not the gate.
 - **Backend** runs from the gate's own venv, `~/.cache/the-coupon/ci-local-venv`, built from
   `apps/api/requirements-dev.txt`: Python 3.12, FastAPI 0.141.1, ruff 0.5.4. app-starter's
   venv cannot import the suite.
-- **Frontend** is Node 24.21.0 through nvm, with pnpm 9.15.0 from corepack; the gate refuses
+- **Frontend** is Node 24.24.0 through nvm (2026-12-27), with pnpm 9.15.0 from corepack; the gate refuses
   any other pnpm. CI and the Vercel build are Node 24 too (`apps/web` pins `24.x`). The
   ambient `node` is too old for the tooling, and nvm's default alias is still 20. Since Batch
   202 (2026-10-11): Vite 8 (Rolldown), Vitest 5, Tailwind 4 reading `tailwind.config.ts`
@@ -617,8 +619,9 @@ Checked 2026-10-03.
   worked on 2026-09-26. Probe rather than trusting either route. The Railway CLI's default
   link is staging, and the Supabase MCP here is a different product — never read Coupon data
   through it.
-- **Operator CLIs**: Railway 5.64.2 and Vercel 54.6.1 are verified with Node 24.21.0 on
-  `PATH`; the legacy Node 20 installation supplies their shims only. Its stored token is short-lived and refreshed by any `vercel` command, so run
+- **Operator CLIs**: Railway 5.91.2 (`/opt/homebrew/bin/railway`) and Vercel 69.10.0 are signed in
+  on the new Mac (2026-12-27); until Batch 310 lands, the release docs still name the old Mac's
+  paths. Vercel's stored token is short-lived and refreshed by any `vercel` command, so run
   `vercel whoami` before reading it for a REST call (2026-09-26).
 - **Deploys**: the web app ships on every push to `main`; the API ships only through
   `/ship-prod`. Close-out refuses API+web work, and web work over existing API debt, until the
@@ -627,8 +630,8 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** Batch 275 (22 Dec; Batch 274 is live). Member weekly history is live on the
-web (17 Dec), with Release 1's API in sync. Before activating Yer Leagues A Joke, stop the silence alarm firing
-between activation and the first complete card. Confirm a natural payment on the organiser's
-Payments screen. Batch 211 stays deferred; the season-calendar backfill remains owner-gated,
-unblocked since 4 Oct.
+**Next:** Batch 310 (the release docs on the new Mac), then 295 and 296, each released as soon as it
+is ready (the owner, 27 Dec). The other parked review batches wait for the owner's answers. Before
+activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
+card. Confirm a natural payment on the organiser's Payments screen. Batch 211 stays deferred; the
+season-calendar backfill remains owner-gated, unblocked since 4 Oct.

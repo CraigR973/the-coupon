@@ -11437,3 +11437,28 @@ backend, 1,773 frontend, 1 seeded journey, zero skips, tree `6b739ad4`) · CI: h
 - None in code. Mon 28 Dec 00:00 London is the rule's first live deadline (the 26 Dec week).
 
 **Next:** Batch 295.
+
+## Batch 311 — The pick-correction tests delete what they commit, so `main` is green over Christmas
+**Commits:** `d7213d1` · verified: `scripts/ci-local.sh` PASS on the first run (12 checks, 2,570 backend,
+1,795 frontend, 1 seeded journey, zero skips, tree `d11eb362`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52127785116 PASS for `d7213d10bdae5131a14086b2fc41266f156c0c3a`
+
+### Key facts for future sessions
+- Mechanism: `test_pick_correction` commits, because the API reads through a session of its own, and
+  nothing deleted its rows. One helper settles a round dated 2 days before today, so from 25 to 31 Dec it
+  locked the week that two `test_season_calendar` tests declare 23 and 29 Dec into. Batch 266's sweep ran
+  at 24 Dec, 1 Jan and 6 Jan, and all three miss it: sweep every day of a window, not its edges.
+- The fixed tree was also run at pretend dates, each test file on a database of its own. Backend: 2,569 passed and
+  none failed at 27 Dec 23:10, 28 Dec 00:10 and 12:00, 29, 30 and 31 Dec, 1 and 4 Jan (one test skips that way
+  for want of fixtures; it runs in the gate). Web: 1,795 passed at 28 Dec 00:10, 31 Dec and 1 Jan.
+- `.local/date-sweep/` (not in git) gained `sweep_dates.py`, the whole backend suite at pretend dates in about
+  80 s each, `web_dates.py`, the web suite in about 10 s each, and `leftover_rounds.py`, which lists the settled
+  rounds each file leaves behind. They do not replace the gate: test files never share a database in them.
+- The project moved to an Apple-silicon Mac on 27 Dec. A full gate takes about 9 minutes there.
+- The owner's words on 27 Dec: "Yes, and record 295's approval" (this fix), and for the releases of 295 and
+  296, "I want it as soon as the code is done".
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- Batch 310 (unchecked in BUILD_PLAN): the release docs call tools at paths the new Mac does not have.
+
+**Next:** 295's approval-only commit on `main`, then Batch 310, then 295 and 296, one release at a time.
