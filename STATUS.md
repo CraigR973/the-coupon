@@ -33,6 +33,8 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 310 is merged** (27 Dec, `2fe29a7`, docs only; nothing to ship): the release, rollback and
+  verify commands name the Railway tool and Node 24.24.0 installed on the new Mac.
 - **Batch 311 is merged** (27 Dec, `d7213d1`, test-only under `apps/api`; **a behaviour-neutral `/ship-prod` is
   owed**, and 295's release carries it): `test_pick_correction` deletes every row it commits, so its settled
   rounds no longer lock the Christmas football week and `main` is green again from 25 to 31 Dec.
@@ -616,12 +618,12 @@ Checked 2026-10-03.
 - **Production reads**: use `railway run` with the explicit production selectors and a local
   asyncpg script. The direct Supabase hostname did not resolve locally on 2026-10-01, so the
   read-only audit used the exact project's London session-pooler route in memory; `railway ssh`
-  worked on 2026-09-26. Probe rather than trusting either route. The Railway CLI's default
+  worked on 2026-09-26. On the new Mac it stops at "Host key verification failed", because Railway's
+  host key was never accepted there; the pooler route works (2026-12-27). Probe rather than trusting either route. The Railway CLI's default
   link is staging, and the Supabase MCP here is a different product — never read Coupon data
   through it.
 - **Operator CLIs**: Railway 5.91.2 (`/opt/homebrew/bin/railway`) and Vercel 69.10.0 are signed in
-  on the new Mac (2026-12-27); until Batch 310 lands, the release docs still name the old Mac's
-  paths. Vercel's stored token is short-lived and refreshed by any `vercel` command, so run
+  on the new Mac (2026-12-27), and the release docs name their paths (Batch 310). Vercel's stored token is short-lived and refreshed by any `vercel` command, so run
   `vercel whoami` before reading it for a REST call (2026-09-26).
 - **Deploys**: the web app ships on every push to `main`; the API ships only through
   `/ship-prod`. Close-out refuses API+web work, and web work over existing API debt, until the
@@ -630,7 +632,7 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** Batch 310 (the release docs on the new Mac), then 295 and 296, each released as soon as it
+**Next:** Batch 295, then 296, each released as soon as it
 is ready (the owner, 27 Dec). The other parked review batches wait for the owner's answers. Before
 activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
 card. Confirm a natural payment on the organiser's Payments screen. Batch 211 stays deferred; the

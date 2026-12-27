@@ -11482,3 +11482,22 @@ commits for Batches 272 and 280 did
 - No application code, API contract, database schema or production data changed.
 
 **Next:** Batch 310, then 295 from this attestation state.
+
+## Batch 310 — The release docs work on the new Mac
+**Commits:** `2fe29a7` · verified: `scripts/ci-local.sh` PASS on the first run (12 checks, 2,570 backend,
+1,795 frontend, 1 seeded journey, zero skips, tree `4ad01c21`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52136596707 PASS for `2fe29a77cd57d29ce4ed54acf26f3697abd8bd85`
+
+### Key facts for future sessions
+- The Railway commands call `/opt/homebrew/bin/railway`; the Vercel commands and staging's Railway plan run
+  on Node 24.24.0. Paths only: no flag, id, step or order changed.
+- Proof, read-only: under each edited command's own PATH, `railway whoami`, `vercel whoami` and both
+  `--version` checks exit 0. No deployment and no variable was touched.
+- `railway ssh` stops at "Host key verification failed" on the new Mac: Railway's host key was never accepted
+  there. The read-only audits run through the session pooler instead, which works.
+- **Close-out safety:** PASS — tooling/docs; pre-push /ship-prod debt present; no application half changed
+
+### Follow-ups
+- Batch 297 (unchecked in BUILD_PLAN) now also names the two files that still carry Node v24.21.0:
+  `AGENTS.md`, which is protected, and `scripts/agent/batch-verify.sh`.
+
+**Next:** Batch 295.

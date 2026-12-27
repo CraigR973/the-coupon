@@ -3710,6 +3710,8 @@ The repo is public, so committed text uses roles and counts only.
     runbooks.
   - Add the upload timeout and "record failed uploads" to `ship-prod.md`.
   - Point AGENTS.md at `docs/agent-commands/review-wave.md`.
+  - From 310: `AGENTS.md` and `scripts/agent/batch-verify.sh` still name Node v24.21.0, which the
+    new Mac does not have; they name the installed v24.24.0, as the release docs now do.
   - Add a note on reading ids before a rollback.
   - Redact the two members' names and three profile ids from the tree, and add a gate step that
     checks staged text against a gitignored name list.
@@ -3882,7 +3884,7 @@ owner also moved Releases B and C up: 295 and then 296 are each released as soon
 ("I want it as soon as the code is done"), one at a time and never in the Saturday window. The
 order is 311, 310, 295, 296.
 
-- [ ] **Batch 310 — The release docs work on the new Mac** — found 2026-12-27; the owner said "Yes,
+- [x] **Batch 310 — The release docs work on the new Mac** ✅ 2026-12-27 — found 2026-12-27; the owner said "Yes,
   as its own batch" that day. Without it a release from the new Mac stops at its first Railway
   step, and the documented rollback fails too.
 
