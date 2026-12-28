@@ -3829,7 +3829,7 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: the site-admin PIN rule. **Opus 5.5 · high. API-carrying: released only after
   Sat 16 Jan.**
 
-- [ ] **Batch 304 — Corrections stop reporting a reserve change that never happens** —
+- [x] **Batch 304 — Corrections stop reporting a reserve change that never happens** ✅ 2026-12-28 —
   specified from `05-settlement-data.md`: SX289-04.
 
   Verification:
@@ -3838,6 +3838,12 @@ The repo is public, so committed text uses roles and counts only.
 
   Scope boundary: correction reporting. **Sonnet 5.5 · high. API-carrying: one `/ship-prod` with 302
   and 305 on Mon 28 Dec after 10:00 UK (the owner, 27 Dec).**
+
+- [ ] **Decide: should a correction also report the reserve it brings in?** — found in 304, outside its
+  row. A correction that voids a starter brings that member's reserve in when the week is added up again,
+  and the points come out right. The admin's answer and the league's audit row list only the picks on the
+  corrected match, so the reserve's new points are in neither. **Not scheduled; it needs the owner's go
+  and a batch number.**
 
 - [ ] **Batch 305 — Stop serving eight stale competitions as current** — specified from
   `05-settlement-data.md`: SX289-05.

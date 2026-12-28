@@ -11566,3 +11566,23 @@ commits for Batches 272 and 280 did
 - None.
 
 **Next:** Batch 304.
+
+## Batch 304 — Corrections stop reporting a reserve change that never happens
+**Commits:** `ff7a6e1` · verified: `scripts/ci-local.sh` PASS on the first run after the rebase
+(12 checks, 2,614 backend, 1,795 frontend, 1 seeded journey, zero skips, tree `744c58a8`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52197836613 PASS for `ff7a6e1307361fb180f036dc72b43b42aeb583a3`
+
+### Key facts for future sessions
+- A Fantasy reserve scores only while it covers a void starter; otherwise it holds 0, even when it won. A
+  correction weighed it by its own result, so an unused winner read as "0 → 22" each time its match was corrected:
+  listed in the admin's answer, audited, then put back to 0 when the week was added up again.
+- A correction now weighs a reserve by the points it holds (`_reserve_points`, using the reserve rule's own
+  `cover`). One left alone is neither listed nor audited, and a repeat publishes no new version of the week.
+- A reserve whose own result moves is still listed, with 0 to 0, and one in use still answers to its own result.
+- No reserve is in play yet: the first reserve week is Sat 9 Jan.
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push; shipment
+  scheduled by the owner at 2026-12-27T23:41:50Z
+
+### Follow-ups
+- Open line under 304 in BUILD_PLAN: a correction that voids a starter does not report the reserve it brings in.
+
+**Next:** Batch 305.
