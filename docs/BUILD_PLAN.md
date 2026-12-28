@@ -4029,7 +4029,7 @@ order is 311, 310, 295, 296.
   boundary: `test_pick_correction.py`. **API-carrying** by path, though nothing the API runs
   changes: a `/ship-prod` is owed after the push, and 295's release carries it.
 
-- [ ] **Batch 313 — The two-game browser stories scan a page that has finished fading in** — found by
+- [x] **Batch 313 — The two-game browser stories scan a page that has finished fading in** ✅ 2026-12-28 — found by
   297 on 28 Dec 2026; the owner said "do 313 before 299" that day. `scripts/verify-two-game-web.py`
   cannot pass on the new Mac. The accessibility scan starts about 60 ms after a page change, inside the
   220 ms page fade, and reads half-faded text as low contrast. The script stops at its first story;

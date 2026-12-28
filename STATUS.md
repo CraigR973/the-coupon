@@ -635,9 +635,9 @@ Checked 2026-10-03.
   `index.css` holds the rules that keep Tailwind 3's rendering — change them only with a
   before/after screenshot check. The guard does not yet protect `eslint.config.js`.
 - **Scratch PostgreSQL** is pip `pgserver`, started and discarded by the gate.
-- **Two-game browser stories** (`scripts/verify-two-game-web.py`, outside the gate) do not pass as committed on
-  this Mac: axe scans during the 220 ms page fade, so 35 of 38 pass on `main` and on Batch 297 alike, and 38 of
-  38 on both once each scan waits for animations to end (28 Dec). Batch 313 fixes the timing.
+- **Two-game browser stories** (`scripts/verify-two-game-web.py`, outside the gate) pass 38 of 38 on this Mac,
+  three runs in a row (28 Dec, Batch 313): every axe scan waits for the 220 ms page fade to end, and for no other
+  animation.
 - **Protected files**: `scripts/ci-local.sh` runs `main`'s guard, which reads the owner's
   approvals from `main`'s `scripts/gate-approvals.txt` (Batch 297), not the branch's. Recording
   an approval is a commit to `main` that changes only that file and the batch's row, so its own
@@ -661,7 +661,6 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next** (28 Dec): Batch 313 (the two-game stories' scan waits for the page fade; the owner put it before
-299), then 312 with its own `/ship-prod`, then 299 and 298. Before activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
+**Next** (28 Dec): Batch 312 with its own `/ship-prod`, then 299 and 298. Before activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
 card. Confirm a natural payment on the organiser's Payments screen. Batch 211 stays deferred; the
 season-calendar backfill remains owner-gated, unblocked since 4 Oct.

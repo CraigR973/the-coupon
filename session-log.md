@@ -11670,3 +11670,25 @@ run after the rebase (13 checks, 2,628 backend, 1,795 frontend, 1 seeded journey
 - Rollback, still at `034`: api `4cd2cab4`, payments `512dff1b`, both `3bbc4b2`.
 
 **Next:** Batch 313, then 312 with its own `/ship-prod`, then 299 and 298.
+
+## Batch 313 — The two-game browser stories scan a page that has finished fading in
+**Commits:** `f5e654b` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,628 backend, 1,795
+frontend, 1 seeded journey, zero skips, tree `9f78eaa`); `scripts/verify-two-game-web.py` PASS38 three runs in a
+row · CI: https://github.com/CraigR973/the-coupon/actions/runs/52334737099 PASS for `f5e654bf74db7f0c7560ce159cc87635357ce5d1`
+
+### Key facts for future sessions
+- All 7 axe scans in the two specs call `waitForPageFade` (`apps/web/e2e/wait-for-page-fade.ts`) before any theme
+  flip. It waits for the page wrapper to be there with no `page-enter` animation left, and for nothing else.
+- Proved in a throwaway clone, each failing on `color-contrast`: the wait removed; a planted low-contrast line on
+  a settled page; a planted chip part-way through an 8 s fade, on the Fantasy scan (also with the wait moved
+  after the flip) and on the Group story's light-theme scan, where Batch 248's fault showed.
+- To plant a slow fade, give the transition a negative delay (`8s linear -4s`). Without it the colours are still
+  near their starting values when axe reads them, and the scan passes.
+- Three scans (the two late-result loops and the Fantasy `axeClean` helper) still call `finish()` on every
+  animation, so they cannot see a chip mid-fade. Unchanged, as the batch asked.
+- **Close-out safety:** PASS — tooling/docs; pre-push deployed-API drift in sync; no application half changed
+
+### Follow-ups
+- None.
+
+**Next:** Batch 312 with its own `/ship-prod`, then 299 and 298.
