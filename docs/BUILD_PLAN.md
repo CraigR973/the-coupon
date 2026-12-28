@@ -3543,7 +3543,7 @@ midweek, never in a Saturday 10:00-19:00 window.
 - Release B: 293-295, Tue 5 Jan.
 - Release C: 296, Wed 6 Jan, with migration 034 shipped on its own.
 - No `/ship-prod`: 297-299 (298 and 299 are web-only).
-- One `/ship-prod` for 302, 304 and 305 on Mon 28 Dec after 10:00 UK, closed out overnight before it.
+- 302, 304 and 305: released together on Mon 28 Dec, `3bbc4b2`.
   The owner brought them forward from after Sat 9 Jan ("yes lets do them", 27 Dec, 23:41:50 UTC).
 - Released only after Sat 16 Jan: 300, 303, 306 and 307.
 - Late Jan: 301, beside Batch 211.

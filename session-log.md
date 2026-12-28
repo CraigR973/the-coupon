@@ -11608,5 +11608,12 @@ commits for Batches 272 and 280 did
 - Open line under 305 in BUILD_PLAN: before June, decide whether the off-season shows the final tables with
   their date.
 
-**Next:** one `/ship-prod` for 302, 304 and 305 on Mon 28 Dec after 10:00 UK, then Batch 297, which waits for the
-owner's answers.
+### Release of 302, 304 and 305 (28 Dec)
+- One `/ship-prod` on `3bbc4b2`: API by 10:14:18 UTC, payments by 10:15:54 UTC; no migration. Drift in sync, RLS
+  43 of 43, 0 public grants, settled picks and final games identical before and after.
+- Monday's first jobs on `a8ac340` were read first, all `ok`: settlement through midnight, 12 weekly dues
+  written at 00:00, the 04:00 backup (2,398,731 bytes) and the 09:45 results check. No site-wide alarm.
+- Rollback, still at `034`: api `3ff4936a`, payments `827c36ce`, both `a8ac340`.
+- The weekly drift workflow had not run by itself on GitHub by the release, though it was due at 07:30 UTC.
+
+**Next:** Batch 297, which waits for the owner's answers.
