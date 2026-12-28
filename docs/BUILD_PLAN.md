@@ -3542,7 +3542,8 @@ midweek, never in a Saturday 10:00-19:00 window.
 - Release A: 292, by Wed 30 Dec.
 - Release B: 293-295, Tue 5 Jan.
 - Release C: 296, Wed 6 Jan, with migration 034 shipped on its own.
-- No `/ship-prod`: 297-299 (298 and 299 are web-only).
+- 297: released on its own on Mon 28 Dec, `02bea40`, because it changes a library the services run on.
+- No `/ship-prod`: 298 and 299 (web-only).
 - 302, 304 and 305: released together on Mon 28 Dec, `3bbc4b2`.
   The owner brought them forward from after Sat 9 Jan ("yes lets do them", 27 Dec, 23:41:50 UTC).
 - Released only after Sat 16 Jan: 300, 303, 306 and 307.
@@ -3754,7 +3755,7 @@ The repo is public, so committed text uses roles and counts only.
   - `assert entry["id"] and entry["package"] and entry["reason"]`
   - `assert len(entry["until"]) == 10 and entry["until"][4] == "-"`
 
-  Outcome (28 Dec): merged, web half live, API half waiting for its own `/ship-prod`. The gate is
+  Outcome (28 Dec): merged and live, on its own `/ship-prod` (`02bea40`). The gate is
   13 checks with the new private-names step. The three profile ids stay in the rename notice's
   code. `scripts/verify-two-game-web.py` did not pass as committed, here or on `main` without
   this batch: axe scans while the page is still fading in. The owner approved the push knowing

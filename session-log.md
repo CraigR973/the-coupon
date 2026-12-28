@@ -11662,4 +11662,11 @@ run after the rebase (13 checks, 2,628 backend, 1,795 frontend, 1 seeded journey
   colour that fails contrast only mid-fade, the fault Batch 248 fixed. Waiting for the page
   fade alone also gave 38 of 38 on this branch, and keeps that check.
 
-**Next:** 297's `/ship-prod`, then Batches 313 and 312, then 299 and 298.
+### Release of 297 (28 Dec)
+- One `/ship-prod` on `02bea40`: API by 15:30:26 UTC, payments by 15:31:58 UTC; no migration. Drift in sync, RLS 43
+  of 43, 0 public grants, settled picks and final games identical before and after, no failed job.
+- Both images were built with cryptography 50.0.2. The Monzo link stayed connected, with the first read after the
+  release at 15:36:54 UTC; the token's next refresh is due 29 Dec at 07:16 UTC, the first one under the new library.
+- Rollback, still at `034`: api `4cd2cab4`, payments `512dff1b`, both `3bbc4b2`.
+
+**Next:** Batch 313, then 312 with its own `/ship-prod`, then 299 and 298.
