@@ -3719,9 +3719,9 @@ The repo is public, so committed text uses roles and counts only.
   - Bump the two npm advisories, and the two dev-tooling npm criticals the Advisories workflow
     excuses until 31 Jan 2027 (vite and cross-spawn); then drop their entries from
     `.github/osv-critical-exceptions.json`.
-  - From 292: move cryptography to 50.0.2 with a platform split (48.0.1 kept on macOS for the
-    Intel gate's wheel). Replacing the ceiling test in `tests/test_dependency_floors.py` needs
-    the owner's exact-line approval of its 2 removed lines when this batch starts.
+  - From 292: move cryptography to 50.0.2 everywhere (owner, 28 Dec 2026: the new Mac installs
+    it, so the 48.0.1 kept on macOS for the Intel gate is dropped). Replacing the ceiling test in
+    `tests/test_dependency_floors.py` has the owner's exact-line approval, below.
 
   Verification:
   - An approval commit's own CI run is green.
@@ -3731,8 +3731,28 @@ The repo is public, so committed text uses roles and counts only.
 
   Scope boundary: gate maintenance and the instructions. **Protected files:** AGENTS.md, the
   guard script, `ci-local.sh`, `phase-closeout.md` and `apps/web/package.json`, in one approval
-  commit with the exact lines in the ask. **Opus 5.5 · high. No `/ship-prod`; any quiet
-  midweek after Release B.**
+  commit with the exact lines in the ask. **Opus 5.5 · high. API-carrying: cryptography is a
+  library the API and payments services run on, and it seals the Monzo token. One `/ship-prod` on
+  its own once closed out (owner, 28 Dec 2026, 11:05:34 UTC).**
+
+  **Gate maintenance approved (owner, 28 Dec 2026, 11:05:34 UTC):** this batch may change these
+  five protected files: `AGENTS.md`, `apps/web/package.json`,
+  `docs/agent-commands/phase-closeout.md`, `scripts/assert-quality-guardrails.sh` and
+  `scripts/ci-local.sh`.
+
+  **Oracle changes approved (owner, 28 Dec 2026, 11:05:34 UTC):** it may remove exactly these
+  seven test lines, and no other. Two in `apps/api/tests/test_dependency_floors.py`, the ceiling
+  test above, replaced by one that asserts 50.0.2 or later:
+  - `def test_the_cryptography_ceiling_is_a_wheel_decision_not_a_security_one() -> None:`
+  - `assert _pin("cryptography") <= (48, 0, 1)`
+
+  Five in `apps/api/tests/test_osv_critical_gate.py`: with no critical left to excuse, the
+  exceptions file and the workflow's argument both go, and one test asserts that they are gone:
+  - `assert "--exceptions .github/osv-critical-exceptions.json" in text`
+  - `def test_the_committed_exceptions_file_reads_and_every_entry_expires() -> None:`
+  - `assert data["exceptions"], "an empty list belongs in a deleted file, not a kept one"`
+  - `assert entry["id"] and entry["package"] and entry["reason"]`
+  - `assert len(entry["until"]) == 10 and entry["until"][4] == "-"`
 
 - [ ] **Batch 298 — Copy: About, the Group screen, money words, the iPhone hint, saved-pick
   notices** — specified from `06-ux-scorecard.md` and `04-money-ledger.md`: MN288-06 with

@@ -46,6 +46,7 @@ approved_gate_maintenance() {
     204) echo "scripts/check-closeout-safety.sh docs/agent-commands/phase-closeout.md" ;;
     207) echo "scripts/check-deploy-drift.sh" ;;
     229) echo ".github/workflows/ci.yml" ;;
+    297) echo "AGENTS.md apps/web/package.json docs/agent-commands/phase-closeout.md scripts/assert-quality-guardrails.sh scripts/ci-local.sh" ;;
   esac
 }
 
@@ -301,6 +302,16 @@ EOF
 apps/api/tests/test_odds_api.py|assert {o.outcome for o in settlement.outcomes if o.won} == {Outcome.AWAY, Outcome.YES}
 EOF
       ;;
+    297) cat <<'EOF'
+apps/api/tests/test_dependency_floors.py|def test_the_cryptography_ceiling_is_a_wheel_decision_not_a_security_one() -> None:
+apps/api/tests/test_dependency_floors.py|assert _pin("cryptography") <= (48, 0, 1)
+apps/api/tests/test_osv_critical_gate.py|assert "--exceptions .github/osv-critical-exceptions.json" in text
+apps/api/tests/test_osv_critical_gate.py|def test_the_committed_exceptions_file_reads_and_every_entry_expires() -> None:
+apps/api/tests/test_osv_critical_gate.py|assert data["exceptions"], "an empty list belongs in a deleted file, not a kept one"
+apps/api/tests/test_osv_critical_gate.py|assert entry["id"] and entry["package"] and entry["reason"]
+apps/api/tests/test_osv_critical_gate.py|assert len(entry["until"]) == 10 and entry["until"][4] == "-"
+EOF
+      ;;
   esac
 }
 
@@ -334,6 +345,7 @@ approved_oracle_paths() {
     275) echo "apps/web/src/test/FootballPage.test.tsx apps/web/src/test/footballResults.test.ts" ;;
     280) echo "apps/web/src/test/LoginPage.test.tsx" ;;
     295) echo "apps/api/tests/test_odds_api.py" ;;
+    297) echo "apps/api/tests/test_dependency_floors.py apps/api/tests/test_osv_critical_gate.py" ;;
   esac
 }
 
