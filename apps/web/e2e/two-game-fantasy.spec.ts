@@ -7,6 +7,7 @@ import {
   type BrowserContext,
   type APIRequestContext,
 } from "@playwright/test";
+import { waitForPageFade } from "./wait-for-page-fade";
 const API = process.env.COUPON_TWO_GAME_API_URL!;
 const ART = process.env.COUPON_TWO_GAME_ARTIFACT_DIR!;
 const AXE = createRequire(import.meta.url).resolve("axe-core");
@@ -216,6 +217,7 @@ test("six slots, shared Group/member selection, quote provenance and accessible 
   await page.addScriptTag({ path: AXE });
   const original = page.viewportSize()!;
   for (const theme of ["dark", "light"]) {
+    await waitForPageFade(page);
     await page.evaluate((theme) => {
       document.documentElement.classList.remove("dark", "light");
       document.documentElement.classList.add(theme);
@@ -773,6 +775,7 @@ async function axeClean(page: Page, name: string, project: string, open = false)
     ).toHaveCount(0);
   await page.addScriptTag({ path: AXE });
   for (const theme of ["dark", "light"]) {
+    await waitForPageFade(page);
     await page.evaluate((theme) => {
       document.documentElement.classList.remove("dark", "light");
       document.documentElement.classList.add(theme);

@@ -7,6 +7,7 @@ import {
   type BrowserContext,
   type APIRequestContext,
 } from "@playwright/test";
+import { waitForPageFade } from "./wait-for-page-fade";
 const API = process.env.COUPON_TWO_GAME_API_URL!;
 const ART = process.env.COUPON_TWO_GAME_ARTIFACT_DIR!;
 const AXE = createRequire(import.meta.url).resolve("axe-core");
@@ -159,6 +160,7 @@ test("exact cold-login/payment link, unpriced contribution, mobile layout and ac
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+  await waitForPageFade(page);
   await page.evaluate(async () => {
     await Promise.all(
       document
@@ -203,6 +205,7 @@ test("exact cold-login/payment link, unpriced contribution, mobile layout and ac
     await target.focus();
     await expect(target).toBeFocused();
   }
+  await waitForPageFade(page);
   await page.evaluate(() => document.documentElement.classList.add("light"));
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
   const light = await page.evaluate(async () => {
@@ -607,6 +610,7 @@ test("a failing Monzo link tells an unpaid member why, at both widths and in bot
   );
   await page.addScriptTag({ path: AXE });
   for (const theme of ["dark", "light"]) {
+    await waitForPageFade(page);
     await page.evaluate((name) => {
       document.documentElement.classList.remove("dark", "light");
       document.documentElement.classList.add(name);
@@ -674,6 +678,7 @@ test("a result four hours late says so on the Group and on Home, at both widths 
   await expect(line).toHaveText("A result is late. The organiser has been told.");
   await page.addScriptTag({ path: AXE });
   for (const theme of ["dark", "light"]) {
+    await waitForPageFade(page);
     await page.evaluate((name) => {
       document.documentElement.classList.remove("dark", "light");
       document.documentElement.classList.add(name);
@@ -708,6 +713,7 @@ test("a result four hours late says so on the Group and on Home, at both widths 
     "A result is late. The organiser has been told.",
   );
   for (const theme of ["dark", "light"]) {
+    await waitForPageFade(page);
     await page.evaluate((name) => {
       document.documentElement.classList.remove("dark", "light");
       document.documentElement.classList.add(name);
