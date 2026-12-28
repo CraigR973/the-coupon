@@ -3913,7 +3913,7 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: correction reporting. **Sonnet 5.5 · high. API-carrying: one `/ship-prod` with 302
   and 305 on Mon 28 Dec after 10:00 UK (the owner, 27 Dec).**
 
-- [ ] **Batch 312 — A correction also reports the reserve it brings in** — found in 304, outside its
+- [x] **Batch 312 — A correction also reports the reserve it brings in** ✅ 2026-12-28 — found in 304, outside its
   row; the owner gave it a go and a number on 28 Dec 2026 (11:05:34 UTC). A correction that voids a
   starter brings that member's reserve in when the week is added up again, and the points come out
   right. The admin's answer and the league's audit row list only the picks on the corrected match, so
@@ -3932,6 +3932,12 @@ The repo is public, so committed text uses roles and counts only.
 
   Scope boundary: correction reporting. No migration, no new wording. **Opus · high. API-carrying: one
   `/ship-prod` on its own once closed out (owner, 28 Dec 2026, 11:05:34 UTC).**
+
+- [ ] **Decide: should the web show what a two-game correction changed?** — found in 312, outside its row.
+  After a correction in a two-game league, Admin → Results says "Nothing changed — every settled pick already
+  had that result", even when Fantasy or Group picks moved, because it counts only the old single-pick list. The
+  league's audit log page prints each listed pick as "[object Object]". Both came before 312. The API's answer
+  and the audit row are right. **Not scheduled; it needs the owner's go, the wording and a batch number.**
 
 - [x] **Batch 305 — Stop serving eight stale competitions as current** ✅ 2026-12-28 — specified from
   `05-settlement-data.md`: SX289-05.

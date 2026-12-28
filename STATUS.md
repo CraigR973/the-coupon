@@ -33,6 +33,10 @@ Each line carries the date it was last checked; a line with none predates 10 Oct
 
 ## Shipment state
 
+- **Batch 312 is merged** (28 Dec, `3d2424a`, API-only; **a `/ship-prod` is owed**, on its own, scheduled by the
+  owner on 28 Dec at 11:05:34 UTC): a correction that brings a Fantasy reserve in, or sends it back out, lists that
+  reserve with its old and new points in the admin's answer and the league's audit row. Points and notices are
+  unchanged. No migration.
 - **Batch 297 is live** (28 Dec, `ee32322`, API and web; shipped on its own as `02bea40`, API by 15:30:26 UTC
   and payments by 15:31:58 UTC): cryptography, the library that seals the stored Monzo tokens, moves from
   48.0.1 to 50.0.2. The link stayed connected, and the first read after the release was at 15:36:54 UTC. A made-up
@@ -661,6 +665,6 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next** (28 Dec): Batch 312 with its own `/ship-prod`, then 299 and 298. Before activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
+**Next** (28 Dec): the `/ship-prod` for Batch 312, on its own, then 299 and 298. Before activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
 card. Confirm a natural payment on the organiser's Payments screen. Batch 211 stays deferred; the
 season-calendar backfill remains owner-gated, unblocked since 4 Oct.

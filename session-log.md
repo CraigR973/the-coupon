@@ -11692,3 +11692,25 @@ row · CI: https://github.com/CraigR973/the-coupon/actions/runs/52334737099 PASS
 - None.
 
 **Next:** Batch 312 with its own `/ship-prod`, then 299 and 298.
+
+## Batch 312 — A correction also reports the reserve it brings in
+**Commits:** `3d2424a` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,795
+frontend, 1 seeded journey, zero skips, tree `67183e5b`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52379589987 PASS for `3d2424acca4159c34cced716f0c0a559051a4f39`
+
+### Key facts for future sessions
+- `correct_shared_fixture` reads each affected Fantasy week's reserves before and after `recompute_game`, and lists
+  a reserve when whether it counts changed. A losing reserve that comes in is listed at 0 to 0. One that only
+  covers a different void starter, or is still pending, is not. The scoring rule is untouched.
+- Main's version and this one ran the same 288 corrections (24 seeded weeks, 3 members): every pick, weekly and
+  season total, week version, event, notice and audit count matched, and the branch listed 39 more reserve lines.
+- Two runs of the same code can differ before any correction: settlement goes in random id order, so the starting
+  week version and the stored result of a reserve that is not needed vary. Compare from the starting version, and
+  treat that result as `signed_view` does.
+- No reserve is in play yet: the first reserve week is Sat 9 Jan.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push; shipment
+  scheduled by the owner at 2026-12-28T11:05:34Z
+
+### Follow-ups
+- Open line under 312 in BUILD_PLAN: Admin → Results says "Nothing changed" after a two-game correction, and the audit log page prints its picks as "[object Object]"; both came before 312.
+
+**Next:** the `/ship-prod` for Batch 312, on its own, then 299 and 298.
