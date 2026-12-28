@@ -11617,3 +11617,21 @@ commits for Batches 272 and 280 did
 - The weekly drift workflow had not run by itself on GitHub by the release, though it was due at 07:30 UTC.
 
 **Next:** Batch 297, which waits for the owner's answers.
+
+## Gate maintenance — Batch 297 protected-file and oracle approval
+**Commit:** `4fe4957` · owner-approved 28 Dec 2026 (message received 11:05:34 UTC: "I approve its changes to five
+protected files" and "I approve removing the seven test lines listed under Batch 297 in QUESTIONS.md, exactly as
+listed") · CI: https://github.com/CraigR973/the-coupon/actions/runs/52282340006 failed as expected at the
+old-trusted-guard comparison (the commit changes `scripts/assert-quality-guardrails.sh`), as 295's approval did
+
+### Key facts for future sessions
+- Batch 297 may change only the five protected files quoted in its row, and remove only the seven test lines
+  fingerprinted in the guard: two in `test_dependency_floors.py`, five in `test_osv_critical_gate.py`.
+- Rehearsed in a throwaway clone first. With the approval on `main`, the guard passes 297's rebased branch. It
+  still refuses one more removed assertion there, and the same changes under another batch's number.
+- This is the last approval that edits the guard. 297 moves the approvals to `scripts/gate-approvals.txt`, read
+  from `main`. A later approval commit changes only that file and the row, stays green, and must carry no
+  `Coupon-Batch:` trailer: CI replays a trailered push as that batch's branch, which may not edit the file.
+- Row 297 now says cryptography moves to 50.0.2 everywhere, and that the batch has its own `/ship-prod`.
+
+**Next:** Batch 297, rebased on this commit.
