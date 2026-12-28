@@ -1,15 +1,18 @@
 # Rollback Runbook (production)
 
-Refreshed by Batch 297 (25 Dec 2026). Production runs two Railway services, `api` and
+Refreshed by Batch 297 (28 Dec 2026). Production runs two Railway services, `api` and
 `payments`, built from the same commit, and the web on Vercel. The production project,
 environment and service ids are in `docs/agent-commands/ship-prod.md`; staging's are in
 `docs/agent-commands/ship-staging.md`.
 
 **First, a rollback may be impossible.** The API migrates on boot, and an image cannot
-start against a database at a revision it does not carry. Since migration `033` there is no
-image rollback past the newest migration: recovery is the batch's switch, if it has one,
-and a forward fix, per that revision's `docs/runbooks/migration-NNN-recovery.md`. A
-database is never rolled backward without that plan and a fresh owner decision.
+start against a database at a revision it does not carry. **Production is at migration
+`034` (28 Dec 2026), so there is no image rollback past it:** any image older than
+`a8ac340` expects `033` or earlier and will not boot. Recovery is a forward fix, per
+`docs/runbooks/migration-034-recovery.md`. The same holds after every later migration:
+follow that revision's `docs/runbooks/migration-NNN-recovery.md` and the batch's switch,
+if it has one. A database is never rolled backward without that plan and a fresh owner
+decision.
 
 ## Read the ids before you roll back
 
@@ -21,8 +24,8 @@ Never roll back to an id copied from memory, a log or an old STATUS line. Read t
    staging). For each service:
 
    ```bash
-   PATH="/Users/craigrobinson/.nvm/versions/node/v24.21.0/bin:$PATH" \
-   /Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+   PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
+   /opt/homebrew/bin/railway \
      deployment list \
      --project e030ebe3-e7fc-43c9-9478-4e80cafaa126 \
      --environment 8f18cb49-5137-4557-900a-031bcab4ac38 \

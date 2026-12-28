@@ -5,6 +5,10 @@
 # file and the batch's BUILD_PLAN row, so it no longer edits a protected file and its own CI
 # run stays green. A batch branch that changes this file fails the guard.
 #
+# An approval commit must carry no "Coupon-Batch:" trailer. CI replays a push that has one as
+# that batch's own branch, and the guard refuses a batch branch that edits this file, so the
+# run would be red.
+#
 # Each approval also needs its BUILD_PLAN row open on main, carrying "**Gate maintenance
 # approved" or "**Oracle changes approved" and quoting every approved path in backticks.
 #

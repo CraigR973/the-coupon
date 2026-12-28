@@ -153,7 +153,7 @@ uvx "$RUFF" format --check /Users/craigrobinson/the-coupon/apps/api
 Frontend:
 
 ```text
-PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
+PATH="$HOME/.nvm/versions/node/v24.24.0/bin:$PATH"
 pnpm --dir /Users/craigrobinson/the-coupon/apps/web <command>
 ```
 
