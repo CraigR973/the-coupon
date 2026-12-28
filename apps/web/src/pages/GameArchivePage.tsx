@@ -47,7 +47,7 @@ export function GameArchivePage() {
         .map((card) => ({
           id: card.week_id,
           destination: card.destination,
-          label: `Legacy round · ${formatCalendarDate(card.starts_on, "d MMM")}`,
+          label: `Round · ${formatCalendarDate(card.starts_on, "d MMM")}`,
         })),
     ])
     .filter((card) => {

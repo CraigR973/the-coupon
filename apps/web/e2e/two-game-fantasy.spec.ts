@@ -86,12 +86,12 @@ async function choose(
   page: Page,
   n: number,
   home: number,
-  odds = "2.1500",
+  odds = "2.15",
   away = false,
 ) {
   await chooser(page, n)
     .getByRole("button", {
-      name: `Choose ${away ? "Away" : "Home"} ${home} to win at ${away ? "4.0000" : odds}`,
+      name: `Choose ${away ? "Away" : "Home"} ${home} to win at ${away ? "4.00" : odds}`,
       exact: true,
     })
     .click();
@@ -248,7 +248,7 @@ test("six slots, shared Group/member selection, quote provenance and accessible 
       ),
     ).toBe(true);
     const button = chooser(page, 3).getByRole("button", {
-      name: "Choose Home 2 to win at 2.1500",
+      name: "Choose Home 2 to win at 2.15",
       exact: true,
     });
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -331,7 +331,7 @@ test("two offline fills survive SPA navigation independently and an uncertain re
       await route.abort("failed");
     } else await route.continue();
   });
-  await choose(page, 1, 1, "2.1500", true);
+  await choose(page, 1, 1, "2.15", true);
   await expect(slot(page, 1)).toContainText("No answer yet");
   await slot(page, 1)
     .getByRole("button", { name: "Check and retry this choice", exact: true })
@@ -359,7 +359,7 @@ test("two price movements each require fresh consent and unavailable prices pres
   await warm(request);
   await login(page, s);
   await select(page, 1);
-  await choose(page, 1, 1, "2.1500", true);
+  await choose(page, 1, 1, "2.15", true);
   await saved(page, 1);
   const operations: string[] = [];
   page.on("request", (r) => {
@@ -402,7 +402,7 @@ test("two price movements each require fresh consent and unavailable prices pres
   await expect(slot(page, 1)).toContainText("Home 1 · 4.25");
   await post(request, "quotes", { priced: false });
   await at(request, page, "2026-11-21T11:53:15Z");
-  await choose(page, 1, 1, "2.1500", true);
+  await choose(page, 1, 1, "2.15", true);
   await expect(slot(page, 1)).toContainText(/unavailable/i);
   const state = await current(request);
   expect(state.fantasy[0]).toMatchObject({
@@ -430,7 +430,7 @@ test("noon opens the next Fantasy, payment is target-specific and early dues are
   await expect(page.getByText("Fantasy locked", { exact: true })).toBeVisible();
   await expect(
     chooser(page, 1).getByRole("button", {
-      name: "Choose Home 1 to win at 2.1500",
+      name: "Choose Home 1 to win at 2.15",
       exact: true,
     }),
   ).toBeDisabled();
@@ -460,7 +460,7 @@ test("noon opens the next Fantasy, payment is target-specific and early dues are
   );
   await chooser(page, 1)
     .getByRole("button", {
-      name: "Choose Next Home 1 to win at 2.1500",
+      name: "Choose Next Home 1 to win at 2.15",
       exact: true,
     })
     .click();
@@ -482,7 +482,7 @@ test("noon opens the next Fantasy, payment is target-specific and early dues are
   );
   await chooser(page, 1)
     .getByRole("button", {
-      name: "Choose Next Home 1 to win at 2.1500",
+      name: "Choose Next Home 1 to win at 2.15",
       exact: true,
     })
     .click();
@@ -580,7 +580,7 @@ test("a late save receipt cannot overwrite Sunday results, corrections or contin
   await expect(page.getByTestId("profile-history").getByRole("listitem")).toHaveCount(2);
   await expect(page.getByTestId(`history-${s.fixtures[0][7]}`)).toContainText("22 pts");
   await expect(page.getByRole("link", { name: "Fantasy slot 1 · 21 Nov 2026", exact: true })).toHaveAttribute("href", path(s));
-  await expect(page.getByRole("link", { name: "Legacy round · 14 Nov 2026", exact: true })).toHaveAttribute("href", `/leagues/${s.slug}/predictions?gw=${s.legacy_week}#coupon`);
+  await expect(page.getByRole("link", { name: "Round · 14 Nov 2026", exact: true })).toHaveAttribute("href", `/leagues/${s.slug}/predictions?gw=${s.legacy_week}#coupon`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const historyLink = page.getByRole("link", { name: "Fantasy slot 1 · 21 Nov 2026", exact: true });
   expect((await historyLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -614,7 +614,7 @@ test("a late save receipt cannot overwrite Sunday results, corrections or contin
     .getByTestId("two-game-home")
     .getByRole("link", { name: "Game archive", exact: true })
     .click();
-  await page.getByRole("link", { name: /Legacy.*14 Nov/ }).click();
+  await page.getByRole("link", { name: /^Round · 14 Nov/ }).click();
   await expect(page).toHaveURL(new RegExp(`gw=${s.legacy_week}`));
 });
 
@@ -677,7 +677,7 @@ test("first mixed Saturday preserves the legacy game and exact next-week Fantasy
   await expect(chooser(page, 1)).toContainText("Tap a price to add it");
   await home(page);
   const cards = page.getByTestId("two-game-home");
-  const legacyCard = cards.getByRole("link", { name: "Legacy round · 14 Nov", exact: true }).locator("..");
+  const legacyCard = cards.getByRole("link", { name: "Round · 14 Nov", exact: true }).locator("..");
   const nextCard = cards.getByRole("link", { name: "Fantasy · 21 Nov", exact: true }).locator("..");
   await expect(legacyCard).toContainText("Your pick: Legacy Away");
   await expect(legacyCard).toContainText("Frozen odds 4.00");
@@ -686,9 +686,9 @@ test("first mixed Saturday preserves the legacy game and exact next-week Fantasy
   await expect(legacyCard).toContainText("Locks Sat 14 Nov 14:30 London.");
   await expect(nextCard).toContainText("£1.00 owed through this week");
   await expect(nextCard.getByRole("link", { name: "Fantasy · 21 Nov", exact: true })).toHaveAttribute("href", path(s));
-  await expect(legacyCard.getByRole("link", { name: "Legacy round · 14 Nov", exact: true })).toHaveAttribute("href", `/leagues/${s.slug}/predictions?gw=${s.legacy_week}#coupon`);
+  await expect(legacyCard.getByRole("link", { name: "Round · 14 Nov", exact: true })).toHaveAttribute("href", `/leagues/${s.slug}/predictions?gw=${s.legacy_week}#coupon`);
   await expect(
-    cards.getByRole("link", { name: "Legacy round · 14 Nov", exact: true }),
+    cards.getByRole("link", { name: "Round · 14 Nov", exact: true }),
   ).toBeVisible();
   await expect(
     cards.getByRole("link", { name: "Fantasy · 21 Nov", exact: true }),
@@ -697,7 +697,7 @@ test("first mixed Saturday preserves the legacy game and exact next-week Fantasy
     cards.getByRole("link", { name: "Saturday Group · 21 Nov", exact: true }),
   ).toHaveCount(0);
   await cards
-    .getByRole("link", { name: "Legacy round · 14 Nov", exact: true })
+    .getByRole("link", { name: "Round · 14 Nov", exact: true })
     .click();
   await expect(page).toHaveURL(new RegExp(`gw=${s.legacy_week}`));
   const competition = page.getByTestId("competition-synthetic");
@@ -832,14 +832,14 @@ test("a reserve saves as the seventh pick, swaps with a starter before the lock 
   const fixtures = page.getByRole("region", { name: "Fantasy fixtures", exact: true });
   for (let n = 1; n <= 6; n++) {
     await fixtures
-      .getByRole("button", { name: `Choose Next Home ${n} to win at 2.1500`, exact: true })
+      .getByRole("button", { name: `Choose Next Home ${n} to win at 2.15`, exact: true })
       .click();
     await saved(page, n);
   }
   await expect(page.getByLabel("Fantasy weekly result")).toContainText("6 of 6 slots ·");
   // Six starters in: the next price goes to the reserve, a slot like any other.
   await fixtures
-    .getByRole("button", { name: "Choose Next Home 7 to win at 2.1500", exact: true })
+    .getByRole("button", { name: "Choose Next Home 7 to win at 2.15", exact: true })
     .click();
   await expect(reserveTile(page).getByTestId("intent-7")).toContainText(
     "Saved choice confirmed.",

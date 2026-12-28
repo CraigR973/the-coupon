@@ -208,23 +208,23 @@ describe("Fantasy slot editor", () => {
     mount(client, engine);
     await waitFor(() => expect(emptySlot(1)).toBeTruthy());
     fireEvent.click(
-      screen.getByRole("button", { name: "Choose Home 1 to win at 2.1500" }),
+      screen.getByRole("button", { name: "Choose Home 1 to win at 2.15" }),
     );
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     // Slot 1 is busy: another price on its fixture cannot be sent to it yet.
     expect(
-      screen.getByRole("button", { name: "Choose Away 1 to win at 3.0000" }),
+      screen.getByRole("button", { name: "Choose Away 1 to win at 3.00" }),
     ).toBeDisabled();
     expect(emptySlot(2)).toBeTruthy();
     const chooser = screen.getByRole("region", { name: "Fantasy fixtures" });
     expect(
       within(chooser).getByRole("button", {
-        name: "Choose Home 1 to win at 2.1500",
+        name: "Choose Home 1 to win at 2.15",
       }),
     ).toHaveAttribute("aria-disabled", "true");
     expect(
       within(chooser).getByRole("button", {
-        name: "Choose Home 2 to win at 2.1500",
+        name: "Choose Home 2 to win at 2.15",
       }),
     ).toBeEnabled();
     release(entry(1, 1));
@@ -271,13 +271,13 @@ describe("Fantasy slot editor", () => {
       mount(client, engine);
       await waitFor(() => expect(emptySlot(1)).toBeTruthy());
       fireEvent.click(
-        screen.getByRole("button", { name: "Choose Home 1 to win at 2.1500" }),
+        screen.getByRole("button", { name: "Choose Home 1 to win at 2.15" }),
       );
       await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(client.isFetching()).toBeGreaterThan(0));
       // Another price on fixture 1 aims at slot 1, which stays busy until it refreshes.
       expect(
-        screen.getByRole("button", { name: "Choose Away 1 to win at 3.0000" }),
+        screen.getByRole("button", { name: "Choose Away 1 to win at 3.00" }),
       ).toBeDisabled();
       if (outcome === "failure") {
         reject(new Error("Read unavailable"));
@@ -286,7 +286,7 @@ describe("Fantasy slot editor", () => {
         );
         expect(
           screen.getByRole("button", {
-            name: "Choose Away 1 to win at 3.0000",
+            name: "Choose Away 1 to win at 3.00",
           }),
         ).toBeDisabled();
         expect(write).toHaveBeenCalledTimes(1);
@@ -295,7 +295,7 @@ describe("Fantasy slot editor", () => {
         await waitFor(() =>
           expect(
             screen.getByRole("button", {
-              name: "Choose Away 1 to win at 3.0000",
+              name: "Choose Away 1 to win at 3.00",
             }),
           ).toBeEnabled(),
         );
@@ -333,7 +333,7 @@ describe("Fantasy slot editor", () => {
     mount(client, engine);
     await waitFor(() => expect(emptySlot(1)).toBeTruthy());
     fireEvent.click(
-      screen.getByRole("button", { name: "Choose Home 1 to win at 2.1500" }),
+      screen.getByRole("button", { name: "Choose Home 1 to win at 2.15" }),
     );
     const confirm = await screen.findByRole("button", {
       name: "Confirm odds 3.25 for slot 1",
@@ -383,7 +383,7 @@ describe("Fantasy slot editor", () => {
     mount(client, engine);
     await waitFor(() => expect(emptySlot(1)).toBeTruthy());
     fireEvent.click(
-      screen.getByRole("button", { name: "Choose Home 1 to win at 2.1500" }),
+      screen.getByRole("button", { name: "Choose Home 1 to win at 2.15" }),
     );
     // Batch 251: the new price waits on the row that was tapped, not only in the picks card.
     const moved = await within(screen.getByTestId("fantasy-card-fixture-1")).findByRole(
@@ -437,7 +437,7 @@ describe("Fantasy slot editor", () => {
     mount(client, engine);
     await waitFor(() => expect(emptySlot(1)).toBeTruthy());
     fireEvent.click(
-      screen.getByRole("button", { name: "Choose Home 1 to win at 2.1500" }),
+      screen.getByRole("button", { name: "Choose Home 1 to win at 2.15" }),
     );
     const moved = await screen.findByRole("group", {
       name: "Moved price on Home 1 v Away 1",
@@ -600,7 +600,7 @@ describe("known offline Fantasy choices", () => {
         await screen.findByText(/Showing the last received view/),
       ).toBeVisible();
       fireEvent.click(
-        screen.getByRole("button", { name: "Choose Home 1 to win at 2.1500" }),
+        screen.getByRole("button", { name: "Choose Home 1 to win at 2.15" }),
       );
       await waitFor(() => expect(engine.getSnapshot()[0].phase).toBe("queued"));
       expect(write).not.toHaveBeenCalled();

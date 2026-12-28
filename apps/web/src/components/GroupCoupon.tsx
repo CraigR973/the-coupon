@@ -176,13 +176,15 @@ export function GroupStatusCard({
           </div>
         )}
         {/* Batch 249: plain words — "2 of 4 picked" and "Waiting on …", not "contributed" and
-            "missing contributors". */}
+            "missing contributors". Batch 298: after the lock nobody is late any more, so the
+            same names read "Didn't pick:". */}
         <p className="font-sans text-sm font-medium text-text-primary">
           {picked} of {members} picked
         </p>
         {stillToPick.length > 0 && (
           <p className="mt-0.5 break-words font-sans text-sm text-text-secondary" data-testid="group-still-to-pick">
-            Waiting on {stillToPick.join(", ")}
+            {SHUT.has(phase) && phase !== "not_open" ? "Didn't pick: " : "Waiting on "}
+            {stillToPick.join(", ")}
           </p>
         )}
       </div>
@@ -386,8 +388,8 @@ export function GroupCouponSection({
           </ol>
         )}
         <p className="font-sans text-xs text-text-muted">
-          Incomplete participation is valid. Void legs are neutral; all void is
-          void. Zero contributions means No coupon.
+          A void pick doesn't count against the coupon. With no picks there is no
+          coupon.
         </p>
       </div>
     </section>

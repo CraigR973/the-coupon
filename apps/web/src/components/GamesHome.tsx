@@ -124,7 +124,7 @@ export function LegacyRoundItem({
         className="inline-flex min-h-11 items-center text-base font-semibold text-text-primary hover:text-primary focus-visible:outline-hidden focus-visible:shadow-glow"
         to={card.destination}
       >
-        Legacy round · {formatCalendarDate(card.starts_on, "d MMM")}
+        Round · {formatCalendarDate(card.starts_on, "d MMM")}
       </Link>
       <p className="font-medium text-text-primary">
         {card.status === "cancelled"

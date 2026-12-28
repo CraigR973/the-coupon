@@ -5,6 +5,7 @@ import {
   fireEvent,
   waitFor,
   within,
+  act,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,7 +14,7 @@ import {
   GameIntentContext,
   GameNavigationContext,
 } from "../hooks/useGameIntents";
-import { GameIntents, type GameIntent } from "../lib/gameIntents";
+import { CONFIRMED_NOTICE_MS, GameIntents, type GameIntent } from "../lib/gameIntents";
 import {
   gamePath,
   type FantasyGame,
@@ -47,6 +48,19 @@ vi.mock("../hooks/useGameRoute", () => ({ useGameRoute: () => target }));
 vi.mock("../hooks/useExpiry", () => ({
   useExpiry: (value: string) => value === "opens",
 }));
+// Batch 298: each match card draws its teams' head once per render, so counting the heads
+// counts the cards drawn, whether the page or the card itself asked for it.
+const { cardDrawn } = vi.hoisted(() => ({ cardDrawn: vi.fn() }));
+vi.mock("../components/FixtureRow", async (original) => {
+  const actual = await original<typeof import("../components/FixtureRow")>();
+  return {
+    ...actual,
+    FixtureHead: (props: Parameters<typeof actual.FixtureHead>[0]) => {
+      cardDrawn(props.fixture.home);
+      return <actual.FixtureHead {...props} />;
+    },
+  };
+});
 
 const slotOf = (path: string) => Number(path.split("/").at(-1));
 const fixtureNumber = (id: string) => Number(id.split("-").at(-1));
@@ -222,9 +236,9 @@ const ready = (name: string) =>
 describe("the fantasy pick slip", () => {
   it("saves a tapped price straight into the first free slot, with no slot opened first", async () => {
     const { write, engine, done } = harness();
-    await ready("Choose Home 1 to win at 2.1500");
+    await ready("Choose Home 1 to win at 2.15");
     expect(screen.getByRole("region", { name: "Fantasy fixtures" })).toBeTruthy();
-    fireEvent.click(price("Choose Home 1 to win at 2.1500"));
+    fireEvent.click(price("Choose Home 1 to win at 2.15"));
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     expect(write.mock.calls[0][0]).toBe(`${gamePath(target)}/slots/1`);
     expect(write.mock.calls[0][1]).toMatchObject({
@@ -244,7 +258,7 @@ describe("the fantasy pick slip", () => {
     expect(
       screen.getByRole("article", { name: "Fantasy slot 1" }),
     ).not.toHaveTextContent(/Frozen odds|2\.1500/);
-    expect(price("Choose Home 1 to win at 2.1500")).toHaveAttribute(
+    expect(price("Choose Home 1 to win at 2.15")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -256,13 +270,37 @@ describe("the fantasy pick slip", () => {
     done();
   });
 
+  it("clears a saved-pick notice without drawing the matches and prices again (Batch 298)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { done } = harness();
+      await ready("Choose Home 1 to win at 2.15");
+      fireEvent.click(price("Choose Home 1 to win at 2.15"));
+      await waitFor(() =>
+        expect(screen.getByTestId("intent-1")).toHaveTextContent("Saved choice confirmed."),
+      );
+      // Let the save's own readbacks finish drawing before counting.
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(cardDrawn).toHaveBeenCalled();
+      cardDrawn.mockClear();
+      await act(() => vi.advanceTimersByTimeAsync(CONFIRMED_NOTICE_MS));
+      expect(screen.queryByTestId("intent-1")).toBeNull();
+      expect(cardDrawn).toHaveBeenCalledTimes(0);
+      // The pick itself is still shown as the member's.
+      expect(price("Choose Home 1 to win at 2.15")).toHaveAttribute("aria-pressed", "true");
+      done();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("puts each new fixture in the next free slot as the slip fills", async () => {
     const { write, engine, done } = harness({ 1: saved(1, 1) });
-    await ready("Choose Home 2 to win at 2.1500");
-    fireEvent.click(price("Choose Home 2 to win at 2.1500"));
+    await ready("Choose Home 2 to win at 2.15");
+    fireEvent.click(price("Choose Home 2 to win at 2.15"));
     await waitFor(() => expect(engine.getSnapshot()[0]?.phase).toBe("confirmed"));
-    await ready("Choose Away 3 to win at 3.0000");
-    fireEvent.click(price("Choose Away 3 to win at 3.0000"));
+    await ready("Choose Away 3 to win at 3.00");
+    fireEvent.click(price("Choose Away 3 to win at 3.00"));
     await waitFor(() => expect(write).toHaveBeenCalledTimes(2));
     expect(write.mock.calls.map((call) => call[0])).toEqual([
       `${gamePath(target)}/slots/2`,
@@ -278,15 +316,15 @@ describe("the fantasy pick slip", () => {
 
   it("swaps the pick when another price is tapped on a fixture already in the slip", async () => {
     const { write, done } = harness({ 3: saved(3, 1) });
-    await ready("Choose Away 1 to win at 3.0000");
-    expect(price("Choose Home 1 to win at 2.1500")).toHaveAttribute(
+    await ready("Choose Away 1 to win at 3.00");
+    expect(price("Choose Home 1 to win at 2.15")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     expect(screen.getByTestId("fantasy-card-fixture-1")).toHaveTextContent(
       "Your pick · slot 3",
     );
-    fireEvent.click(price("Choose Away 1 to win at 3.0000"));
+    fireEvent.click(price("Choose Away 1 to win at 3.00"));
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     expect(write.mock.calls[0][0]).toBe(`${gamePath(target)}/slots/3`);
     expect(write.mock.calls[0][1]).toMatchObject({
@@ -305,7 +343,7 @@ describe("the fantasy pick slip", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Remove slot 6" })).toBeEnabled(),
     );
-    fireEvent.click(price("Choose Home 7 to win at 2.1500"));
+    fireEvent.click(price("Choose Home 7 to win at 2.15"));
     const sheet = await screen.findByRole("dialog", { name: "Swap a pick" });
     expect(write).not.toHaveBeenCalled();
     await waitFor(() =>
@@ -366,12 +404,12 @@ describe("the fantasy pick slip", () => {
       ),
     );
     await waitFor(() =>
-      expect(price("Choose Home 1 to win at 2.1500")).toHaveAttribute(
+      expect(price("Choose Home 1 to win at 2.15")).toHaveAttribute(
         "aria-disabled",
         "false",
       ),
     );
-    fireEvent.click(price("Choose Home 1 to win at 2.1500"));
+    fireEvent.click(price("Choose Home 1 to win at 2.15"));
     await waitFor(() => expect(remove).toHaveBeenCalledTimes(2));
     expect(remove.mock.calls[1][0]).toBe(`${gamePath(target)}/slots/1`);
     expect(write).not.toHaveBeenCalled();
@@ -394,7 +432,7 @@ describe("the fantasy pick slip", () => {
           : { ...fixture, competition: "Premiership" },
       ),
     );
-    await ready("Choose Home 1 to win at 2.1500");
+    await ready("Choose Home 1 to win at 2.15");
     expect(screen.getByRole("button", { name: /^Premiership/ })).toBeTruthy();
     const card = screen.getByTestId("fantasy-card-fixture-1");
     expect(within(card).getByTestId("club-context-home-1")).toHaveTextContent("3rd");
@@ -501,7 +539,7 @@ describe("the fantasy pick slip", () => {
       }),
     );
     expect(second).toHaveAttribute("aria-expanded", "true");
-    await ready("Choose Home 1 to win at 2.1500");
+    await ready("Choose Home 1 to win at 2.15");
     expect(screen.getByRole("button", { name: /^Choose Home 5 to win/ })).toBeTruthy();
     const chips = screen.getByRole("navigation", { name: "Fantasy competitions" });
     const jump = within(chips).getByRole("link", { name: /Scottish Championship/ });
@@ -523,7 +561,7 @@ describe("the fantasy pick slip", () => {
           : fixture,
       ),
     );
-    await ready("Choose Home 1 to win at 2.1500");
+    await ready("Choose Home 1 to win at 2.15");
     expect(screen.queryByTestId("fantasy-card-fixture-6")).toBeNull();
     const fold = screen.getByRole("button", { name: "2 fixtures without prices yet" });
     expect(fold).toHaveAttribute("aria-expanded", "false");
@@ -555,7 +593,7 @@ describe("the fantasy pick slip", () => {
   it("shows the picks as tiles, a held one removed by a tap and an empty one leading to the fixtures", async () => {
     // Batch 246: one "Your picks" card of six compact tiles.
     const { remove, done } = harness({ 1: saved(1, 1) });
-    await ready("Choose Home 2 to win at 2.1500");
+    await ready("Choose Home 2 to win at 2.15");
     const card = screen.getByRole("complementary", { name: "Your Fantasy picks" });
     expect(within(card).getAllByRole("article")).toHaveLength(6);
     expect(within(card).getByRole("heading", { name: "Your picks" })).toBeTruthy();
@@ -580,7 +618,7 @@ describe("the fantasy pick slip", () => {
 
   it("opens a week's only competition and leads with the payment strip", async () => {
     const { done } = harness();
-    await ready("Choose Home 1 to win at 2.1500");
+    await ready("Choose Home 1 to win at 2.15");
     expect(screen.getByRole("button", { name: /Scottish Premiership/ })).toHaveAttribute(
       "aria-expanded",
       "true",
@@ -618,7 +656,7 @@ describe("the fantasy pick slip", () => {
       ],
     } as unknown as LeagueGames;
     const { done } = harness({}, [league]);
-    await ready("Choose Home 1 to win at 2.1500");
+    await ready("Choose Home 1 to win at 2.15");
     expect(screen.queryByRole("region", { name: "Your recent weeks" })).toBeNull();
     expect(screen.queryByText("Your recent weeks")).toBeNull();
     expect(screen.queryByRole("button", { name: "Refresh prices and results" })).toBeNull();

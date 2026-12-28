@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import { ArrowUpDown, ChevronUp, Plus, Ticket, X } from "lucide-react";
-import { useGameIntents } from "../hooks/useGameIntents";
+import { useGameEngine } from "../hooks/useGameIntents";
 import { fantasyResultLabel, fantasyRunner } from "../lib/fantasy";
 import { fantasyPoints, type SlotView } from "../lib/fantasySlip";
 import {
@@ -74,7 +74,7 @@ export function FantasySlotCard({
   /** Batch 294: the API applies the void rule, so the tile may state its deadline. */
   voidRule?: boolean;
 }) {
-  const { engine } = useGameIntents();
+  const engine = useGameEngine();
   const { slot, pick, intent, movedPrice, ready } = view;
   const name = reserve ? "reserve" : `slot ${slot}`;
   const tone =

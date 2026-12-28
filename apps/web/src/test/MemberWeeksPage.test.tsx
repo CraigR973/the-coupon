@@ -117,7 +117,7 @@ describe("Member weekly history", () => {
     expect(within(thisWeek).getByText("Hibs to win")).toBeVisible();
     expect(thisWeek).not.toHaveTextContent(/pts|points|2\.16/);
     const round = screen.getByRole("article", { name: "Sat 8 Aug 2026" });
-    expect(within(round).getByRole("link", { name: "Legacy round" })).toHaveAttribute("href", august.destination);
+    expect(within(round).getByRole("link", { name: "Round" })).toHaveAttribute("href", august.destination);
     expect(round).toHaveTextContent("Celtic to win · 1.80");
     expect(round).toHaveTextContent("18 pts");
     expect(within(round).queryByRole("link", { name: "Group pick" })).toBeNull();

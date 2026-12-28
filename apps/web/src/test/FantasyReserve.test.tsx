@@ -196,7 +196,7 @@ describe("Fantasy reserve on the week screen", () => {
     expect(api.mock.calls.some(([path]) => String(path).endsWith("/slots/7"))).toBe(false);
     expect(screen.getByText("6 of 6 slots · Waiting for results")).toBeTruthy();
     // With six in and no reserve, a seventh price still asks which pick to swap.
-    fireEvent.click(screen.getByRole("button", { name: "Choose Home 7 to win at 2.1500" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose Home 7 to win at 2.15" }));
     expect(await screen.findByText(/Your six picks are in\./)).toBeTruthy();
   });
 
@@ -208,7 +208,7 @@ describe("Fantasy reserve on the week screen", () => {
     expect(tile).toHaveTextContent("Reserve · Comes in if a starter's match is called off");
     await waitFor(() => expect(within(tile).getByRole("button", { name: /Pick/ })).toBeTruthy());
     expect(screen.getByRole("button", { name: /Your picks 6 of 6/ })).not.toHaveTextContent("reserve");
-    fireEvent.click(screen.getByRole("button", { name: "Choose Home 7 to win at 2.1500" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose Home 7 to win at 2.15" }));
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     expect(write.mock.calls[0][0]).toBe(`${gamePath(target)}/slots/7`);
     expect(write.mock.calls[0][1]).toMatchObject({ fixture_id: "fixture-7", odds: "2.1500" });
@@ -231,9 +231,9 @@ describe("Fantasy reserve on the week screen", () => {
     mount(write);
     await waitFor(() => reserveTile());
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Choose Home 7 to win at 2.1500" })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Choose Home 7 to win at 2.15" })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Choose Home 7 to win at 2.1500" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose Home 7 to win at 2.15" }));
     const confirm = await screen.findByRole("button", { name: "Confirm odds 3.25 for reserve" });
     expect(
       screen.getByRole("group", { name: "Price confirmation for reserve" }),

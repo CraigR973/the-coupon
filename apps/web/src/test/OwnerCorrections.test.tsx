@@ -37,7 +37,7 @@ beforeEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
 describe('owner corrections: mixed Home', () => {
   it('retains paid W0 frozen selection and fee independently beside unpaid open W1', () => {
     home();
-    const oldLink = screen.getByRole('link', { name: 'Legacy round · 14 Nov' });
+    const oldLink = screen.getByRole('link', { name: 'Round · 14 Nov' });
     const old = within(oldLink.closest('li')!);
     const nextLink = screen.getByRole('link', { name: 'Fantasy · 21 Nov' });
     const next = within(nextLink.closest('li')!);
@@ -52,7 +52,7 @@ describe('owner corrections: mixed Home', () => {
   });
   it('labels a scheduled legacy round before its opening without claiming it is locked', () => {
     home({ ...legacy, status: 'scheduled', can_pick: false, picks_open_at: '2026-11-14T13:00:00Z' });
-    const old = within(screen.getByRole('link', { name: 'Legacy round · 14 Nov' }).closest('li')!);
+    const old = within(screen.getByRole('link', { name: 'Round · 14 Nov' }).closest('li')!);
     expect(old.getByText('Entry has not opened')).toBeVisible();
     expect(old.getByText('Opens Sat 14 Nov 13:00 London.')).toBeVisible();
     expect(old.queryByText('Locked results')).toBeNull();
@@ -109,7 +109,7 @@ describe('owner corrections: profile history', () => {
     const history = await screen.findByTestId('profile-history');
     expect(within(history).getAllByRole('listitem')).toHaveLength(2);
     expect(within(history).getByTestId('history-fx0')).toHaveTextContent('4.00');
-    expect(within(history).getByRole('link', { name: 'Legacy round · 14 Nov 2026' })).toHaveAttribute('href', legacy.destination);
+    expect(within(history).getByRole('link', { name: 'Round · 14 Nov 2026' })).toHaveAttribute('href', legacy.destination);
     expect(within(history).getByRole('link', { name: 'Fantasy slot 1 · 21 Nov 2026' })).toHaveAttribute('href', future.destination);
   });
 });
