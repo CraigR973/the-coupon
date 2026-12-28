@@ -11586,3 +11586,27 @@ commits for Batches 272 and 280 did
 - Open line under 304 in BUILD_PLAN: a correction that voids a starter does not report the reserve it brings in.
 
 **Next:** Batch 305.
+
+## Batch 305 — Stop serving eight stale competitions as current
+**Commits:** `48087db`, `07a415b` · verified: `scripts/ci-local.sh` PASS on the first run after the rebase
+(12 checks, 2,616 backend, 1,795 frontend, 1 seeded journey, zero skips, tree `e7bc9cf7`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52201748279 PASS for `07a415bc79896ce016e30ed2e40d3e7b4662af0f`
+
+### Key facts for future sessions
+- `GET /api/v1/football/tables` bounds the season the calendar is in to the competitions with a fixture on a card
+  within `football_results_lookback_days` (30) or still to come: the nightly sync's own window, so nothing it no
+  longer refreshes is served as current.
+- Any other season, pinned by a deployment or asked for by name, is an archive and stays whole. The end-to-end
+  server pins the 2025 sample season; bounding that one emptied the coupon journey's tables on 25 Dec.
+- Results, the weekly read, club pages and the league picker still use the whole pool.
+- Off-season: a league drops off 30 days after its last match on a card, so the list empties during June. From
+  1 July it is empty with or without this change, because `current_season()` moves on that day and the new season
+  has no tables until its first results. The owner accepted the gap for now (27 Dec).
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push; shipment
+  scheduled by the owner at 2026-12-27T23:41:50Z
+
+### Follow-ups
+- Open line under 305 in BUILD_PLAN: before June, decide whether the off-season shows the final tables with
+  their date.
+
+**Next:** one `/ship-prod` for 302, 304 and 305 on Mon 28 Dec after 10:00 UK, then Batch 297, which waits for the
+owner's answers.

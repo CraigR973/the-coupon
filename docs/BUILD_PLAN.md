@@ -3845,12 +3845,20 @@ The repo is public, so committed text uses roles and counts only.
   corrected match, so the reserve's new points are in neither. **Not scheduled; it needs the owner's go
   and a batch number.**
 
-- [ ] **Batch 305 — Stop serving eight stale competitions as current** — specified from
+- [x] **Batch 305 — Stop serving eight stale competitions as current** ✅ 2026-12-28 — specified from
   `05-settlement-data.md`: SX289-05.
 
   Verification: a test shows a competition past the end of its season is not served as current.
 
-  Scope boundary: the competition list. **Sonnet 5.5 · high. API-carrying; no date.**
+  Scope boundary: the competition list. **Sonnet 5.5 · high. API-carrying: one `/ship-prod` with 302
+  and 304 on Mon 28 Dec after 10:00 UK (the owner, 27 Dec).**
+
+- [ ] **Decide before June 2027: does the off-season show the final tables, labelled with their date?** —
+  from 305. A league leaves the Tables screen 30 days after its last match on a card, so the list empties
+  during June and the screen says "No tables yet". From 1 July it is empty with or without 305: the app moves
+  to the new season that day, which has no tables until its first results. The owner accepted the gap for now
+  (27 Dec). Showing the final tables with their date is a small follow-up batch. **Owner decision, before
+  June.**
 
 - [ ] **Batch 306 — Freeze the old single-pick game** — specified from
   `01-code-architecture.md` and `04-money-ledger.md`: CR285-05, MN288-05, and UX290-08's legacy
