@@ -3785,6 +3785,35 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: the copy and the one test. Pinned phrases need exact-line approval.
   **Sonnet 5.5 · high. Web-only; its close-out push goes to members.**
 
+  Owner decisions (28 Dec 2026, 11:05:34 UTC):
+  - The wording is approved, exactly as follows.
+    - About, rules: "Each week has two games: a Group pick for the coupon, and up to six Fantasy picks
+      for points. Pay what you owe, including any earlier weeks, before you pick in either."
+    - About, new Prize section: "Every weekly fee goes into the season’s prize fund. It all goes to the
+      season’s winner, and a tie splits it. You pay the organiser through the league’s payment link; the
+      app records what has been paid and never holds or moves money."
+    - Group card after the lock: "Didn't pick: {names}"
+    - Group footer: "A void pick doesn't count against the coupon. With no picks there is no coupon."
+    - Pay strip: "£1 is owed for each Monday-to-Monday London week, whether or not you play, even in a
+      week with no games. Payments clear the oldest fees first." and "Credit after your fees: {£0.00}."
+    - Old rounds: "Round · {14 Nov}" and "Round"
+    - Price buttons, for screen readers: "Choose {Home 1 to win} at {2.15}"
+  - Saved-pick notices keep clearing after 3 seconds. The batch finds what re-renders the Fantasy screen
+    and fixes that.
+  - The iPhone hint's new wording waits for the owner's check on the phone. If that has not come when the
+    batch is ready, today's hint stays and the rest ships.
+  - `scripts/verify-two-game-web.py` passes 38 of 38 before the gate.
+
+  **Oracle changes approved (owner, 28 Dec 2026, 11:05:34 UTC):** it may remove exactly these 12 test
+  lines, and no other. Each holds an old phrase, replaced by the new one in the same place:
+  - `apps/web/src/test/AboutPage.test.tsx`, once: `expect(screen.getByText(/pay your £1 for the week before you pick in either/i)).toBeTruthy();`
+  - `apps/web/src/test/FantasyPickSlip.test.tsx`, three times: `expect(price("Choose Home 1 to win at 2.1500")).toHaveAttribute(`
+  - `apps/web/src/test/FantasyReserve.test.tsx`, once: `expect(screen.getByRole("button", { name: "Choose Home 7 to win at 2.1500" })).toBeEnabled(),`
+  - `apps/web/src/test/MemberWeeksPage.test.tsx`, once: `expect(within(round).getByRole("link", { name: "Legacy round" })).toHaveAttribute("href", august.destination);`
+  - `apps/web/src/test/OwnerCorrections.test.tsx`, once: `expect(within(history).getByRole('link', { name: 'Legacy round · 14 Nov 2026' })).toHaveAttribute('href', legacy.destination);`
+  - `apps/web/src/test/WeekFeePanel.test.tsx`, once: `expect(screen.getByText(/Pooled credit after recorded fees/)).not.toBeVisible();`
+  - `apps/web/src/test/WeekFeePanel.test.tsx`, four times: `expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();`
+
 - [ ] **Batch 299 — Home and the week bar agree on what is due** — specified from
   `06-ux-scorecard.md`: UX290-03. It revisits Batches 239 and 243.
 
@@ -3801,6 +3830,23 @@ The repo is public, so committed text uses roles and counts only.
 
   Scope boundary: Home and the week bar. Home's test phrases need exact-line approval.
   **Sonnet 5.5 · high. Web-only; not on Sat 2 Jan.**
+
+  Owner decisions (28 Dec 2026, 11:05:34 UTC):
+  - The wording is approved, exactly as follows. Card chip: "Fantasy open". Home headline: "Fantasy
+    open", with the link "{2-1 Hibs} Fantasy locks in {countdown}". Week bar, for a game announced but
+    not open: "Opens {Sat 03:00}".
+  - A week whose open games are all done shows no lock countdown on its card.
+  - `scripts/verify-two-game-web.py` passes 38 of 38 before the gate.
+
+  **Oracle changes approved (owner, 28 Dec 2026, 11:05:34 UTC):** it may remove exactly these two test
+  lines, and no other:
+  - `apps/web/src/test/home.test.ts`: `it('names all four states', () => {`
+  - `apps/web/src/test/homeGames.test.ts`: `it('waits on a missing group pick and on any empty fantasy slot, soonest lock first', () => {`
+
+  Two expected values that the guard does not read may change too. In `apps/web/src/test/homeGames.test.ts`
+  the Fantasy destination moves from the needed list to the new optional list. In
+  `apps/web/src/test/HomeTwoGames.test.tsx` the headline's link opens the Group game, which the member
+  needs, and not the optional Fantasy game that locks first.
 
 - [ ] **Batch 300 — Payments through an old link; refunds and reversals** — specified from
   `04-money-ledger.md`: MN288-02 and MN288-03.

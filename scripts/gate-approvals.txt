@@ -273,3 +273,20 @@ oracle 297 apps/api/tests/test_osv_critical_gate.py|def test_the_committed_excep
 oracle 297 apps/api/tests/test_osv_critical_gate.py|assert data["exceptions"], "an empty list belongs in a deleted file, not a kept one"
 oracle 297 apps/api/tests/test_osv_critical_gate.py|assert entry["id"] and entry["package"] and entry["reason"]
 oracle 297 apps/api/tests/test_osv_critical_gate.py|assert len(entry["until"]) == 10 and entry["until"][4] == "-"
+oracle-path 299 apps/web/src/test/home.test.ts
+oracle-path 299 apps/web/src/test/homeGames.test.ts
+oracle 299 apps/web/src/test/home.test.ts|it('names all four states', () => {
+oracle 299 apps/web/src/test/homeGames.test.ts|it('waits on a missing group pick and on any empty fantasy slot, soonest lock first', () => {
+oracle-path 298 apps/web/src/test/AboutPage.test.tsx
+oracle-path 298 apps/web/src/test/FantasyPickSlip.test.tsx
+oracle-path 298 apps/web/src/test/FantasyReserve.test.tsx
+oracle-path 298 apps/web/src/test/MemberWeeksPage.test.tsx
+oracle-path 298 apps/web/src/test/OwnerCorrections.test.tsx
+oracle-path 298 apps/web/src/test/WeekFeePanel.test.tsx
+oracle 298 apps/web/src/test/AboutPage.test.tsx|expect(screen.getByText(/pay your £1 for the week before you pick in either/i)).toBeTruthy();
+oracle 298 apps/web/src/test/FantasyPickSlip.test.tsx|expect(price("Choose Home 1 to win at 2.1500")).toHaveAttribute(
+oracle 298 apps/web/src/test/FantasyReserve.test.tsx|expect(screen.getByRole("button", { name: "Choose Home 7 to win at 2.1500" })).toBeEnabled(),
+oracle 298 apps/web/src/test/MemberWeeksPage.test.tsx|expect(within(round).getByRole("link", { name: "Legacy round" })).toHaveAttribute("href", august.destination);
+oracle 298 apps/web/src/test/OwnerCorrections.test.tsx|expect(within(history).getByRole('link', { name: 'Legacy round · 14 Nov 2026' })).toHaveAttribute('href', legacy.destination);
+oracle 298 apps/web/src/test/WeekFeePanel.test.tsx|expect(screen.getByText(/Pooled credit after recorded fees/)).not.toBeVisible();
+oracle 298 apps/web/src/test/WeekFeePanel.test.tsx|expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();
