@@ -11713,4 +11713,10 @@ frontend, 1 seeded journey, zero skips, tree `67183e5b`) · CI: https://github.c
 ### Follow-ups
 - Open line under 312 in BUILD_PLAN: Admin → Results says "Nothing changed" after a two-game correction, and the audit log page prints its picks as "[object Object]"; both came before 312.
 
-**Next:** the `/ship-prod` for Batch 312, on its own, then 299 and 298.
+### Release of 312 (28 Dec)
+- One `/ship-prod` on `169cc9f`: API by 21:05:38 UTC, payments by 21:07:09 UTC; no migration. Drift in sync, RLS 43 of 43, 0
+  public grants, settled picks and final games identical before and after, no failed job. First Monzo read after it
+  at 21:11:59 UTC.
+- Rollback, still at `034`: api `c344971c`, payments `a15b2148`, both `02bea40`.
+
+**Next:** Batch 299, then 298, both web-only.

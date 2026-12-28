@@ -3543,6 +3543,7 @@ midweek, never in a Saturday 10:00-19:00 window.
 - Release B: 293-295, Tue 5 Jan.
 - Release C: 296, Wed 6 Jan, with migration 034 shipped on its own.
 - 297: released on its own on Mon 28 Dec, `02bea40`, because it changes a library the services run on.
+- 312: released on its own on Mon 28 Dec, `169cc9f`.
 - No `/ship-prod`: 298 and 299 (web-only).
 - 302, 304 and 305: released together on Mon 28 Dec, `3bbc4b2`.
   The owner brought them forward from after Sat 9 Jan ("yes lets do them", 27 Dec, 23:41:50 UTC).
