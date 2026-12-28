@@ -3815,7 +3815,7 @@ The repo is public, so committed text uses roles and counts only.
   - `apps/web/src/test/WeekFeePanel.test.tsx`, once: `expect(screen.getByText(/Pooled credit after recorded fees/)).not.toBeVisible();`
   - `apps/web/src/test/WeekFeePanel.test.tsx`, four times: `expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();`
 
-- [ ] **Batch 299 — Home and the week bar agree on what is due** — specified from
+- [x] **Batch 299 — Home and the week bar agree on what is due** ✅ 2026-12-28 — specified from
   `06-ux-scorecard.md`: UX290-03. It revisits Batches 239 and 243.
 
   Work:
@@ -3848,6 +3848,14 @@ The repo is public, so committed text uses roles and counts only.
   the Fantasy destination moves from the needed list to the new optional list. In
   `apps/web/src/test/HomeTwoGames.test.tsx` the headline's link opens the Group game, which the member
   needs, and not the optional Fantasy game that locks first.
+
+- [ ] **Decide: next week's Group screen still reads "Pick needed" in the week bar** — found in 299, after its
+  push. On a Saturday afternoon that screen says "Not open yet. Picks open in …" while the bar above reads
+  "Group · Pick needed". The segment is this week's Group, and links to it, because `/api/v1/me/games` does not
+  list next week's Group until Monday. It is the fourth bullet of UX290-03. 299's "Opens Sat 03:00" rule reads
+  a listed card, so it does not reach this screen. On a local stack at Sat 12:05, Home, the archive, this
+  week's Group screen and next week's Fantasy screen held no link to it; its address opens it. **Not
+  scheduled; it needs the owner's go, a rule for what that segment says and opens, and a batch number.**
 
 - [ ] **Batch 300 — Payments through an old link; refunds and reversals** — specified from
   `04-money-ledger.md`: MN288-02 and MN288-03.

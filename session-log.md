@@ -11720,3 +11720,24 @@ frontend, 1 seeded journey, zero skips, tree `67183e5b`) · CI: https://github.c
 - Rollback, still at `034`: api `c344971c`, payments `a15b2148`, both `02bea40`.
 
 **Next:** Batch 299, then 298, both web-only.
+
+## Batch 299 — Home and the week bar agree on what is due
+**Commits:** `22c1a6c` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,801
+frontend, 1 seeded journey, zero skips, tree `b655c42d`); two-game browser stories 38 of 38 · CI: https://github.com/CraigR973/the-coupon/actions/runs/52391044845 PASS for `22c1a6c4f07238254a28c2ea7e2d563424c0fd5d`
+
+### Key facts for future sessions
+- `/api/v1/me/games` lists next week's Fantasy on a Saturday afternoon but not next week's Group, so that week's
+  bar borrows this week's Group. A card with `purpose` "upcoming" already read "Opens …" before 299; its new
+  rule covers only a listed card that is current but not open, which the vitest builds by hand.
+- With a Group pick due, the Home card's own redraw timer follows the Group lock, not an earlier Fantasy lock.
+  `useHomeGames` refetches at every lock, so the card still moves on; a phone offline at 12:00 would not.
+- A week with the Group pick in and six Fantasy picks reads "Results so far · 0 pts" before kick-off once
+  nothing is left to open: the fall-through the owner accepted (28 Dec, 11:05:34 UTC).
+- Scratch-database pictures that need a Sat 03:00 opening: the seed opens its Group on the Monday, and a trigger
+  holds announced schedules, so set `session_replication_role = replica` on that throwaway database only.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Open line under 299 in BUILD_PLAN: next week's Group screen still reads "Pick needed" in the week bar.
+
+**Next:** Batch 298, web-only.
