@@ -11635,3 +11635,31 @@ old-trusted-guard comparison (the commit changes `scripts/assert-quality-guardra
 - Row 297 now says cryptography moves to 50.0.2 everywhere, and that the batch has its own `/ship-prod`.
 
 **Next:** Batch 297, rebased on this commit.
+
+## Batch 297 — The gate and the instructions stay true
+**Commits:** `f8e7bec`, `d91b54d`, `4449733`, `da1cf0a`, `ee32322` · verified: `scripts/ci-local.sh` PASS on the first
+run after the rebase (13 checks, 2,628 backend, 1,795 frontend, 1 seeded journey, zero skips, tree `4b6899ce`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52288813439 PASS for `ee32322e43960719c24f1495936c65902919e8c2`
+
+### Key facts for future sessions
+- **Owner approvals now live in `scripts/gate-approvals.txt`, read from `main`.** An approval commit changes only
+  that file and the row, and carries no `Coupon-Batch:` trailer. All 254 entries of the old tables were carried
+  over and compared as sets. Its green run is proved in a throwaway repo; the next approval proves it on GitHub.
+- **cryptography is one unmarked pin, 50.0.2, on every platform.** It seals the Monzo tokens (Fernet,
+  `payments_service/crypto.py`): a made-up token sealed under 48.0.1 opens under 50.0.2 and the reverse. macOS
+  wheels are arm64 only since 49.0.0. Regenerate `requirements.txt` with Python 3.13 or later, or its "via"
+  comments move too.
+- **`scripts/verify-two-game-web.py` did not pass as committed.** It stops at story 1 on this branch and on `main`
+  without it: axe starts straight after a page change, inside the 220 ms page fade, and reports
+  `color-contrast`. Without stop-at-first-failure each is 35 of 38 (the six-slot Fantasy story on desktop and
+  phone, and the Monzo-link story at one width); with a wait for animations before each scan, 38 of 38 on both.
+  The built CSS is identical. The owner approved the push on 28 Dec knowing that.
+- The gate gained a private-names step: it reads a gitignored list on the owner's Mac, prints paths only, and
+  says it skipped where there is no list, as on GitHub.
+- **Close-out safety:** PASS — API+web; shipment scheduled by owner at 2026-12-28T11:05:34Z; pre-push deployed-API drift in sync; /ship-prod owed immediately after push
+
+### Follow-ups
+- Batch 313 (its row is written separately): the scan's timing. A wait for every animation would also hide a
+  colour that fails contrast only mid-fade, the fault Batch 248 fixed. Waiting for the page
+  fade alone also gave 38 of 38 on this branch, and keeps that check.
+
+**Next:** 297's `/ship-prod`, then Batches 313 and 312, then 299 and 298.

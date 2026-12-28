@@ -33,6 +33,11 @@ Each line carries the date it was last checked; a line with none predates 10 Oct
 
 ## Shipment state
 
+- **Batch 297 is merged, and its `/ship-prod` is owed** (28 Dec, `ee32322`, API and web; scheduled by the
+  owner at 11:05:34 UTC, on its own): the API and payments still serve `3bbc4b2`. The release moves
+  cryptography from 48.0.1 to 50.0.2, the library that seals the stored Monzo tokens; a made-up token sealed
+  under either version opens under the other, so a rollback to `3bbc4b2` can still read them. No migration.
+  The web half is live: the router, bundler and `zod` bumps, with no change to what members see.
 - **Batch 305 is live** (28 Dec, `07a415b`, API-only; shipped as `3bbc4b2` with 302, 304 and 305 together, API by 10:14:18 UTC and payments by 10:15:54 UTC): for
   the current season, Football → Tables lists only competitions with a fixture on a card in the last 30 days or
   still to come, so the eight that left every card in October drop off. A past season still lists everything.
@@ -630,6 +635,9 @@ Checked 2026-10-03.
   `index.css` holds the rules that keep Tailwind 3's rendering — change them only with a
   before/after screenshot check. The guard does not yet protect `eslint.config.js`.
 - **Scratch PostgreSQL** is pip `pgserver`, started and discarded by the gate.
+- **Two-game browser stories** (`scripts/verify-two-game-web.py`, outside the gate) do not pass as committed on
+  this Mac: axe scans during the 220 ms page fade, so 35 of 38 pass on `main` and on Batch 297 alike, and 38 of
+  38 on both once each scan waits for animations to end (28 Dec). Batch 313 fixes the timing.
 - **Protected files**: `scripts/ci-local.sh` runs `main`'s guard, which reads the owner's
   approvals from `main`'s `scripts/gate-approvals.txt` (Batch 297), not the branch's. Recording
   an approval is a commit to `main` that changes only that file and the batch's row, so its own
@@ -653,7 +661,7 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** the parked review batches (297 to 300, 306 and 307) wait for the owner's answers. Before
-activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
+**Next** (28 Dec): 297's `/ship-prod`, then Batches 313 (the two-game stories' scan waits for the page fade; the
+owner put it before 299) and 312, then 299 and 298. Before activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
 card. Confirm a natural payment on the organiser's Payments screen. Batch 211 stays deferred; the
 season-calendar backfill remains owner-gated, unblocked since 4 Oct.

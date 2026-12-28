@@ -3696,7 +3696,7 @@ The repo is public, so committed text uses roles and counts only.
   the image cannot roll back past it, so recovery is a forward fix.** It depends on the owner
   setting up the uptime monitor. **Opus 5.5 · high. API-carrying: Release C, Wed 6 Jan.**
 
-- [ ] **Batch 297 — The gate and the instructions stay true (protected files)** — specified
+- [x] **Batch 297 — The gate and the instructions stay true (protected files)** ✅ 2026-12-28 — specified
   from `01-code-architecture.md` and `03-operations.md`: CR285-03, CR285-04, OP287-05 (the doc
   lines), OP287-06, OP287-08 and SP286-07; P3, P7 and PIPE-06 (regressed); and 292's npm half.
 
@@ -3753,6 +3753,13 @@ The repo is public, so committed text uses roles and counts only.
   - `assert data["exceptions"], "an empty list belongs in a deleted file, not a kept one"`
   - `assert entry["id"] and entry["package"] and entry["reason"]`
   - `assert len(entry["until"]) == 10 and entry["until"][4] == "-"`
+
+  Outcome (28 Dec): merged, web half live, API half waiting for its own `/ship-prod`. The gate is
+  13 checks with the new private-names step. The three profile ids stay in the rename notice's
+  code. `scripts/verify-two-game-web.py` did not pass as committed, here or on `main` without
+  this batch: axe scans while the page is still fading in. The owner approved the push knowing
+  that; Batch 313 fixes the scan's timing. Still to prove on GitHub: the next approval commit's
+  own run staying green.
 
 - [ ] **Batch 298 — Copy: About, the Group screen, money words, the iPhone hint, saved-pick
   notices** — specified from `06-ux-scorecard.md` and `04-money-ledger.md`: MN288-06 with
