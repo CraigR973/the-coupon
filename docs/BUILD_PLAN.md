@@ -3867,11 +3867,25 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: correction reporting. **Sonnet 5.5 · high. API-carrying: one `/ship-prod` with 302
   and 305 on Mon 28 Dec after 10:00 UK (the owner, 27 Dec).**
 
-- [ ] **Decide: should a correction also report the reserve it brings in?** — found in 304, outside its
-  row. A correction that voids a starter brings that member's reserve in when the week is added up again,
-  and the points come out right. The admin's answer and the league's audit row list only the picks on the
-  corrected match, so the reserve's new points are in neither. **Not scheduled; it needs the owner's go
-  and a batch number.**
+- [ ] **Batch 312 — A correction also reports the reserve it brings in** — found in 304, outside its
+  row; the owner gave it a go and a number on 28 Dec 2026 (11:05:34 UTC). A correction that voids a
+  starter brings that member's reserve in when the week is added up again, and the points come out
+  right. The admin's answer and the league's audit row list only the picks on the corrected match, so
+  the reserve's new points are in neither.
+
+  Work:
+  - A correction that changes whether a reserve counts lists that reserve, with its old and new
+    points, in the admin's answer and in the league's audit row. That covers a reserve it brings in
+    and one it sends back out.
+
+  Verification:
+  - A correction that voids a starter lists the reserve it brings in, in both places. The correction
+    that undoes it lists the reserve going back out.
+  - Entering the same correction twice reports nothing the second time.
+  - Members' points come out the same as today.
+
+  Scope boundary: correction reporting. No migration, no new wording. **Opus · high. API-carrying: one
+  `/ship-prod` on its own once closed out (owner, 28 Dec 2026, 11:05:34 UTC).**
 
 - [x] **Batch 305 — Stop serving eight stale competitions as current** ✅ 2026-12-28 — specified from
   `05-settlement-data.md`: SX289-05.
@@ -3968,6 +3982,28 @@ order is 311, 310, 295, 296.
   within three weeks of today, so no other file springs this trap later in the window. Scope
   boundary: `test_pick_correction.py`. **API-carrying** by path, though nothing the API runs
   changes: a `/ship-prod` is owed after the push, and 295's release carries it.
+
+- [ ] **Batch 313 — The two-game browser stories scan a page that has finished fading in** — found by
+  297 on 28 Dec 2026; the owner said "do 313 before 299" that day. `scripts/verify-two-game-web.py`
+  cannot pass on the new Mac. The accessibility scan starts about 60 ms after a page change, inside the
+  220 ms page fade, and reads half-faded text as low contrast. The script stops at its first story;
+  without that stop, 35 of 38 pass.
+
+  Work:
+  - In the two specs the script runs, `two-game-fantasy.spec.ts` and `two-game-group.spec.ts`, every
+    scan waits for the page's own fade (`page-enter`) to end before it reads a colour.
+  - It waits for that fade and nothing else. The gate's journey waits for every animation (`4eb57a4`,
+    3 Oct); here a chip or button that fails contrast while its own colour changes, the fault Batch 248
+    fixed, must still be caught.
+
+  Verification:
+  - The script as committed passes 38 of 38, three runs in a row.
+  - With the wait taken out, it fails on contrast again.
+  - A planted low-contrast colour still fails, both on a settled page and in a chip's own fade.
+  - No test, assertion or expectation is removed, and no test count changes.
+
+  Scope boundary: the scans in those two specs. **Sonnet · high. Test-only: members see no change, and
+  no `/ship-prod`. Lands before 299 and 298, which need the 38.**
 
 ## Verification
 
