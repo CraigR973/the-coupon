@@ -11545,3 +11545,24 @@ commits for Batches 272 and 280 did
 - The deploy-drift workflow first runs by itself on Mon 28 Dec at 07:30 UTC; only that run proves it on GitHub.
 
 **Next:** Batch 297, which waits for the owner's answers.
+
+## Batch 302 — Errors that say "failed" after the work saved
+**Commits:** `77ddbaf`, `5e53d28` · verified: `scripts/ci-local.sh` PASS on the first run after the rebase
+(12 checks, 2,610 backend, 1,795 frontend, 1 seeded journey, zero skips, tree `0d4d2e90`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52194426060 PASS for `5e53d28ad1475b66fdd0d07d52dd683fcd4c2fb0`
+
+### Key facts for future sessions
+- Mechanism: the step after the save (round population, the joined-league notice, the round-completion record)
+  rolls back when it fails, and a rollback expires every object in the session. Reading the saved row after that
+  raised `MissingGreenlet`, so saved work answered 500. The ids and the answer are now read before that step.
+- An ordinary failure test misses it: a step that fails before it writes leaves the rollback nothing to undo.
+  The three tests patch each step to write first and then fail; each fails on the code before the fix.
+- Only the three sites in the row changed. Batch 297 (open) adds the general rule to `AGENTS.md`.
+- The owner's go for 302, 304 and 305, "yes lets do them" (27 Dec, 23:41:50 UTC), replaces "after Sat 9 Jan":
+  close out overnight, then one `/ship-prod` on Mon 28 Dec after 10:00 UK.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push; shipment
+  scheduled by the owner at 2026-12-27T23:41:50Z
+
+### Follow-ups
+- None.
+
+**Next:** Batch 304.

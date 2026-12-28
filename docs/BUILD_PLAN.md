@@ -3543,7 +3543,8 @@ midweek, never in a Saturday 10:00-19:00 window.
 - Release B: 293-295, Tue 5 Jan.
 - Release C: 296, Wed 6 Jan, with migration 034 shipped on its own.
 - No `/ship-prod`: 297-299 (298 and 299 are web-only).
-- Released after Sat 9 Jan: 302, 304 and 305.
+- One `/ship-prod` for 302, 304 and 305 on Mon 28 Dec after 10:00 UK, closed out overnight before it.
+  The owner brought them forward from after Sat 9 Jan ("yes lets do them", 27 Dec, 23:41:50 UTC).
 - Released only after Sat 16 Jan: 300, 303, 306 and 307.
 - Late Jan: 301, beside Batch 211.
 
@@ -3803,7 +3804,7 @@ The repo is public, so committed text uses roles and counts only.
   needs the owner's go at batch-start. Opus 5.5 · high. API-carrying: late Jan, beside
   Batch 211.**
 
-- [ ] **Batch 302 — Errors that say "failed" after the work saved** — specified from
+- [x] **Batch 302 — Errors that say "failed" after the work saved** ✅ 2026-12-28 — specified from
   `01-code-architecture.md`: CR285-01 (proved).
 
   Work:
@@ -3814,7 +3815,8 @@ The repo is public, so committed text uses roles and counts only.
   Verification: with its follow-up step patched to fail after the write, each site returns the
   right answer, not a 500.
 
-  Scope boundary: the three sites. **Sonnet 5.5 · high. API-carrying: released after Sat 9 Jan.**
+  Scope boundary: the three sites. **Sonnet 5.5 · high. API-carrying: one `/ship-prod` with 304 and
+  305 on Mon 28 Dec after 10:00 UK (the owner, 27 Dec).**
 
 - [ ] **Batch 303 — A stronger sign-in for the site admin only** — specified from
   `02-security-privacy.md`: SP286-05.
@@ -3834,8 +3836,8 @@ The repo is public, so committed text uses roles and counts only.
   - A correction that leaves the reserve unchanged reports no reserve change.
   - An idempotency test.
 
-  Scope boundary: correction reporting. **Sonnet 5.5 · high. API-carrying: released after Sat 9
-  Jan.**
+  Scope boundary: correction reporting. **Sonnet 5.5 · high. API-carrying: one `/ship-prod` with 302
+  and 305 on Mon 28 Dec after 10:00 UK (the owner, 27 Dec).**
 
 - [ ] **Batch 305 — Stop serving eight stale competitions as current** — specified from
   `05-settlement-data.md`: SX289-05.

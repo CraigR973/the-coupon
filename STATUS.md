@@ -33,6 +33,9 @@ Checked 2026-10-10 unless a line says otherwise.
 
 ## Shipment state
 
+- **Batch 302 is merged** (28 Dec, `5e53d28`, API-only; **a `/ship-prod` is owed**: the owner scheduled one
+  for 302, 304 and 305 on Mon 28 Dec after 10:00 UK): creating a league, registering through an invite and
+  saving a single-game pick answer as saved when the step after the save fails. They used to answer 500.
 - **Batch 296 is live** (27 Dec, `04e5f54`, API-only; shipped as `a8ac340` with migration `034`, API by 18:13:55
   UTC and payments by 18:15:42 UTC, on the owner's "I want it as soon as the code is done"; drift in sync, RLS 43
   of 43, 0 public grants, settled picks and final games unchanged): one `job_runs` row per scheduled run; admin alarms for a silent
@@ -607,7 +610,7 @@ Checked 2026-10-03.
   that stamp when only `docs/BUILD_PLAN.md`, `session-log.md` and `STATUS.md` changed, otherwise it
   reruns the gate, and waits for both pushed SHAs to pass CI before the group continues. It refuses a test
   count that falls, or that rises without `scripts/ci-test-counts.env` being raised
-  (backend 2,607, frontend 1,795, journey 1; checked 2026-12-27). About 9 minutes on the
+  (backend 2,610, frontend 1,795, journey 1; checked 2026-12-28). About 9 minutes on the
   Apple-silicon Mac the project moved to on 27 Dec (2026-12-27). Without a database the backend
   suite is 800 passed and 550 skipped at 1,350 tests (2026-09-29) — not the gate.
 - **Backend** runs from the gate's own venv, `~/.cache/the-coupon/ci-local-venv`, built from
@@ -642,7 +645,8 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next:** the parked review batches (297 to 300, 302 and 304 to 307) wait for the owner's answers. Before
+**Next:** Batches 304 and 305, then one `/ship-prod` for 302, 304 and 305 on Mon 28 Dec after 10:00 UK (the
+owner, 27 Dec). The other parked review batches (297 to 300, 306 and 307) wait for the owner's answers. Before
 activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
 card. Confirm a natural payment on the organiser's Payments screen. Batch 211 stays deferred; the
 season-calendar backfill remains owner-gated, unblocked since 4 Oct.
