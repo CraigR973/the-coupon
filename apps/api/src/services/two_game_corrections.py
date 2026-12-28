@@ -52,6 +52,74 @@ async def _reserve_points(db: AsyncSession, reserve: FantasyPick, status: str, p
     return points if cover(reserve, list(starters), status=status) is not None else 0
 
 
+@dataclass(frozen=True)
+class _Reserve:
+    """What one member's reserve holds: read from the row, so a copy is never stale."""
+
+    pick_id: uuid.UUID
+    week_id: uuid.UUID
+    status: str
+    covers_slot: int | None
+    points: int | None
+
+
+async def _reserves(db: AsyncSession, game_id: uuid.UUID) -> list[_Reserve]:
+    """Every member's reserve in one Fantasy week; a Group game has none."""
+    rows = await db.execute(
+        select(
+            FantasyPick.id,
+            FantasyPick.week_id,
+            FantasyPick.status,
+            FantasyPick.covers_slot,
+            FantasyPick.points_awarded,
+        )
+        .where(FantasyPick.game_id == game_id, FantasyPick.slot == RESERVE_SLOT)
+        .order_by(FantasyPick.id)
+    )
+    return [_Reserve(*row) for row in rows]
+
+
+def _report_reserves(
+    result: Correction,
+    league: tuple[uuid.UUID, str],
+    game_id: uuid.UUID,
+    before: list[_Reserve],
+    after: list[_Reserve],
+) -> None:
+    """List each reserve the correction brought in or sent back out. Batch 312.
+
+    The reserve rule runs when the week is recomputed, and it moves a pick that is usually
+    on another match, so the pass over the corrected match's own picks never sees it. What
+    is listed is a change in *whether the reserve counts*, even at 0 to 0 for one that
+    lost; one that only covers a different void starter counts as it did. A reserve on the
+    corrected match may already have its line, which keeps its "before" and ends on the
+    points the rule left it with.
+    """
+    listed = {row["pick_id"]: row for row in result.fantasy}
+    was = {reserve.pick_id: reserve for reserve in before}
+    for now in after:
+        prior = was.get(now.pick_id)
+        if prior is None or (prior.covers_slot is None) == (now.covers_slot is None):
+            continue
+        line = listed.get(str(now.pick_id))
+        if line is not None:
+            line["points"] = now.points
+            continue
+        change = dict(
+            pick_id=str(now.pick_id),
+            league_slug=league[1],
+            status_before=prior.status,
+            points_before=prior.points,
+            status=now.status,
+            points=now.points,
+            week_id=str(now.week_id),
+            game_id=str(game_id),
+            slot=RESERVE_SLOT,
+        )
+        result.fantasy.append(change)
+        result.by_league.setdefault(league, []).append(change)
+
+
 async def correct_shared_fixture(
     db: AsyncSession, fixture_id: uuid.UUID, settlement: EventSettlement, now: datetime
 ) -> Correction:
@@ -85,7 +153,7 @@ async def correct_shared_fixture(
         if not current_leagues <= leagues:
             raise CorrectionScopeChanged
     result = Correction()
-    games: set[uuid.UUID] = set()
+    games: dict[uuid.UUID, tuple[uuid.UUID, str]] = {}
     for model in models:
         rows = (
             await db.execute(
@@ -120,7 +188,7 @@ async def correct_shared_fixture(
                     status=pick.status,
                 )
                 result.group.append(change)
-                games.add(pick.game_id)
+                games[pick.game_id] = (pick.league_id, slug)
             else:
                 odds = pick.odds_at_pick if isinstance(pick, Pick) else pick.frozen_odds
                 resolution = resolve_pick(
@@ -154,7 +222,7 @@ async def correct_shared_fixture(
                         week_id=str(pick.week_id), game_id=str(pick.game_id), slot=pick.slot
                     )
                     result.fantasy.append(change)
-                    games.add(pick.game_id)
+                    games[pick.game_id] = (pick.league_id, slug)
             result.by_league.setdefault((pick.league_id, slug), []).append(change)
     # Shared fixture input alone becomes global manual truth. Identical repeated
     # input advances only when canonical truth or a resolved claim actually changes.
@@ -183,7 +251,9 @@ async def correct_shared_fixture(
             state.payload, state.observed_at = payload, now
     await db.flush()
     for game_id in sorted(games):
+        before = await _reserves(db, game_id)
         await recompute_game(db, game_id, now)
+        _report_reserves(result, games[game_id], game_id, before, await _reserves(db, game_id))
     # Stage legacy correction text after its rows are updated, using the existing
     # recipient/copy policy. Delivery is handled after the caller's commit.
     if result.legacy_pick_ids:

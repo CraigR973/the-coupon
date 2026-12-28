@@ -16,21 +16,26 @@ import pytest
 from sqlalchemy import func, select, update
 
 from src.config import settings
-from src.models.notification import AuditLog
+from src.models.league import League
+from src.models.notification import AuditLog, MemberNotification
 from src.models.two_game import (
     FantasyPick,
     GameOperation,
     ProviderAttempt,
     ProviderSnapshot,
     TwoGame,
+    TwoGameFixture,
     WeeklyFeeObligation,
 )
 from src.routers import two_game_reads as read_routes
 from src.services.scoring import standings
+from src.services.two_game_events import deliver_events
 from src.services.two_game_reads import GameReads
 from src.services.two_game_results import recompute_game
 from src.services.two_game_settlement import result_key
 from src.services.two_game_storage import london_utc
+from src.services.weekly_fees import bill_all
+from tests import test_two_game_fantasy as entry_tests
 from tests import test_two_game_settlement as settlement_tests
 
 baseline_db_engine = settlement_tests.baseline_db_engine
@@ -592,3 +597,387 @@ async def test_a_reserve_in_use_is_still_weighed_by_its_own_result(results, monk
     assert (picks[RESERVE].status, picks[RESERVE].points_awarded) == ("lost", 0)
     assert picks[RESERVE].covers_slot == 1
     assert (await total(f)).total_points == 0
+
+
+# ── Batch 312: a correction also reports the reserve it brings in, or sends back out ─
+
+
+async def enter(f, monkeypatch, fixture, **result):
+    """A site admin corrects one match, by score or as not played."""
+    await settlement_tests.site_admin(f, monkeypatch)
+    response = await f.request(
+        "POST",
+        path=f"/api/v1/admin/fixtures/{f.fixtures[fixture].id}/correct",
+        body=dict(result, reason="Synthetic reserve correction"),
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+PRICE = {"HOME": "2.1500", "AWAY": "4.0000"}
+VOID = dict(void=True)
+HOME_WIN = dict(home_goals=2, away_goals=0)
+AWAY_WIN = dict(home_goals=0, away_goals=2)
+
+
+async def lines(f, rows):
+    """Each listed pick as (member, slot, status before, after, points before, after)."""
+    async with f.sessions() as db:
+        owners = dict(
+            (
+                await db.execute(
+                    select(FantasyPick.id, FantasyPick.player_id).where(
+                        FantasyPick.id.in_([uuid.UUID(row["pick_id"]) for row in rows])
+                    )
+                )
+            ).all()
+        )
+    member = {player.id: index for index, player in enumerate(f.players)}
+    listed = [
+        (
+            member[owners[uuid.UUID(row["pick_id"])]],
+            row["slot"],
+            row["status_before"],
+            row["status"],
+            row["points_before"],
+            row["points"],
+        )
+        for row in rows
+    ]
+    assert len(listed) == len(set(listed)) == len({row["pick_id"] for row in rows})
+    return sorted(listed)
+
+
+async def audit_rows(f, fixture, league=None):
+    async with f.sessions() as db:
+        rows = await db.scalars(
+            select(AuditLog)
+            .where(
+                AuditLog.target_id == f.fixtures[fixture].id,
+                AuditLog.changes["league_id"].astext == str((league or f.league).id),
+            )
+            .order_by(AuditLog.timestamp, AuditLog.id)
+        )
+        return [row.changes["picks"] for row in rows]
+
+
+async def versions(f, fixture):
+    async with f.sessions() as db:
+        truth = await db.get(ProviderSnapshot, result_key(f.fixtures[fixture].id))
+        return truth.payload["generation"], (await db.get(TwoGame, f.game.id)).result_version
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("outcome", "status", "worth"), [("HOME", "won", WIN), ("AWAY", "lost", 0)]
+)
+async def test_a_correction_lists_the_reserve_it_brings_in_and_the_undo_lists_it_going_out(
+    results, monkeypatch, outcome, status, worth
+):
+    """In the admin's answer and the league's audit row alike, once each, and a losing
+    reserve that comes in is still listed, 0 to 0."""
+    f = results.fantasy
+    await pick(f, 1, 0)
+    await pick(f, 2, 1)
+    await pick(f, RESERVE, 2, outcome=outcome, odds=PRICE[outcome])
+    await settle(results)
+    assert (await total(f)).total_points == 2 * WIN
+
+    voided = await enter(f, monkeypatch, 0, **VOID)
+    assert await lines(f, voided["fantasy_changed"]) == [
+        (0, 1, "won", "void", WIN, 0),
+        (0, RESERVE, status, status, 0, worth),
+    ]
+    starter, reserve = voided["fantasy_changed"]
+    assert starter.keys() == reserve.keys()
+    assert {key: reserve[key] for key in ("league_slug", "week_id", "game_id")} == {
+        key: starter[key] for key in ("league_slug", "week_id", "game_id")
+    }
+    assert voided["leagues_audited"] == [f.league.slug] and voided["picks_checked"] == 1
+    assert await audit_rows(f, 0) == [voided["fantasy_changed"]]
+    assert (await own_picks(f))[RESERVE].covers_slot == 1
+    assert (await total(f)).total_points == WIN + worth
+
+    undone = await enter(f, monkeypatch, 0, **HOME_WIN)
+    assert await lines(f, undone["fantasy_changed"]) == [
+        (0, 1, "void", "won", 0, WIN),
+        (0, RESERVE, status, status, worth, 0),
+    ]
+    # Two rows committed at one pretend moment, so they are compared without an order.
+    recorded = await audit_rows(f, 0)
+    assert len(recorded) == 2 and undone["fantasy_changed"] in recorded
+    assert (await own_picks(f))[RESERVE].covers_slot is None
+    assert (await total(f)).total_points == 2 * WIN
+
+
+@pytest.mark.asyncio
+async def test_the_same_correction_twice_reports_no_reserve_the_second_time(results, monkeypatch):
+    f = results.fantasy
+    await pick(f, 1, 0)
+    await pick(f, RESERVE, 2)
+    await settle(results)
+    for number, result in enumerate((VOID, HOME_WIN), 1):
+        first = await enter(f, monkeypatch, 0, **result)
+        assert len(first["fantasy_changed"]) == 2
+        held = await versions(f, 0)
+        again = await enter(f, monkeypatch, 0, **result)
+        assert again["fantasy_changed"] == [] and again["leagues_audited"] == []
+        assert not again["delivery_pending"]
+        assert len(await audit_rows(f, 0)) == number
+        assert await versions(f, 0) == held
+
+
+@pytest.mark.asyncio
+async def test_only_the_member_whose_reserve_moved_has_it_listed(results, monkeypatch):
+    """One correction voids a starter of two members, and only one of them has a reserve; a
+    third member's reserve, whose own starters all played, stays out of it."""
+    f = results.fantasy
+    await pick(f, 1, 0)
+    await pick(f, RESERVE, 2)
+    await pick(f, 4, 0, player=1)
+    await pick(f, 1, 1, player=2)
+    await pick(f, RESERVE, 3, player=2)
+    await settle(results)
+    body = await enter(f, monkeypatch, 0, **VOID)
+    assert body["picks_checked"] == 2
+    assert await lines(f, body["fantasy_changed"]) == [
+        (0, 1, "won", "void", WIN, 0),
+        (0, RESERVE, "won", "won", 0, WIN),
+        (1, 4, "won", "void", WIN, 0),
+    ]
+    assert await audit_rows(f, 0) == [body["fantasy_changed"]]
+    assert [(await total(f, player)).total_points for player in range(3)] == [WIN, 0, WIN]
+
+
+@pytest.mark.asyncio
+async def test_a_reserve_on_the_corrected_match_keeps_one_line_with_its_final_points(
+    results, monkeypatch
+):
+    """The corrected match is one member's reserve and another member's starter, and the
+    other member's own reserve is on a different match."""
+    f = results.fantasy
+    await pick(f, 1, 0)
+    await pick(f, RESERVE, 2)
+    await pick(f, 1, 2, player=1)
+    await pick(f, RESERVE, 3, player=1)
+    postpone(results, 0)
+    await settle(results)
+    assert (await own_picks(f))[RESERVE].covers_slot == 1
+
+    voided = await enter(f, monkeypatch, 2, **VOID)
+    assert await lines(f, voided["fantasy_changed"]) == [
+        (0, RESERVE, "won", "void", WIN, 0),
+        (1, 1, "won", "void", WIN, 0),
+        (1, RESERVE, "won", "won", 0, WIN),
+    ]
+    assert await audit_rows(f, 2) == [voided["fantasy_changed"]]
+    assert (await own_picks(f))[RESERVE].covers_slot is None
+    assert [(await total(f, player)).total_points for player in (0, 1)] == [0, WIN]
+
+    undone = await enter(f, monkeypatch, 2, **HOME_WIN)
+    assert await lines(f, undone["fantasy_changed"]) == [
+        (0, RESERVE, "void", "won", 0, WIN),
+        (1, 1, "void", "won", 0, WIN),
+        (1, RESERVE, "won", "won", WIN, 0),
+    ]
+    assert [(await total(f, player)).total_points for player in (0, 1)] == [WIN, WIN]
+
+
+@pytest.mark.asyncio
+async def test_a_pending_reserve_is_not_listed_until_it_counts(results, monkeypatch):
+    """A Sunday reserve that had settled out holds 0; the void puts it back in play, so it
+    holds nothing yet. It does not count before or after, so it has no line."""
+    f = results.fantasy
+    await pick(f, 1, 0)
+    await pick(f, RESERVE, 7)  # Sunday 23:59
+    await settle(results, london_utc(WEEK, 18))
+    assert (await own_picks(f))[RESERVE].points_awarded == 0
+    voided = await enter(f, monkeypatch, 0, **VOID)
+    assert await lines(f, voided["fantasy_changed"]) == [(0, 1, "won", "void", WIN, 0)]
+    reserve = (await own_picks(f))[RESERVE]
+    assert (reserve.status, reserve.points_awarded, reserve.covers_slot) == ("pending", None, None)
+    undone = await enter(f, monkeypatch, 0, **HOME_WIN)
+    assert await lines(f, undone["fantasy_changed"]) == [(0, 1, "void", "won", 0, WIN)]
+    assert (await own_picks(f))[RESERVE].points_awarded == 0
+
+
+@pytest.mark.asyncio
+async def test_a_reserve_that_only_covers_another_starter_is_not_listed(results, monkeypatch):
+    f = results.fantasy
+    await pick(f, 1, 0)
+    await pick(f, 2, 1)
+    await pick(f, RESERVE, 2)
+    postpone(results, 1)
+    await settle(results)
+    assert (await own_picks(f))[RESERVE].covers_slot == 2
+    body = await enter(f, monkeypatch, 0, **VOID)
+    assert await lines(f, body["fantasy_changed"]) == [(0, 1, "won", "void", WIN, 0)]
+    reserve = (await own_picks(f))[RESERVE]
+    assert (reserve.covers_slot, reserve.points_awarded) == (1, WIN)
+
+
+@pytest.mark.asyncio
+async def test_each_league_records_its_own_reserve_and_a_deleted_league_none(results, monkeypatch):
+    """Two leagues share the corrected match and each brings a reserve in."""
+    f = results.fantasy
+    await pick(f, 1, 0)
+    await pick(f, RESERVE, 2)
+    league, parent, game, _ = await entry_tests.additional_week(f, WEEK, another_league=True)
+    async with f.sessions() as db, db.begin():
+        for slot, fixture in ((1, 0), (RESERVE, 3)):
+            db.add(TwoGameFixture(game_id=game.id, fixture_id=f.fixtures[fixture].id))
+            await db.flush()
+            db.add(
+                FantasyPick(
+                    league_id=league.id,
+                    week_id=parent.id,
+                    game_id=game.id,
+                    fixture_id=f.fixtures[fixture].id,
+                    player_id=f.players[0].id,
+                    slot=slot,
+                    market="MATCH_ODDS",
+                    outcome="HOME",
+                    runner_name=f.fixtures[fixture].home,
+                    frozen_odds=Decimal("3.0000"),
+                    quoted_at=f.source.clock.now,
+                    provider="oddsapi",
+                    bookmaker="Bet365",
+                    operation_id=uuid.uuid4(),
+                )
+            )
+    await settle(results)
+    body = await enter(f, monkeypatch, 0, **VOID)
+    assert body["leagues_audited"] == sorted([f.league.slug, league.slug])
+    assert await lines(f, body["fantasy_changed"]) == [
+        (0, 1, "won", "void", WIN, 0),
+        (0, 1, "won", "void", 30, 0),
+        (0, RESERVE, "won", "won", 0, WIN),
+        (0, RESERVE, "won", "won", 0, 30),
+    ]
+    for own in (f.league, league):
+        mine = [row for row in body["fantasy_changed"] if row["league_slug"] == own.slug]
+        (recorded,) = await audit_rows(f, 0, own)
+        assert [row["slot"] for row in recorded] == [1, RESERVE] and recorded == mine
+    async with f.sessions() as db, db.begin():
+        await db.execute(
+            update(League).where(League.id == league.id).values(deleted_at=f.source.clock.now)
+        )
+    undone = await enter(f, monkeypatch, 0, **HOME_WIN)
+    assert undone["leagues_audited"] == [f.league.slug]
+    assert {row["league_slug"] for row in undone["fantasy_changed"]} == {f.league.slug}
+    assert len(await audit_rows(f, 0, league)) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_listed_reserve_changes_nothing_about_who_is_told(results, monkeypatch):
+    """The members, the number of notices and their words are what they were before the
+    reserve was listed: one "Result corrected" each for a correction, none for a repeat."""
+    f = results.fantasy
+    await bill_all(f.sessions, f.source.clock.now)  # every member is in the audience
+    await pick(f, 1, 0)
+    await pick(f, 2, 1)
+    await pick(f, RESERVE, 2)
+    await pick(f, 1, 1, player=1)
+    await settle(results)
+
+    async def told():
+        await deliver_events(f.sessions, clock=f.source.clock)
+        async with f.sessions() as db:
+            rows = list(
+                await db.scalars(
+                    select(MemberNotification).where(MemberNotification.league_id == f.league.id)
+                )
+            )
+        member = {player.id: index for index, player in enumerate(f.players)}
+        return sorted(
+            (member[row.user_id], row.title, row.body)
+            for row in rows
+            if row.kind == "game_corrected"
+        )
+
+    assert await told() == []
+    body = await enter(f, monkeypatch, 0, **VOID)
+    assert body["members_told"] == 0 and body["delivery_pending"]
+    assert (await own_picks(f))[RESERVE].covers_slot == 1
+    first = [
+        (
+            0,
+            "Weekend fantasy",
+            "Result corrected. Weekend fantasy, 21 Nov: 44 points from 2 picks.",
+        ),
+        (1, "Weekend fantasy", "Result corrected. Weekend fantasy, 21 Nov: 22 points from 1 pick."),
+        (2, "Weekend fantasy", "Result corrected. Weekend fantasy, 21 Nov: no entry."),
+    ]
+    assert await told() == first
+    await enter(f, monkeypatch, 0, **VOID)
+    assert await told() == first
+
+
+@pytest.mark.asyncio
+async def test_every_correction_lists_exactly_the_picks_whose_result_or_use_changed(
+    results, monkeypatch
+):
+    """A run of corrections over three members, checked each time against the owner's rule
+    worked out here from the statuses alone, and against what the picks held before."""
+    f = results.fantasy
+    worth = {}
+    for player, week in enumerate(
+        (
+            {1: (0, "HOME"), 2: (1, "HOME"), 3: (3, "AWAY"), RESERVE: (2, "HOME")},
+            {1: (2, "AWAY"), 2: (4, "HOME"), RESERVE: (0, "HOME")},
+            {3: (1, "HOME"), 5: (2, "HOME"), RESERVE: (4, "AWAY")},
+        )
+    ):
+        for slot, (fixture, outcome) in week.items():
+            await pick(f, slot, fixture, outcome=outcome, odds=PRICE[outcome], player=player)
+            worth[(player, slot)] = {"HOME": WIN, "AWAY": 40}[outcome]
+    await settle(results)
+
+    async def held():
+        async with f.sessions() as db:
+            rows = list(
+                await db.scalars(select(FantasyPick).where(FantasyPick.game_id == f.game.id))
+            )
+        member = {player.id: index for index, player in enumerate(f.players)}
+        return {
+            (member[row.player_id], row.slot): (row.status, row.points_awarded, row.covers_slot)
+            for row in rows
+        }
+
+    before = await held()
+    for fixture, result in (
+        (0, VOID),
+        (1, VOID),
+        (2, VOID),
+        (2, AWAY_WIN),
+        (4, VOID),
+        (0, HOME_WIN),
+        (4, HOME_WIN),
+        (4, HOME_WIN),
+        (1, AWAY_WIN),
+        (3, VOID),
+        (2, HOME_WIN),
+    ):
+        body = await enter(f, monkeypatch, fixture, **result)
+        after = await held()
+        expected_lines = []
+        for (player, slot), (status, points, covers) in after.items():
+            starters = {
+                other: after[(player, other)][0]
+                for other in range(1, RESERVE)
+                if (player, other) in after
+            }
+            void = min((other for other, held in starters.items() if held == "void"), default=None)
+            covered = void if slot == RESERVE and status in ("won", "lost") else None
+            scores = status == "won" and (slot != RESERVE or covered is not None)
+            assert (points, covers) == (worth[(player, slot)] if scores else 0, covered)
+            old_status, old_points, old_covers = before[(player, slot)]
+            if old_status != status or (old_covers is None) != (covers is None):
+                expected_lines.append((player, slot, old_status, status, old_points, points))
+        assert await lines(f, body["fantasy_changed"]) == sorted(expected_lines)
+        for player in range(3):
+            week = sum(row[1] for (owner, _), row in after.items() if owner == player)
+            assert (await total(f, player)).total_points == week
+        async with f.sessions() as db, db.begin():
+            assert not await recompute_game(db, f.game.id, f.source.clock.now)
+        before = after
