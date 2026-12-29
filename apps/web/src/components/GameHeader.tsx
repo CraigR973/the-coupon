@@ -125,7 +125,14 @@ export function GameHeader({
           className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-surface p-1"
         >
           {(["group", "fantasy"] as const).map((kind) => {
-            const card = switchTarget(league, kind, target.week_id);
+            const found = switchTarget(league, kind, target.week_id);
+            // Batch 314 (owner, 28 Dec 2026): a week that is not past and does not list this
+            // game yet never falls back to an earlier week's: next week's Group is not listed
+            // until Monday, and on Saturday afternoon this week's would sit in next week's bar.
+            const card =
+              found && found.week_label < weekLabel && step?.relation !== "past"
+                ? undefined
+                : found;
             const active = kind === target.game_kind;
             const body = (
               <>

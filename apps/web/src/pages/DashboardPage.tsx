@@ -864,7 +864,7 @@ function TwoGameLeagueCard({ league, entry }: { league: LeagueGames; entry?: Per
           <Badge variant={stateVariant} className="transition-none">
             {stateLabel}
           </Badge>
-          <WeekClock open={open} upcoming={upcoming} games={games} next={facts.next} />
+          <WeekClock open={open} upcoming={upcoming} games={games} next={facts.next} now={now} />
           {games.some((card) => card.result.late) && <ResultLateLine />}
         </div>
         {legacyInPlay ? (
@@ -972,17 +972,23 @@ function FeeChip({ fee }: { fee: GameCard['fee'] }) {
  *
  * Batch 299: only a game the member has not finished leads with its lock. A Group pick
  * already in, or six Fantasy picks, no longer counts down as if something were due.
+ *
+ * Batch 314 (owner, 28 Dec 2026): with every open game finished and nothing locked yet, the
+ * card says the picks are in and when each open game locks. It comes before the next opening,
+ * because the Group may not be open yet, and there are no results to report before a lock.
  */
 function WeekClock({
   open,
   upcoming,
   games,
   next,
+  now,
 }: {
   open: GameCard[];
   upcoming: GameCard[];
   games: GameCard[];
   next: { opensAt: string } | null;
+  now: number;
 }) {
   const lead = open.find((card) => !finishedEntry(card));
   if (lead) {
@@ -1001,6 +1007,16 @@ function WeekClock({
               ? ` · ${GAME_NAME[other.game_kind]} locks at ${formatInstant(other.locks_at, 'Europe/London', 'HH:mm')}`
               : ` · ${GAME_NAME[other.game_kind]} opens ${formatInstant(other.opens_at, 'Europe/London', 'EEE HH:mm')}`)}
         </p>
+      </div>
+    );
+  }
+  if (open.length > 0 && !games.some((card) => hasLocked(card, now))) {
+    return (
+      <div className="min-w-0 space-y-1">
+        <p className="font-sans text-base font-semibold leading-snug text-text-primary">
+          All open picks are in. You can change them until the lock.
+        </p>
+        <p className="font-sans text-xs text-text-muted">{open.map(lockLine).join(' · ')}</p>
       </div>
     );
   }
@@ -1038,6 +1054,18 @@ function WeekClock({
     );
   }
   return null;
+}
+
+/** Whether a game has locked, by the API's word or this device's clock. */
+function hasLocked(card: GameCard, now: number): boolean {
+  return card.entry_state === 'locked' || parseInstant(card.locks_at).getTime() <= now;
+}
+
+/** When an open game locks, UK time, in the owner's words for each game (Batch 314). */
+function lockLine(card: GameCard): string {
+  return card.game_kind === 'fantasy'
+    ? `Fantasy locks ${formatInstant(card.locks_at, 'Europe/London', 'EEE HH:mm')}`
+    : `Saturday Group locks at ${formatInstant(card.locks_at, 'Europe/London', 'HH:mm')}`;
 }
 
 /** Whether the member has done everything an open game asks: a Group pick, or six Fantasy. */

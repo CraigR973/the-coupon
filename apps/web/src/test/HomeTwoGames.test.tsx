@@ -732,3 +732,134 @@ describe('Batch 294: Home says when a result is late', () => {
     expect(within(card).queryByTestId('result-late')).toBeNull();
   });
 });
+
+// ── Batch 314: every open pick in, and nothing locked yet ──────────────────────────────
+
+describe('Batch 314: Home with every open pick in, before the lock', () => {
+  const PICKS_IN = 'All open picks are in. You can change them until the lock.';
+  const MAY_WEEK = { id: 'w-now', label: '2027-05-08' };
+  // British Summer Time, so a lock printed in UTC rather than UK time would show.
+  const at = (instant: string) => vi.setSystemTime(new Date(instant));
+  const saturdayMorning = '2027-05-08T08:00:00Z';
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at(saturdayMorning);
+    stubAuth();
+    stubFetch(HIBS_SUMMARY);
+    return () => {
+      vi.useRealTimers();
+    };
+  });
+
+  function mayWeek({
+    filled = 6,
+    picked = true,
+    group = {},
+    fantasy = {},
+    suspended = false,
+  }: {
+    filled?: number;
+    picked?: boolean;
+    group?: Partial<GameCard>;
+    fantasy?: Partial<GameCard>;
+    suspended?: boolean;
+  } = {}): LeagueGames {
+    const earlier = hibsGames().games.slice(0, 2);
+    return hibsGames({
+      suspended,
+      games: [
+        ...earlier,
+        twoGameCard(MAY_WEEK, 'group', {
+          opens_at: '2027-05-08T02:00:00Z',
+          locks_at: '2027-05-08T13:30:00Z',
+          ...(picked ? { my_entry: earlier[0]!.my_entry } : {}),
+          ...group,
+        }),
+        twoGameCard(MAY_WEEK, 'fantasy', {
+          opens_at: '2027-05-01T11:00:00Z',
+          locks_at: '2027-05-08T11:00:00Z',
+          progress: { slots_filled: filled },
+          result: { final: false, provisional: true, weekly_points: 0 },
+          ...fantasy,
+        }),
+      ],
+    });
+  }
+
+  const drawn = async (league: LeagueGames) => {
+    renderWithGames([league]);
+    return within(await screen.findByTestId('two-game-home'));
+  };
+
+  it('says so, with both locks soonest first, once both open games are finished', async () => {
+    const card = await drawn(mayWeek());
+    expect(card.getByText(PICKS_IN)).toBeVisible();
+    expect(card.getByText('Fantasy locks Sat 12:00 · Saturday Group locks at 14:30')).toBeVisible();
+    expect(card.queryByText('Results so far')).toBeNull();
+    expect(card.queryByText(/locks in$/)).toBeNull();
+  });
+
+  it('names Fantasy alone while the Group is not open, and the row says when it opens', async () => {
+    at('2027-05-05T11:00:00Z');
+    const card = await drawn(
+      mayWeek({ picked: false, group: { entry_state: 'not_open', purpose: 'upcoming' } }),
+    );
+    expect(card.getByText(PICKS_IN)).toBeVisible();
+    expect(card.getByText('Fantasy locks Sat 12:00')).toBeVisible();
+    expect(card.queryByText('Saturday Group opens in')).toBeNull();
+    const row = within(card.getByTestId('home-game-row-group'));
+    expect(row.getByText('Not open yet')).toBeVisible();
+    expect(row.getByText('Opens Sat 03:00')).toBeVisible();
+  });
+
+  it('keeps the countdown to a Group pick still missing', async () => {
+    const card = await drawn(mayWeek({ picked: false }));
+    expect(card.getByText('Saturday Group locks in')).toBeVisible();
+    expect(card.queryByText(PICKS_IN)).toBeNull();
+  });
+
+  it('keeps the countdown to a Fantasy short of six', async () => {
+    const card = await drawn(mayWeek({ filled: 5 }));
+    expect(card.getByText('Fantasy locks in')).toBeVisible();
+    expect(card.queryByText(PICKS_IN)).toBeNull();
+  });
+
+  it.each([
+    [
+      'the read says locked, ahead of this device’s clock',
+      '2027-05-08T10:59:00Z',
+      { entry_state: 'locked', purpose: 'results' },
+    ],
+    ['the lock has passed here, though the read still says open', '2027-05-08T11:05:00Z', {}],
+  ])('keeps Results so far once Fantasy has locked: %s', async (_case, now, fantasy) => {
+    at(now);
+    const card = await drawn(mayWeek({ fantasy }));
+    expect(card.getByText('Results so far')).toBeVisible();
+    expect(card.queryByText(PICKS_IN)).toBeNull();
+  });
+
+  it('keeps Results so far once both games have locked', async () => {
+    at('2027-05-08T14:00:00Z');
+    const locked: Partial<GameCard> = { entry_state: 'locked', purpose: 'results' };
+    const card = await drawn(mayWeek({ group: locked, fantasy: locked }));
+    expect(card.getByText('Results so far')).toBeVisible();
+    expect(card.queryByText(PICKS_IN)).toBeNull();
+  });
+
+  it('keeps the opening countdown while nothing is open yet', async () => {
+    at('2027-04-30T09:00:00Z');
+    const waiting: Partial<GameCard> = { entry_state: 'not_open', purpose: 'upcoming' };
+    const card = await drawn(mayWeek({ filled: 0, picked: false, group: waiting, fantasy: waiting }));
+    expect(card.getByText('Fantasy opens in')).toBeVisible();
+    expect(card.queryByText(PICKS_IN)).toBeNull();
+  });
+
+  it('says nothing new while the league is suspended before the lock', async () => {
+    const suspended: Partial<GameCard> = { entry_state: 'suspended' };
+    const card = await drawn(mayWeek({ suspended: true, group: suspended, fantasy: suspended }));
+    expect(card.getByText('Entries suspended. Results and weekly fees continue.')).toBeVisible();
+    expect(card.getByText('Results so far')).toBeVisible();
+    expect(card.queryByText(PICKS_IN)).toBeNull();
+  });
+});
