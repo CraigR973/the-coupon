@@ -290,3 +290,13 @@ oracle 298 apps/web/src/test/MemberWeeksPage.test.tsx|expect(within(round).getBy
 oracle 298 apps/web/src/test/OwnerCorrections.test.tsx|expect(within(history).getByRole('link', { name: 'Legacy round · 14 Nov 2026' })).toHaveAttribute('href', legacy.destination);
 oracle 298 apps/web/src/test/WeekFeePanel.test.tsx|expect(screen.getByText(/Pooled credit after recorded fees/)).not.toBeVisible();
 oracle 298 apps/web/src/test/WeekFeePanel.test.tsx|expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();
+oracle-path 316 apps/web/src/test/OwnerCorrections.test.tsx
+oracle-path 316 apps/web/e2e/two-game-fantasy.spec.ts
+oracle-path 316 apps/web/e2e/two-game-group.spec.ts
+oracle 316 apps/web/src/test/OwnerCorrections.test.tsx|expect(old.getByText('£1.00 per legacy round · Paid through this round')).toBeVisible();
+oracle 316 apps/web/src/test/OwnerCorrections.test.tsx|expect(screen.getByText('£1.00 per legacy round · £2.50 owed through this round')).toBeVisible();
+oracle 316 apps/web/src/test/OwnerCorrections.test.tsx|expect(screen.getByText('No legacy entry fee required.')).toBeVisible();
+oracle 316 apps/web/e2e/two-game-fantasy.spec.ts|await expect(legacyCard).toContainText("£1.00 per legacy round · Paid through this round");
+oracle 316 apps/web/e2e/two-game-group.spec.ts|.getByRole("link", { name: "Open this legacy week", exact: true })
+gate 317 apps/web/package.json
+gate 317 scripts/assert-quality-guardrails.sh

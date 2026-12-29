@@ -4254,6 +4254,14 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   Scope boundary: those lines. The wording is the owner's, exactly as above. **Sonnet · high. Web-only: its
   close-out push goes to members, and no `/ship-prod`.**
 
+  **Oracle changes approved (owner, 29 Dec 2026, 10:37:44 UTC):** it may replace exactly these five test
+  lines, one copy each, and no other. Each holds an old phrase, replaced by the new one in the same place:
+  - `apps/web/src/test/OwnerCorrections.test.tsx`: `expect(old.getByText('£1.00 per legacy round · Paid through this round')).toBeVisible();`
+  - `apps/web/src/test/OwnerCorrections.test.tsx`: `expect(screen.getByText('£1.00 per legacy round · £2.50 owed through this round')).toBeVisible();`
+  - `apps/web/src/test/OwnerCorrections.test.tsx`: `expect(screen.getByText('No legacy entry fee required.')).toBeVisible();`
+  - `apps/web/e2e/two-game-fantasy.spec.ts`: `await expect(legacyCard).toContainText("£1.00 per legacy round · Paid through this round");`
+  - `apps/web/e2e/two-game-group.spec.ts`: `.getByRole("link", { name: "Open this legacy week", exact: true })`
+
 - [ ] **Batch 317 — Three gaps in the gate** — found while checking 298; the owner approved it on
   29 Dec 2026 (10:37 UTC).
 
@@ -4271,6 +4279,11 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   `scripts/assert-quality-guardrails.sh`, `apps/web/package.json` and, only if the build needs them,
   `scripts/ci-local.sh` and `.github/workflows/ci.yml`. **Sonnet · high. After 316. Members see no change,
   and no `/ship-prod`.**
+
+  **Gate maintenance approved (owner, 29 Dec 2026, 10:37:44 UTC):** it may change
+  `scripts/assert-quality-guardrails.sh` and `apps/web/package.json`. A trial on 29 Dec showed the build does
+  not need the other two, so they are not opened: the gate already runs the web's own lint and type-check
+  commands. The same trial found no lint fault in the stories and the 2 type errors above.
 
 - [ ] **Batch 318 — Remove the August sign-in name notice** — the owner approved the work on
   29 Dec 2026 (10:37 UTC), but not yet its removed test lines. Everyone it was for has been told.
