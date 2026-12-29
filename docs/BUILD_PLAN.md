@@ -3836,8 +3836,9 @@ The repo is public, so committed text uses roles and counts only.
   Settings → Safari → Notifications and allow this site." The built piece, with its 3 web tests, is a
   patch on the owner's Mac (`.local/batch-298/iphone-hint.patch`). **The owner approved
   the line on 29 Dec 2026 (10:37 UTC), if both names are right on the phone. Part of Batch 316 once they say so.**
-  Batch 316 shipped on 29 Dec without it: the owner has not checked the phone. Still open; it needs a new home
-  once they have.
+  Batch 316 shipped on 29 Dec without it: the owner had not checked the phone. They checked it later that day:
+  the app is listed as "Coupon", and the switch is called "Allow Notifications". **They approved the line with
+  "Coupon" on 29 Dec 2026 (16:00 UTC): Batch 320 closes this line.**
 
 - [ ] **Decide: three places still say "legacy" to members** — found in 298; none is in its approved
   wording. An old-format round's card, on Home and in the game archive, reads "£1.00 per legacy round ·
@@ -4356,6 +4357,22 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   fault Batch 305 fixed).
 
   Scope boundary: the Tables screen. **Before June. Whether it needs the API is settled at batch-start.**
+
+- [ ] **Batch 320 — The installed iPhone app's notification hint** — held back from 298 and 316 for the owner's
+  check on the phone; they approved the wording below on 29 Dec 2026 (16:00 UTC).
+
+  Work:
+  - In the installed iPhone app, a member who has blocked notifications reads, in Settings: "Go to iPhone
+    Settings → Notifications → Coupon and turn on Allow Notifications."
+  - An iPhone browser tab, Chrome and other browsers keep today's hints. The app's name does not change.
+
+  Verification:
+  - A vitest for each case, and one that the Settings screen shows the installed app's line.
+  - No existing test line is removed or changed.
+  - `scripts/verify-two-game-web.py` passes 38 of 38 before the gate; 390 and 1280 in both themes.
+
+  Scope boundary: that hint. **Sonnet · high. Web-only: its close-out push goes to members, and no
+  `/ship-prod`.**
 
 ## Verification
 
