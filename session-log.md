@@ -11836,3 +11836,25 @@ https://github.com/CraigR973/the-coupon/actions/runs/52528739851 PASS for `01efc
 
 **Next:** Batch 317.
 
+## Batch 317 — Three gaps in the gate
+**Commits:** `c0bf988` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,883
+frontend, 1 seeded journey, zero skips, tree `9bf924de`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52537059579 PASS for `c0bf98899fb191791034efc48a0e30000d1b624e`
+
+### Key facts for future sessions
+- **Changing or removing a story's check now needs the owner's approval by exact line, on `main`, before the
+  gate.** That includes re-indenting or moving it. One approval covers every identical copy in the file.
+- The guard reads one line at a time: helper checks (`await expectNoAxeViolations(…)`), later lines of a long
+  check, `await waitFor(() => expect(…))` and a deleted or renamed story file still pass, so count those by hand.
+- `pnpm --dir apps/web typecheck` also reads `e2e` with Node's types passed on the command line, because
+  `e2e/tsconfig.json` is protected and names only Playwright's.
+- The guard is run from trusted `main`, so a change to it first judges the batch after.
+- Proofs: `.local/batch-317/prove.sh` and its log (29 results, 0 unexpected, plus the planted type and lint
+  faults in `planted.log`).
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Three open lines under 317 in BUILD_PLAN: renamed or deleted files; checks the one-line reading misses; one
+  approval covering identical copies.
+
+**Next:** the owner's list from Mon 18 Jan: 303, 300, 307, 306, 308 and 309.

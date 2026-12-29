@@ -33,6 +33,9 @@ Each line carries the date it was last checked; a line with none predates 10 Oct
 
 ## Shipment state
 
+- **Batch 317 is on `main`** (29 Dec, `c0bf988`; no `/ship-prod` owed, and members see no change): the guard
+  counts a story's `await expect(` as a check and protects the web's lint config, and the gate lints and
+  type-checks the browser stories. It judges batches from the next one on.
 - **Batch 316 is live on the web** (29 Dec, `01efc7c`, web-only; no `/ship-prod` owed): five wrong lines, listed
   on the Web line above. The iPhone hint did not ship: it waits for the owner's check on the phone.
 - **Batch 315 is live on the web** (29 Dec, `a3214f0`, web-only; no `/ship-prod` owed): admins are told what a
@@ -549,7 +552,7 @@ These are not batches; nothing here will happen unless the owner does it or auth
 
 ## Open batches
 
-**Next: Batch 317 (three gaps in the gate).** 316 (five wrong lines) is live on the web (29 Dec). The owner approved 316, 317, 300, 301, 303, 306, 307, 308, 309 and 211 on 29 Dec (10:37 UTC); the dates are in `docs/BUILD_PLAN.md`. 315, what a result
+**Next: the owner's list from Mon 18 Jan.** 316 (five wrong lines) is live on the web and 317 (three gaps in the gate) is on `main` (29 Dec). The owner approved 316, 317, 300, 301, 303, 306, 307, 308, 309 and 211 on 29 Dec (10:37 UTC); the dates are in `docs/BUILD_PLAN.md`. 315, what a result
 correction says, is live on the web (29 Dec).
 
 Batches **267–275** come from the owner's decisions of 14 Dec (`docs/BUILD_PLAN.md`). 267, the
@@ -655,7 +658,9 @@ Checked 2026-10-03.
   202 (2026-10-11): Vite 8 (Rolldown), Vitest 5, Tailwind 4 reading `tailwind.config.ts`
   through `@config`, ESLint 10 with `apps/web/eslint.config.js`; OSV finds no npm advisory.
   `index.css` holds the rules that keep Tailwind 3's rendering — change them only with a
-  before/after screenshot check. The guard does not yet protect `eslint.config.js`.
+  before/after screenshot check. Since Batch 317 (29 Dec) the guard protects `eslint.config.js`, `pnpm lint`
+  and `pnpm typecheck` also read the browser stories, and changing a story's check needs the owner's approval
+  by exact line.
 - **Scratch PostgreSQL** is pip `pgserver`, started and discarded by the gate.
 - **Two-game browser stories** (`scripts/verify-two-game-web.py`, outside the gate) pass 38 of 38 on this Mac,
   three runs in a row (28 Dec, Batch 313): every axe scan waits for the 220 ms page fade to end, and for no other
@@ -683,7 +688,7 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next** (29 Dec): Batch 317 (316 is live), then the owner's list: 303, 300, 307, 306, 308 and 309 from Mon 18 Jan; 301 and 211 from Tue 26 Jan. All approved. No
+**Next** (29 Dec; 316 and 317 are done): the owner's list: 303, 300, 307, 306, 308 and 309 from Mon 18 Jan; 301 and 211 from Tue 26 Jan. All approved. No
 `/ship-prod` is owed. Before activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
 card. Confirm a natural payment on the organiser's Payments screen. Batch 211 stays deferred; the
 season-calendar backfill remains owner-gated, unblocked since 4 Oct.

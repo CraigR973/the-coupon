@@ -4287,7 +4287,7 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   backend, 1,883 frontend, 1 journey); the two-game browser stories 38 of 38; exactly the five approved test
   lines replaced.
 
-- [ ] **Batch 317 — Three gaps in the gate** — found while checking 298; the owner approved it on
+- [x] **Batch 317 — Three gaps in the gate** ✅ 2026-12-29 — found while checking 298; the owner approved it on
   29 Dec 2026 (10:37 UTC).
 
   Work:
@@ -4309,6 +4309,32 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   `scripts/assert-quality-guardrails.sh` and `apps/web/package.json`. A trial on 29 Dec showed the build does
   not need the other two, so they are not opened: the gate already runs the web's own lint and type-check
   commands. The same trial found no lint fault in the stories and the 2 type errors above.
+
+  Outcome (29 Dec): merged on 29 Dec (`c0bf988`, no `/ship-prod` owed; members see no change). The guard now
+  counts `await expect(`, `await expect.poll(` and an `await expect` alone on its line, so removing or
+  changing that line in a browser story or a web unit test needs the owner's approval by exact line; every
+  story line that names `expect`, bar the imports, is counted. It protects `apps/web/eslint.config.js` and any
+  other `eslint.config.*`. The web's lint and type-check commands read `apps/web/e2e`; the 2 type errors are
+  fixed without changing what either story does. **The gate and GitHub run the guard from trusted `main`, so
+  it judges batches from the next one on**; 317 was judged by the old one. What it still does not see is in
+  the three lines below. Gate 13 of 13 (2,638 backend, 1,883 frontend, 1 journey); the two-game browser
+  stories 38 of 38; no test added or removed and no check line changed.
+
+- [ ] **Decide: a test file, or a protected file, can be renamed away unseen** — found in 317, older than it,
+  each tried in a throwaway copy. Deleting a whole story file passes the guard, and so does renaming one with a
+  check cut from it: nothing in the gate counts the two-game stories (their count is pinned in a script outside
+  it). A renamed protected file (tried: `vite.config.ts`) passes too, because the guard is given only the new
+  name. A deleted unit test file still fails the gate on its count. Gate maintenance: needs the owner's go.
+
+- [ ] **Decide: checks the guard's one-line reading misses** — found in 317. Changing only a later line of a
+  check that runs over several (the expected value, say) passes; 118 story checks do. Removing a check made
+  through a helper passes (48 in the stories, among them the accessibility scans, such as
+  `await expectNoAxeViolations(…)`), and so does removing a unit check that does not start its line, such as
+  `await waitFor(() => expect(…))` (225). Gate maintenance: needs the owner's go.
+
+- [ ] **Decide: one approved line covers every identical copy of it** — found in 317, older than it. An
+  approval is matched on file and line, so it lets all copies of that line in that file go. Story checks often
+  repeat, so count the copies when asking for an approval. Gate maintenance: needs the owner's go.
 
 - [ ] **Batch 318 — Remove the August sign-in name notice** — the owner approved the work on
   29 Dec 2026 (10:37 UTC), but not yet its removed test lines. Everyone it was for has been told.
