@@ -3763,8 +3763,8 @@ The repo is public, so committed text uses roles and counts only.
   that; Batch 313 fixes the scan's timing. Still to prove on GitHub: the next approval commit's
   own run staying green.
 
-- [ ] **Batch 298 — Copy: About, the Group screen, money words, the iPhone hint, saved-pick
-  notices** — specified from `06-ux-scorecard.md` and `04-money-ledger.md`: MN288-06 with
+- [x] **Batch 298 — Copy: About, the Group screen, money words, the iPhone hint, saved-pick
+  notices** ✅ 2026-12-29 — specified from `06-ux-scorecard.md` and `04-money-ledger.md`: MN288-06 with
   UX290-05; UX290-04, -06, -07 and -08; and DES-11's guard.
 
   Work:
@@ -3814,6 +3814,34 @@ The repo is public, so committed text uses roles and counts only.
   - `apps/web/src/test/OwnerCorrections.test.tsx`, once: `expect(within(history).getByRole('link', { name: 'Legacy round · 14 Nov 2026' })).toHaveAttribute('href', legacy.destination);`
   - `apps/web/src/test/WeekFeePanel.test.tsx`, once: `expect(screen.getByText(/Pooled credit after recorded fees/)).not.toBeVisible();`
   - `apps/web/src/test/WeekFeePanel.test.tsx`, four times: `expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();`
+
+  Outcome (29 Dec): merged and live on the web on 28 Dec (`606bf53`, web-only, no `/ship-prod` owed).
+  All of it shipped except the iPhone hint's new wording: the owner's check on the phone had not come,
+  so the old hint stays and that piece waits (first line below). A saved-pick notice leaving now redraws
+  no Fantasy match card and no slot tile (7 of 7 and 6 of 6 before). Gate 13 of 13 (2,638 backend,
+  1,816 frontend, 1 journey); the two-game browser stories 38 of 38, three runs in a row.
+
+- [ ] **Decide: the installed iPhone app's blocked-notifications hint** — held back from 298 for the
+  owner's check on the phone. The approved line is "Go to iPhone Settings → Notifications → The Coupon
+  and turn on Allow Notifications."; to check: the app is listed as "The Coupon" under Settings →
+  Notifications, and the switch is called "Allow Notifications". Until then the app says "Go to iOS
+  Settings → Safari → Notifications and allow this site." The built piece, with its 3 web tests, is a
+  patch on the owner's Mac (`.local/batch-298/iphone-hint.patch`). **Not scheduled; it needs the owner's
+  check and a batch number.**
+
+- [ ] **Decide: three places still say "legacy" to members** — found in 298; none is in its approved
+  wording. An old-format round's card, on Home and in the game archive, reads "£1.00 per legacy round ·
+  Paid through this round" (or "… owed through this round"), or "No legacy entry fee required."; Home shows
+  the card while an old-format round is unsettled, the archive's current games also while it is this
+  week's. The Group screen's error for an old-format week's address reads "This week uses the legacy
+  coupon", with the link "Open this legacy week". All members, not only admins. **Not scheduled; it needs the owner's wording and a batch number.** The fee
+  line is pinned by tests, and "This week uses the legacy coupon" is the API's, so changing it needs a
+  `/ship-prod`.
+
+- [ ] **Decide: the "Swap a pick" sheet shows a saved price to 4 dp** — found in 298, older than it, read
+  in the code and not seen on a screen: with six picks in, each row of the sheet reads
+  "{runner} · 2.1500" rather than the price as every other screen shows it. Web-only, XS. **Not
+  scheduled; it needs the owner's go and a batch number.**
 
 - [x] **Batch 299 — Home and the week bar agree on what is due** ✅ 2026-12-28 — specified from
   `06-ux-scorecard.md`: UX290-03. It revisits Batches 239 and 243.

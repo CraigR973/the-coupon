@@ -11741,3 +11741,29 @@ frontend, 1 seeded journey, zero skips, tree `b655c42d`); two-game browser stori
 - Open line under 299 in BUILD_PLAN: next week's Group screen still reads "Pick needed" in the week bar.
 
 **Next:** Batch 298, web-only.
+
+## Batch 298 — Copy: About, the Group screen, money words, saved-pick notices
+**Commits:** `606bf53` · verified: `scripts/ci-local.sh` PASS (13 checks, 2,638 backend, 1,816 frontend, 1 seeded
+journey, zero skips, tree `db6a9146`); two-game browser stories 38 of 38, three runs in a row · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52409871548 PASS for `606bf533b4f828e753d35d3593d4f1fc691173c1`
+
+### Key facts for future sessions
+- On the Fantasy screen the page reads only the choices short of confirmed (`useStandingIntents`) and each notice
+  reads its own slot (`useGameIntent`). Calling `useGameIntents` there again would redraw every fixture and tile
+  when a notice leaves; a render-count test in `FantasyPickSlip.test.tsx` holds the fixtures. The Group screen
+  still reads the whole list, so it redraws when its own notice leaves.
+- The 25 Dec contrast failure in the six-slot story did not come back on the rebased branch, even before the
+  redraw fix (38 of 38 on `main` with Batch 313's fade wait).
+- The Fantasy story changed on 17 lines (2 dp price names, "Round" for "Legacy round"), 2 of them `expect` lines
+  the guard does not read and the approved 12 do not list. It holds the same 149 `expect` calls.
+- One browser run failed because the Mac hibernated on a flat battery in the middle of it; `caffeinate` cannot
+  stop that, so check `pmset -g batt` first. In a browser script, waiting for the text "Saved" also matches
+  "Checking this exact saved choice…"; wait for the whole message.
+- The iPhone hint did not ship. It is `.local/batch-298/iphone-hint.patch` and raises the web count by 3.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Open lines under 298 in BUILD_PLAN: the iPhone hint; three places that still say "legacy"; the "Swap a pick"
+  sheet's 4 dp price.
+
+**Next:** the owner's decisions on Batches 300, 306, 307, 303, 308, 309, 301 and 211.
