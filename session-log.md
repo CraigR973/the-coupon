@@ -11767,3 +11767,27 @@ https://github.com/CraigR973/the-coupon/actions/runs/52409871548 PASS for `606bf
   sheet's 4 dp price.
 
 **Next:** the owner's decisions on Batches 300, 306, 307, 303, 308, 309, 301 and 211.
+
+## Batch 314 — Home and the week bar before the lock
+**Commits:** `f6879a1` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,831
+frontend, 1 seeded journey, zero skips, tree `cec2f23e`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52429537439 PASS for `f6879a143ee4297469a19469472bbaf93913960c`
+
+### Key facts for future sessions
+- Home's new sentence needs an open game, every open game finished and no game on the card locked (the API's
+  `locked` or this device's clock). It sits before the next-opening countdown, so it also covers six Fantasy
+  picks in before the Group opens.
+- The week bar's rule is in `GameHeader`, not `switchTarget`, which still moves a past week on to a later one.
+  "Past" is the bar's own "Results" label.
+- Ten of the 15 new tests hold states that did not change, so they pass without the fix; each was shown to fail
+  against a deliberately wrong version of it.
+- On Saturday after noon the card's chip still reads "Fantasy open", from next week's Fantasy, above this
+  week's "Results so far". That is Batch 299's chip, unchanged here.
+- Scratch-database pictures with a Sat 03:00 Group opening need no trigger bypass: a throwaway server module
+  can wrap the seed's `TwoGame` and set `opens_at` as each game is created.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- None.
+
+**Next:** Batch 315, web-only.

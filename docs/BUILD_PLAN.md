@@ -3877,15 +3877,15 @@ The repo is public, so committed text uses roles and counts only.
   `apps/web/src/test/HomeTwoGames.test.tsx` the headline's link opens the Group game, which the member
   needs, and not the optional Fantasy game that locks first.
 
-- [ ] **Decide: next week's Group screen still reads "Pick needed" in the week bar** — found in 299, after its
-  push. On a Saturday afternoon that screen says "Not open yet. Picks open in …" while the bar above reads
+- [x] **Decide: next week's Group screen still reads "Pick needed" in the week bar** ✅ 2026-12-29 — found in 299,
+  after its push. On a Saturday afternoon that screen says "Not open yet. Picks open in …" while the bar above reads
   "Group · Pick needed". The segment is this week's Group, and links to it, because `/api/v1/me/games` does not
   list next week's Group until Monday. It is the fourth bullet of UX290-03. 299's "Opens Sat 03:00" rule reads
   a listed card, so it does not reach this screen. On a local stack at Sat 12:05, Home, the archive, this
   week's Group screen and next week's Fantasy screen held no link to it; its address opens it. **The owner
-  answered on 28 Dec 2026 (23:37 UTC): Batch 314, next, closes this line.**
+  decided it on 28 Dec 2026 (23:37 UTC), and Batch 314 did it (29 Dec).**
 
-- [ ] **Batch 314 — Home and the week bar before the lock** — found in 299 and in the checks after it; the
+- [x] **Batch 314 — Home and the week bar before the lock** ✅ 2026-12-29 — found in 299 and in the checks after it; the
   owner gave it a go and a number on 28 Dec 2026 (23:37 UTC). Two screens say the wrong thing. With every
   open pick in, Home's card says "Results so far · 0 pts" before a match has kicked off. And next week's
   screens show this week's Group in the week bar (the line above).
@@ -3908,6 +3908,11 @@ The repo is public, so committed text uses roles and counts only.
 
   Scope boundary: Home's card and the week bar. The wording is the owner's, exactly as above. **Sonnet ·
   high. Web-only: its close-out push goes to members, and no `/ship-prod`.**
+
+  Outcome (29 Dec): merged and live on the web on 29 Dec (`f6879a1`, web-only, no `/ship-prod` owed), with the
+  wording above to the letter. The sentence also replaces "Saturday Group opens in …" for a member whose six
+  Fantasy picks are in before the Group opens, and it then names Fantasy alone. Gate 13 of 13 (2,638 backend,
+  1,831 frontend, 1 journey); the two-game browser stories 38 of 38; no existing test line removed.
 
 - [ ] **Batch 300 — Payments through an old link; refunds and reversals** — specified from
   `04-money-ledger.md`: MN288-02 and MN288-03.
