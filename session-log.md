@@ -11791,3 +11791,24 @@ https://github.com/CraigR973/the-coupon/actions/runs/52429537439 PASS for `f6879
 - None.
 
 **Next:** Batch 315, web-only.
+
+## Batch 315 — What a result correction says
+**Commits:** `a3214f0` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,845
+frontend, 1 seeded journey, zero skips, tree `35360634`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52465082264 PASS for `a3214f0e70474bc6d6413c1205869a80351bb919`
+
+### Key facts for future sessions
+- A two-game correction's answer is told apart by `group_changed` or `fantasy_changed` being there, even
+  empty. Without them Admin → Results keeps its two earlier messages.
+- The league log tells a correction by `changes.action` (`fixture_corrected` or `pick_corrected`), because its
+  `action_type` is `league_updated`, the same as a settings change. Every other entry still prints key by key.
+- The API's league log does not return `pick_corrected` rows today, so that line is covered by tests only.
+- Screenshots of a site-admin screen on the two-game stack need no new harness route in the repo: a throwaway
+  server module outside `apps/web` can import `tests.two_game_e2e_server` and promote a seeded member.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Three open lines under 315 in BUILD_PLAN: "[object Object]" on settings entries; the Results sentence about
+  who is told; single-pick corrections missing from the league log.
+
+**Next:** the owner's decisions on Batches 300, 306, 307, 303, 308, 309, 301 and 211.

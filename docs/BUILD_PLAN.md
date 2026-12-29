@@ -3999,14 +3999,14 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: correction reporting. No migration, no new wording. **Opus · high. API-carrying: one
   `/ship-prod` on its own once closed out (owner, 28 Dec 2026, 11:05:34 UTC).**
 
-- [ ] **Decide: should the web show what a two-game correction changed?** — found in 312, outside its row.
+- [x] **Decide: should the web show what a two-game correction changed?** ✅ 2026-12-29 — found in 312, outside its row.
   After a correction in a two-game league, Admin → Results says "Nothing changed — every settled pick already
   had that result", even when Fantasy or Group picks moved, because it counts only the old single-pick list. The
   league's audit log page prints each listed pick as "[object Object]". Both came before 312. The API's answer
-  and the audit row are right. **The owner answered on 28 Dec 2026 (23:37 UTC): Batch 315, next, closes this
-  line.**
+  and the audit row are right. **The owner decided it on 28 Dec 2026 (23:37 UTC), and Batch 315 did it
+  (29 Dec).**
 
-- [ ] **Batch 315 — What a result correction says** — found in 312, outside its row; the owner gave it a go
+- [x] **Batch 315 — What a result correction says** ✅ 2026-12-29 — found in 312, outside its row; the owner gave it a go
   and a number on 28 Dec 2026 (23:37 UTC).
 
   Work:
@@ -4025,6 +4025,26 @@ The repo is public, so committed text uses roles and counts only.
 
   Scope boundary: the Results message and the league log. The wording is the owner's, exactly as above.
   **Sonnet · high. Web-only: only admins see it, and no `/ship-prod`.**
+
+  Outcome (29 Dec): merged and live on the web on 29 Dec (`a3214f0`, web-only, no `/ship-prod` owed), with the
+  wording above to the letter. A detail an old row does not hold is left out of its line. The league log
+  is not sent single-pick corrections today, so their line is built and tested but not yet seen. Gate 13 of
+  13 (2,638 backend, 1,845 frontend, 1 journey); the two-game browser stories 38 of 38; no existing test line
+  removed.
+
+- [ ] **Decide: the league log prints "[object Object]" for settings changes** — found in 315, older than it,
+  outside its row. A settings change is stored as a from and a to, and the Activity screen prints it as
+  "description: [object Object]" (seen on a local stack, 29 Dec). Read in the code, not seen: the two-game
+  suspend and resume entries hold lists of the same kind. No correction prints it. Needs the owner's wording
+  and a number.
+
+- [ ] **Decide: the sentence above "Correct a settled result"** — found in 315, outside its wording. It says
+  "each member whose result changes is told". In a two-game league a member is told only if the result was
+  already final, as the new message under it says. Needs the owner's wording.
+
+- [ ] **Decide: a single-pick correction never reaches the league's log** — found in 315, read in the code on
+  29 Dec. Its audit row names no league slug and targets the pick, so `GET …/audit-log` does not return it.
+  No screen in the app makes one. An API fix, so it needs a number and a `/ship-prod`.
 
 - [x] **Batch 305 — Stop serving eight stale competitions as current** ✅ 2026-12-28 — specified from
   `05-settlement-data.md`: SX289-05.
