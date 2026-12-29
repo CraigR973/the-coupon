@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/contexts/AuthContext';
@@ -861,5 +862,165 @@ describe('Batch 314: Home with every open pick in, before the lock', () => {
     expect(card.getByText('Entries suspended. Results and weekly fees continue.')).toBeVisible();
     expect(card.getByText('Results so far')).toBeVisible();
     expect(card.queryByText(PICKS_IN)).toBeNull();
+  });
+});
+
+// ── Batch 316: the chip speaks only of the week on the card ────────────────────────────
+
+describe('Batch 316: Home’s chip speaks only of the week on the card', () => {
+  const WEEK = { id: 'w-now', label: '2027-05-08' };
+  const NEXT = { id: 'w-next', label: '2027-05-15' };
+  // British Summer Time: Fantasy locks Saturday 12:00, the Group at 14:30.
+  const JUST_AFTER_NOON = '2027-05-08T11:05:00Z';
+  const BEFORE_GROUP_LOCK = '2027-05-08T13:29:00Z';
+  const AFTER_GROUP_LOCK = '2027-05-08T13:31:00Z';
+  const TWO_MINUTES = 2 * 60_000;
+
+  const at = (instant: string) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(instant));
+  };
+  const later = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  beforeEach(() => {
+    stubAuth();
+    stubFetch(HIBS_SUMMARY);
+    return () => {
+      vi.useRealTimers();
+    };
+  });
+
+  /** This week's two games, and next week's Fantasy, open since Saturday noon. */
+  function saturday({
+    picked = true,
+    filled = 6,
+    nextFilled = 2,
+  }: { picked?: boolean; filled?: number; nextFilled?: number } = {}): LeagueGames {
+    const earlier = hibsGames().games.slice(0, 2);
+    return hibsGames({
+      games: [
+        ...earlier,
+        twoGameCard(WEEK, 'group', {
+          opens_at: '2027-05-08T02:00:00Z',
+          locks_at: '2027-05-08T13:30:00Z',
+          ...(picked ? { my_entry: earlier[0]!.my_entry } : {}),
+        }),
+        twoGameCard(WEEK, 'fantasy', {
+          opens_at: '2027-05-01T11:00:00Z',
+          locks_at: '2027-05-08T11:00:00Z',
+          progress: { slots_filled: filled },
+          result: { final: false, provisional: true, weekly_points: 0 },
+        }),
+        twoGameCard(NEXT, 'fantasy', {
+          opens_at: '2027-05-08T11:00:00Z',
+          locks_at: '2027-05-15T11:00:00Z',
+          progress: { slots_filled: nextFilled },
+        }),
+      ],
+    });
+  }
+
+  /** The week before the switch: an old round on the card, next week’s Fantasy open. */
+  function oldRound(locksAt: string): LeagueGames {
+    const [, , , , nextFantasy] = saturday().games;
+    return hibsGames({
+      games: [nextFantasy!],
+      legacy_rounds: [
+        {
+          league_id: 'hibs-id',
+          week_id: 'legacy-18',
+          format: 'legacy',
+          starts_on: WEEK.label,
+          status: Date.parse(locksAt) > Date.now() ? 'open' : 'locked',
+          picks_open_at: null,
+          locks_at: locksAt,
+          can_pick: Date.parse(locksAt) > Date.now(),
+          destination: '/leagues/hibs-id/weeks/legacy-18/round',
+          archived: false,
+          my_pick: {
+            runner_name: 'Hibernian',
+            market: 'MATCH_ODDS',
+            odds: '2.1500',
+            result: 'pending',
+          },
+          fee: null,
+        } as unknown as LeagueGames['legacy_rounds'][number],
+      ],
+    });
+  }
+
+  const chip = async (league: LeagueGames) => {
+    renderWithGames([league]);
+    return within(await screen.findByTestId('home-state-hibs'));
+  };
+
+  it('says Pick submitted after noon, and leaves next week to its own lines', async () => {
+    at(JUST_AFTER_NOON);
+    const state = await chip(saturday());
+    expect(state.getByText('Pick submitted')).toBeVisible();
+    expect(state.queryByText('Fantasy open')).toBeNull();
+    const card = within(screen.getByTestId('two-game-home'));
+    expect(card.getByRole('link', { name: 'Fantasy · 15 May' }).closest('p')).toHaveTextContent(
+      'Next week’s Fantasy is open:',
+    );
+    const hero = within(screen.getByTestId('home-hero'));
+    expect(await hero.findByText('Fantasy open')).toBeVisible();
+    expect(hero.getByRole('link', { name: /2-1 Hibs Fantasy locks in/ })).toHaveAttribute(
+      'href',
+      '/leagues/hibs-id/weeks/w-next/fantasy',
+    );
+  });
+
+  it.each([2, 6])(
+    'says Round in progress after the Group lock, with %i of next week’s Fantasy picks in',
+    async (nextFilled) => {
+      at(AFTER_GROUP_LOCK);
+      const state = await chip(saturday({ nextFilled }));
+      expect(state.getByText('Round in progress')).toBeVisible();
+    },
+  );
+
+  it('still says Pick required while the Group pick is missing', async () => {
+    at(JUST_AFTER_NOON);
+    const state = await chip(saturday({ picked: false }));
+    expect(state.getByText('Pick required')).toBeVisible();
+  });
+
+  it('still says Fantasy open for this week’s own Fantasy, short of six before noon', async () => {
+    at('2027-05-08T08:00:00Z');
+    const state = await chip(saturday({ filled: 3 }));
+    expect(state.getByText('Fantasy open')).toBeVisible();
+  });
+
+  it('speaks of the old round while one is in play, open or locked', async () => {
+    at(JUST_AFTER_NOON);
+    const open = await chip(oldRound('2027-05-08T13:30:00Z'));
+    expect(open.getByText('Pick submitted')).toBeVisible();
+    await later(2.5 * 3_600_000);
+    expect(open.getByText('Round in progress')).toBeVisible();
+  });
+
+  it.each([2, 6])(
+    'changes by itself at the Group lock, with %i of next week’s Fantasy picks in',
+    async (nextFilled) => {
+      at(BEFORE_GROUP_LOCK);
+      const state = await chip(saturday({ nextFilled }));
+      expect(state.getByText('Pick submitted')).toBeVisible();
+      await later(TWO_MINUTES);
+      expect(state.getByText('Round in progress')).toBeVisible();
+    },
+  );
+
+  it('keeps re-drawing at each lock of a page left open from two days before', async () => {
+    at('2027-05-06T11:00:00Z');
+    const state = await chip(saturday({ filled: 3 }));
+    expect(state.getByText('Fantasy open')).toBeVisible();
+    await later(48 * 3_600_000 + TWO_MINUTES);
+    expect(state.getByText('Pick submitted')).toBeVisible();
+    await later(2.5 * 3_600_000);
+    expect(state.getByText('Round in progress')).toBeVisible();
   });
 });

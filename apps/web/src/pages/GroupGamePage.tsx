@@ -161,7 +161,7 @@ export function GroupGamePage() {
           destination.startsWith("/leagues/") &&
           !destination.includes("//") && (
             <Link className="underline" to={destination}>
-              Open this legacy week
+              Open this round
             </Link>
           )}
         <Button onClick={() => void query.refetch()}>Try again</Button>

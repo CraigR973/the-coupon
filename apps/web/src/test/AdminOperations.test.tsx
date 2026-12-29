@@ -573,3 +573,15 @@ describe('what a correction in a two-game league says', () => {
     ).toBe('3 pick(s) re-scored across 2 league(s) · 3 member(s) told');
   });
 });
+
+describe('the sentence above the correction list (Batch 316)', () => {
+  it('says members are told only if the result was already final', async () => {
+    correctionApi();
+    renderPage(<AdminResultsPage />);
+    expect(
+      await screen.findByText(
+        'Every settled pick on the match is re-scored, in every league. Members are told if the result was already final.',
+      ),
+    ).toBeVisible();
+  });
+});

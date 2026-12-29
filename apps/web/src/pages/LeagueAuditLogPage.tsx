@@ -6,6 +6,8 @@ import { useRouteLeague } from '@/hooks/useRouteLeague';
 import { useAuth } from '@/contexts/AuthContext';
 import type { LeagueAuditEntry, LeagueAuditLogResponse } from '@/lib/types';
 import { formatInstant } from '@/lib/time';
+import { minutesToHHMM, PICK_SCOPE_OPTIONS, WEEKDAYS } from '@/lib/leagueConfig';
+import { PRIVACY_OPTIONS } from '@/lib/leagues';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -50,12 +52,110 @@ export function actionLabel(actionType: string): string {
 /** Keys that say nothing to a reader who is already looking at their own league. */
 const HIDDEN_CHANGE_KEYS = new Set(['scope', 'league_slug']);
 
+interface Setting {
+  /** The setting's name on the Settings screen. */
+  label: string;
+  /** A stored value as that screen shows it; nothing falls back to the value itself. */
+  show?: (value: unknown) => string | undefined;
+  /** Say only that it changed: a payment link, a link id or a long list. */
+  contentsHidden?: boolean;
+}
+
+const weekday = (value: unknown) => WEEKDAYS.find((day) => day.value === value)?.label;
+const clockTime = (value: unknown) =>
+  typeof value === 'number' ? minutesToHHMM(value) : undefined;
+const pounds = (value: unknown) =>
+  typeof value === 'number'
+    ? new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value / 100)
+    : undefined;
+
+/** Every setting a league's save records, stored as `{field: {from, to}}` (Batch 316). */
+const SETTINGS = new Map<string, Setting>([
+  ['name', { label: 'League name' }],
+  ['description', { label: 'Description' }],
+  [
+    'privacy',
+    // The whole option: cut at the dash, both public ones would read "Public".
+    {
+      label: 'Privacy',
+      show: (value) => PRIVACY_OPTIONS.find((option) => option.value === value)?.label,
+    },
+  ],
+  ['max_members', { label: 'Max members' }],
+  [
+    'pick_scope',
+    {
+      label: 'What a pick claims',
+      show: (value) =>
+        PICK_SCOPE_OPTIONS.find((option) => option.value === value)?.label.split(' — ')[0],
+    },
+  ],
+  ['slate_start_weekday', { label: 'Opens — day', show: weekday }],
+  ['slate_start_minute', { label: 'Opens — time', show: clockTime }],
+  ['slate_end_weekday', { label: 'Closes — day', show: weekday }],
+  ['slate_end_minute', { label: 'Closes — time', show: clockTime }],
+  ['lock_offset_minutes', { label: 'Picks lock (minutes before it opens)' }],
+  ['pick_open_offset_minutes', { label: 'Picks open (minutes before it opens)' }],
+  ['offered_markets', { label: 'Markets offered', contentsHidden: true }],
+  ['competitions', { label: 'Competitions', contentsHidden: true }],
+  ['entry_fee_pence', { label: 'Fee per round', show: pounds }],
+  ['payment_link_url', { label: 'Payment link', contentsHidden: true }],
+  ['monzo_link_id', { label: 'Monzo link id', contentsHidden: true }],
+]);
+
+function isNested(value: unknown): value is object {
+  return typeof value === 'object' && value !== null;
+}
+
+/** A field as words: "reset_ids" is "Reset ids". */
+function humanise(key: string): string {
+  const words = key.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** One recorded field. Nothing here may print "[object Object]". */
+function describeChange(key: string, value: unknown): string {
+  const setting = SETTINGS.get(key);
+  if (setting?.contentsHidden) return `${setting.label} changed`;
+  if (setting && isNested(value) && ('from' in value || 'to' in value)) {
+    const { from, to } = value as { from?: unknown; to?: unknown };
+    if (!isNested(from) && !isNested(to)) {
+      const read = (stored: unknown) =>
+        stored === null || stored === undefined || stored === ''
+          ? 'none'
+          : (setting.show?.(stored) ?? String(stored));
+      return `${setting.label}: ${read(from)} → ${read(to)}`;
+    }
+  }
+  if (isNested(value)) return `${setting?.label ?? humanise(key)} changed`;
+  return `${key.replace(/_/g, ' ')}: ${String(value)}`;
+}
+
 export function describeChanges(changes: Record<string, unknown> | null): string | null {
   if (!changes) return null;
   const parts = Object.entries(changes)
     .filter(([key]) => !HIDDEN_CHANGE_KEYS.has(key))
-    .map(([key, value]) => `${key.replace(/_/g, ' ')}: ${String(value)}`);
+    .map(([key, value]) => describeChange(key, value));
   return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/**
+ * A two-game switch's card, or null for any other entry (Batch 316).
+ *
+ * Stored as `league_updated`, like a settings change, and named by the operation inside it.
+ * What switching on and resuming store is for operators (ids, instants, lists), so only a
+ * suspension has a line: why.
+ */
+function twoGameSwitchOf(entry: LeagueAuditEntry): { title: string; detail: string | null } | null {
+  if (entry.action_type !== 'league_updated' || !entry.changes) return null;
+  const { operation, reason } = entry.changes;
+  if (operation === 'two_game_activated') return { title: 'Two games switched on', detail: null };
+  if (operation === 'two_game_resumed') return { title: 'Two games resumed', detail: null };
+  if (operation !== 'two_game_suspended') return null;
+  return {
+    title: 'Two games suspended',
+    detail: typeof reason === 'string' && reason ? `Reason: ${reason}` : null,
+  };
 }
 
 /**
@@ -97,8 +197,12 @@ function describeCorrection(changes: Record<string, unknown>): string | null {
 
 function AuditRow({ entry, timezone }: { entry: LeagueAuditEntry; timezone: string }) {
   const correction = correctionOf(entry);
-  const title = correction ? 'Result corrected' : actionLabel(entry.action_type);
-  const detail = correction ? describeCorrection(correction) : describeChanges(entry.changes);
+  const { title, detail } = correction
+    ? { title: 'Result corrected', detail: describeCorrection(correction) }
+    : (twoGameSwitchOf(entry) ?? {
+        title: actionLabel(entry.action_type),
+        detail: describeChanges(entry.changes),
+      });
   const when = formatInstant(entry.timestamp, timezone, 'd MMM yyyy, HH:mm');
   return (
     <Card>

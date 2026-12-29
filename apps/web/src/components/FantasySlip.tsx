@@ -341,7 +341,7 @@ export function SwapSheet({
                   </span>
                   <span className="block break-words font-sans text-sm text-text-primary">
                     {view.pick
-                      ? `${view.pick.runner_name} · ${view.pick.frozen_odds ?? ""}`
+                      ? `${view.pick.runner_name} · ${view.pick.frozen_odds ? formatOdds(Number(view.pick.frozen_odds), oddsFormat) : ""}`
                       : "Saving…"}
                   </span>
                   {fixture && (

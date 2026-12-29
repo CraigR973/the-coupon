@@ -157,8 +157,8 @@ export function LegacyRoundItem({
       ) : <p>No selection saved.</p>}
       <p>
         {card.fee
-          ? `£${(card.fee.entry_fee_pence / 100).toFixed(2)} per legacy round · ${card.fee.owed_pence === 0 ? "Paid through this round" : `£${(card.fee.owed_pence / 100).toFixed(2)} owed through this round`}`
-          : "No legacy entry fee required."}
+          ? `£${(card.fee.entry_fee_pence / 100).toFixed(2)} per round · ${card.fee.owed_pence === 0 ? "Paid through this round" : `£${(card.fee.owed_pence / 100).toFixed(2)} owed through this round`}`
+          : "No entry fee for this round."}
       </p>
     </li>
   );

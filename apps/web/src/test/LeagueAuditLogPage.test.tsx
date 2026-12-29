@@ -306,3 +306,114 @@ describe('LeagueAuditLogPage — result corrections (Batch 315)', () => {
     expect(shown.detail).toBe('action: manual_settlement · fixtures: 2 · picks resolved: 4');
   });
 });
+
+describe('LeagueAuditLogPage — settings changes (Batch 316)', () => {
+  const moved = (from: unknown, to: unknown) => ({ from, to });
+
+  it.each([
+    ['name', moved('The Coupon', 'The Acca'), 'League name: The Coupon → The Acca'],
+    ['description', moved('Old words', 'New words'), 'Description: Old words → New words'],
+    [
+      'privacy',
+      moved('private', 'public_open'),
+      'Privacy: Private — invite only → Public — anyone can join instantly',
+    ],
+    ['max_members', moved(12, 14), 'Max members: 12 → 14'],
+    ['pick_scope', moved('selection', 'fixture'), 'What a pick claims: One selection → The whole match'],
+    ['slate_start_weekday', moved(5, 4), 'Opens — day: Saturday → Friday'],
+    ['slate_start_minute', moved(900, 1140), 'Opens — time: 15:00 → 19:00'],
+    ['slate_end_weekday', moved(5, 0), 'Closes — day: Saturday → Monday'],
+    ['slate_end_minute', moved(900, 0), 'Closes — time: 15:00 → 00:00'],
+    ['lock_offset_minutes', moved(30, 60), 'Picks lock (minutes before it opens): 30 → 60'],
+    ['pick_open_offset_minutes', moved(null, 10080), 'Picks open (minutes before it opens): none → 10080'],
+    ['entry_fee_pence', moved(100, 150), 'Fee per round: £1.00 → £1.50'],
+  ])('reads %s by the Settings screen’s name and words', (field, value, line) => {
+    expect(describeChanges({ [field]: value })).toBe(line);
+  });
+
+  it('reads an empty old or new value as none', () => {
+    expect(describeChanges({ description: moved(null, '') })).toBe('Description: none → none');
+    expect(describeChanges({ entry_fee_pence: moved(100, null) })).toBe('Fee per round: £1.00 → none');
+    expect(describeChanges({ max_members: moved(undefined, 14) })).toBe('Max members: none → 14');
+  });
+
+  it.each([
+    ['payment_link_url', 'Payment link changed'],
+    ['monzo_link_id', 'Monzo link id changed'],
+    ['competitions', 'Competitions changed'],
+    ['offered_markets', 'Markets offered changed'],
+  ])('says only that %s changed, whatever shape the row has', (field, line) => {
+    const secret = 'https://example.test/pay/made-up';
+    for (const value of [moved(null, secret), moved([{ name: secret }], null), secret, [secret], null]) {
+      expect(describeChanges({ [field]: value })).toBe(line);
+    }
+  });
+
+  it('joins several settings in one row', () => {
+    expect(
+      describeChanges({
+        max_members: moved(12, 14),
+        competitions: moved(null, [{ slug: 'a', name: 'A' }]),
+        entry_fee_pence: moved(null, 100),
+      }),
+    ).toBe('Max members: 12 → 14 · Competitions changed · Fee per round: none → £1.00');
+  });
+
+  it('says a field it does not know changed rather than printing what is inside', () => {
+    expect(describeChanges({ reset_ids: ['a', 'b'] })).toBe('Reset ids changed');
+    expect(describeChanges({ window_rules: moved({ a: 1 }, { a: 2 }) })).toBe('Window rules changed');
+  });
+
+  it('shows a settings change on its card, never as [object Object]', async () => {
+    const shown = await card(
+      entry({
+        action_type: 'league_updated',
+        target_table: 'leagues',
+        changes: { max_members: moved(12, 14), name: moved('Old', 'New') },
+      }),
+    );
+    expect(shown.title).toBe('Settings changed');
+    expect(shown.detail).toBe('Max members: 12 → 14 · League name: Old → New');
+    expect(shown.all).not.toContain('[object Object]');
+  });
+
+  it('keeps "Privacy changed", with the other settings saved alongside', async () => {
+    const shown = await card(
+      entry({
+        action_type: 'league_privacy_changed',
+        target_table: 'leagues',
+        changes: { privacy: moved('public_request', 'private'), max_members: moved(12, 14) },
+      }),
+    );
+    expect(shown.title).toBe('Privacy changed');
+    expect(shown.detail).toBe(
+      'Privacy: Public — anyone can ask to join → Private — invite only · Max members: 12 → 14',
+    );
+  });
+
+  it.each([
+    ['two_game_activated', 'Two games switched on', ''],
+    ['two_game_suspended', 'Two games suspended', 'Reason: Prices are wrong'],
+    ['two_game_resumed', 'Two games resumed', ''],
+  ])('titles the %s switch and shows only what a reader needs', async (operation, title, detail) => {
+    const shown = await card(
+      entry({
+        action_type: 'league_updated',
+        target_table: 'leagues',
+        changes: {
+          operation,
+          league_slug: 'the-coupon',
+          scope: 'site',
+          reason: 'Prices are wrong',
+          at: '2026-12-29T10:00:00+00:00',
+          first_week: '2027-01-02',
+          reconciliation: { league_id: LEAGUE_ID, games: [{ id: LEAGUE_ID }] },
+        },
+      }),
+    );
+    expect(shown.title).toBe(title);
+    expect(shown.detail).toBe(detail);
+    expect(shown.all).not.toContain('[object Object]');
+    expect(shown.all).not.toContain(LEAGUE_ID);
+  });
+});

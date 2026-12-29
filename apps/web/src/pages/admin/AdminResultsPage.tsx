@@ -310,8 +310,8 @@ function CorrectSettledResult() {
         Correct a settled result
       </h2>
       <p className="mt-1 font-sans text-sm text-text-secondary">
-        Every settled pick on the match is re-scored, in every league, and each member whose
-        result changes is told.
+        Every settled pick on the match is re-scored, in every league. Members are told if the
+        result was already final.
       </p>
 
       {!open ? (

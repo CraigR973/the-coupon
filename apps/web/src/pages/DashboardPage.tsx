@@ -43,7 +43,7 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Skeleton } from '../components/ui/skeleton';
 import { cn } from '../lib/utils';
-import { useExpiry } from '@/hooks/useExpiry';
+import { useExpiry, useRedrawAt } from '@/hooks/useExpiry';
 import { Countdown } from '@/components/Countdown';
 import { ResultLateLine } from '@/components/ResultLateLine';
 
@@ -800,24 +800,32 @@ function isUpcoming(card: GameCard, now: number): boolean {
  * and a chip or link caught mid-fade reads as a contrast failure.
  */
 function TwoGameLeagueCard({ league, entry }: { league: LeagueGames; entry?: PerLeagueSummary }) {
-  const facts = twoGameEntryFacts(league);
-  const deadline = facts.needs[0] ?? facts.fantasy[0] ?? facts.ready[0];
-  // Re-draw at the boundary the state hangs on: the soonest lock, else the next opening.
-  useExpiry(deadline?.locksAt ?? facts.next?.opensAt ?? FAR_PAST);
+  const now = Date.now();
+  const { week, nextFantasy, legacyInPlay } = homeWeek(league);
+  const games = week ? [week.fantasy, week.group].filter((card): card is GameCard => !!card) : [];
+  const oldRounds = legacyInPlay ? league.legacy_rounds.filter((card) => !card.archived) : [];
+  // Batch 316: the chip speaks only of the week on the card (or the old round still in play).
+  // Read from every week, it said "Fantasy open" from Saturday noon, meaning next week's,
+  // above a row saying this week's Fantasy was locked. Next week's has its own line below.
+  const onCard = twoGameEntryFacts({ ...league, games, legacy_rounds: oldRounds }, now);
+  const { next } = twoGameEntryFacts(league, now);
+  // Re-draw at every lock or opening the chip, the clock and the rows depend on.
+  useRedrawAt([
+    ...games.flatMap((card) => [card.opens_at, card.locks_at]),
+    ...oldRounds.flatMap((round) => [round.picks_open_at, round.locks_at]),
+    next?.opensAt,
+  ]);
   const state: HomeCardState =
-    facts.needs.length > 0
+    onCard.needs.length > 0
       ? 'pick_required'
-      : facts.fantasy.length > 0
+      : onCard.fantasy.length > 0
         ? 'fantasy_open'
-        : facts.ready.length > 0
+        : onCard.ready.length > 0
         ? 'pick_submitted'
-        : facts.inProgress
+        : onCard.inProgress
           ? 'round_in_progress'
           : 'between_rounds';
   const { label: stateLabel, variant: stateVariant } = HOME_CARD_STATE[state];
-  const { week, nextFantasy, legacyInPlay } = homeWeek(league);
-  const now = Date.now();
-  const games = week ? [week.fantasy, week.group].filter((card): card is GameCard => !!card) : [];
   const fee = games[0]?.fee;
   const open = games
     .filter((card) => isOpenNow(card, now))
@@ -864,16 +872,14 @@ function TwoGameLeagueCard({ league, entry }: { league: LeagueGames; entry?: Per
           <Badge variant={stateVariant} className="transition-none">
             {stateLabel}
           </Badge>
-          <WeekClock open={open} upcoming={upcoming} games={games} next={facts.next} now={now} />
+          <WeekClock open={open} upcoming={upcoming} games={games} next={next} now={now} />
           {games.some((card) => card.result.late) && <ResultLateLine />}
         </div>
         {legacyInPlay ? (
           <ul className="space-y-3">
-            {league.legacy_rounds
-              .filter((card) => !card.archived)
-              .map((card) => (
-                <LegacyRoundItem key={card.week_id} card={card} serverNow={league.server_now} />
-              ))}
+            {oldRounds.map((card) => (
+              <LegacyRoundItem key={card.week_id} card={card} serverNow={league.server_now} />
+            ))}
           </ul>
         ) : (
           games.length > 0 && (

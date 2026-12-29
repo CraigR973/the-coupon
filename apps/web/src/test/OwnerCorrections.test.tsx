@@ -44,7 +44,7 @@ describe('owner corrections: mixed Home', () => {
     expect(oldLink).toHaveAttribute('href', legacy.destination);
     expect(nextLink).toHaveAttribute('href', future.destination);
     expect(old.getByText(/Your pick: Legacy Away.*Frozen odds 4.00/)).toBeVisible();
-    expect(old.getByText('£1.00 per legacy round · Paid through this round')).toBeVisible();
+    expect(old.getByText('£1.00 per round · Paid through this round')).toBeVisible();
     expect(old.getByText('Entry open')).toBeVisible();
     expect(old.getByText('Locks Sat 14 Nov 14:30 London.')).toBeVisible();
     expect(next.getByText('Entry open')).toBeVisible();
@@ -59,12 +59,12 @@ describe('owner corrections: mixed Home', () => {
   });
   it('keeps unpaid legacy arrears separate from the future weekly fee', () => {
     home({ ...legacy, fee: { ...legacy.fee!, owed_pence: 250 } });
-    expect(screen.getByText('£1.00 per legacy round · £2.50 owed through this round')).toBeVisible();
+    expect(screen.getByText('£1.00 per round · £2.50 owed through this round')).toBeVisible();
     expect(screen.getByText('£1.00 owed through this week')).toBeVisible();
   });
   it('preserves a fee-free locked legacy round without inventing a payment', () => {
     home({ ...legacy, status: 'locked', can_pick: false, fee: null });
-    expect(screen.getByText('No legacy entry fee required.')).toBeVisible();
+    expect(screen.getByText('No entry fee for this round.')).toBeVisible();
     expect(screen.getByText('Locked results')).toBeVisible();
   });
 });

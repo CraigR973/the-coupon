@@ -537,7 +537,7 @@ test("unpaid Group targets payment focus, and sign-out discards an offline membe
   expect((await state(request)).group).toHaveLength(0);
   await page.goto(`/leagues/${s.league_id}/weeks/${s.legacy_week}/group`);
   await page
-    .getByRole("link", { name: "Open this legacy week", exact: true })
+    .getByRole("link", { name: "Open this round", exact: true })
     .click();
   await expect(page).toHaveURL(new RegExp(`gw=${s.legacy_week}#coupon$`));
 });

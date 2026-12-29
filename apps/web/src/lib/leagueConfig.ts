@@ -3,7 +3,7 @@
 // settings screens so the two present the window and markets identically.
 // ---------------------------------------------------------------------------
 
-import type { PickMarket, SlateWindow } from './types';
+import type { PickMarket, PickScope, SlateWindow } from './types';
 
 /** `date.weekday()` order: Monday 0 … Sunday 6, matching the backend. */
 export const WEEKDAYS: { value: number; label: string }[] = [
@@ -54,6 +54,12 @@ export function hhmmToMinutes(value: string, fallback = 0): number {
 export const ALL_MARKETS: { value: PickMarket; label: string }[] = [
   { value: 'MATCH_ODDS', label: 'Match result (1 · X · 2)' },
   { value: 'BOTH_TEAMS_TO_SCORE', label: 'Both teams to score' },
+];
+
+/** What a pick claims, as the settings screen offers it and the activity log reads it. */
+export const PICK_SCOPE_OPTIONS: { value: PickScope; label: string }[] = [
+  { value: 'selection', label: 'One selection — others can take the same match' },
+  { value: 'fixture', label: 'The whole match — one member per game' },
 ];
 
 /** True when a window is exactly the Saturday-15:00 default. */

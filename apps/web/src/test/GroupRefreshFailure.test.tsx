@@ -201,3 +201,20 @@ describe("the group screen through a failed refresh", () => {
     done();
   });
 });
+
+describe("an old-format week's address (Batch 316)", () => {
+  it("names the link to it without the word legacy", async () => {
+    serve(
+      () =>
+        new ApiError(409, "This week uses the legacy coupon", {
+          destination: "/leagues/the-coupon/predictions",
+        }),
+    );
+    const { done } = mount();
+    expect(await screen.findByRole("link", { name: "Open this round" })).toHaveAttribute(
+      "href",
+      "/leagues/the-coupon/predictions",
+    );
+    done();
+  });
+});

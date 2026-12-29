@@ -10,6 +10,7 @@ import {
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FantasyWeekPage } from "../pages/FantasyWeekPage";
+import { SwapSheet } from "../components/FantasySlip";
 import {
   GameIntentContext,
   GameNavigationContext,
@@ -662,5 +663,45 @@ describe("the fantasy pick slip", () => {
     expect(screen.queryByRole("button", { name: "Refresh prices and results" })).toBeNull();
     expect(screen.getByRole("button", { name: "Check payment status" })).toBeEnabled();
     done();
+  });
+});
+
+describe("the swap sheet's saved prices (Batch 316)", () => {
+  const sheetRows = (odds: string | undefined, oddsFormat: "decimal" | "fractional") => {
+    const game = view({ 1: saved(1, 1, { frozen_odds: odds }) });
+    render(
+      <SwapSheet
+        pending={{ fixture: game.fixtures[6], market: "MATCH_ODDS", outcome: "HOME", odds: "2.1500" }}
+        views={[{ slot: 1, pick: game.slots[0].pick, movedPrice: null, ready: true }]}
+        fixtures={new Map(game.fixtures.map((fixture) => [fixture.fixture_id, fixture]))}
+        revisions={[1]}
+        oddsFormat={oddsFormat}
+        onSwap={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    return screen.getByRole("button", { name: "Swap slot 1 for Home 7 to win" });
+  };
+
+  it("shows a saved price to 2 decimals, as every other screen does", async () => {
+    const full = Object.fromEntries([1, 2, 3, 4, 5, 6].map((slot) => [slot, saved(slot, slot)]));
+    const { done } = harness(full);
+    await ready("Choose Home 7 to win at 2.15");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Remove slot 6" })).toBeEnabled());
+    fireEvent.click(price("Choose Home 7 to win at 2.15"));
+    const sheet = await screen.findByRole("dialog", { name: "Swap a pick" });
+    expect(within(sheet).getByText("Home 4 · 2.15")).toBeVisible();
+    expect(sheet.textContent).not.toContain("2.1500");
+    done();
+  });
+
+  it("shows a saved price in the member's odds format", () => {
+    expect(sheetRows("2.5000", "fractional")).toHaveTextContent("Home 1 · 3/2");
+  });
+
+  it("prints no NaN for a pick with no saved price", () => {
+    const row = sheetRows(undefined, "decimal");
+    expect(row).toHaveTextContent("Home 1 ·");
+    expect(row.textContent).not.toContain("NaN");
   });
 });

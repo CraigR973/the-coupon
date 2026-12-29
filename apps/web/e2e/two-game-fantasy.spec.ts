@@ -681,7 +681,7 @@ test("first mixed Saturday preserves the legacy game and exact next-week Fantasy
   const nextCard = cards.getByRole("link", { name: "Fantasy · 21 Nov", exact: true }).locator("..");
   await expect(legacyCard).toContainText("Your pick: Legacy Away");
   await expect(legacyCard).toContainText("Frozen odds 4.00");
-  await expect(legacyCard).toContainText("£1.00 per legacy round · Paid through this round");
+  await expect(legacyCard).toContainText("£1.00 per round · Paid through this round");
   await expect(legacyCard).toContainText("Entry open");
   await expect(legacyCard).toContainText("Locks Sat 14 Nov 14:30 London.");
   await expect(nextCard).toContainText("£1.00 owed through this week");
