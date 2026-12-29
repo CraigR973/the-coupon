@@ -673,7 +673,7 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next** (29 Dec): the owner's decisions on Batches 300, 306, 307, 303, 308, 309, 301 and 211. No
-`/ship-prod` is owed. Before activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
+**Next** (29 Dec): Batches 314 and 315 (web only), then the owner's decisions on Batches 300, 306, 307,
+303, 308, 309, 301 and 211. No `/ship-prod` is owed. Before activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
 card. Confirm a natural payment on the organiser's Payments screen. Batch 211 stays deferred; the
 season-calendar backfill remains owner-gated, unblocked since 4 Oct.

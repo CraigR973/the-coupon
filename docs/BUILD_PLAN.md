@@ -3882,8 +3882,32 @@ The repo is public, so committed text uses roles and counts only.
   "Group · Pick needed". The segment is this week's Group, and links to it, because `/api/v1/me/games` does not
   list next week's Group until Monday. It is the fourth bullet of UX290-03. 299's "Opens Sat 03:00" rule reads
   a listed card, so it does not reach this screen. On a local stack at Sat 12:05, Home, the archive, this
-  week's Group screen and next week's Fantasy screen held no link to it; its address opens it. **Not
-  scheduled; it needs the owner's go, a rule for what that segment says and opens, and a batch number.**
+  week's Group screen and next week's Fantasy screen held no link to it; its address opens it. **The owner
+  answered on 28 Dec 2026 (23:37 UTC): Batch 314, next, closes this line.**
+
+- [ ] **Batch 314 — Home and the week bar before the lock** — found in 299 and in the checks after it; the
+  owner gave it a go and a number on 28 Dec 2026 (23:37 UTC). Two screens say the wrong thing. With every
+  open pick in, Home's card says "Results so far · 0 pts" before a match has kicked off. And next week's
+  screens show this week's Group in the week bar (the line above).
+
+  Work:
+  - Home's card, once every open game has all the member's picks and no game that week has locked, says
+    "All open picks are in. You can change them until the lock." Under it: "Fantasy locks {Sat 12:00} ·
+    Saturday Group locks at {14:30}", naming only the games that are open. Everything else on the card
+    stays as it is, including "Results so far" once a game has locked.
+  - Week bar: when a screen shows a week whose Group game the app does not list yet, and the bar would
+    fall back to an earlier week's Group, the Group button says "Not open yet" and leads nowhere. The
+    same goes for Fantasy. The arrow back to this week stays. Past weeks, and weeks with both games
+    listed, stay as they are.
+
+  Verification:
+  - A vitest for each state.
+  - Next week's screens on a Saturday afternoon no longer show this week's Group.
+  - `scripts/verify-two-game-web.py` passes 38 of 38 before the gate; 390 and 1280 in both themes.
+  - No existing test line is removed or loosened.
+
+  Scope boundary: Home's card and the week bar. The wording is the owner's, exactly as above. **Sonnet ·
+  high. Web-only: its close-out push goes to members, and no `/ship-prod`.**
 
 - [ ] **Batch 300 — Payments through an old link; refunds and reversals** — specified from
   `04-money-ledger.md`: MN288-02 and MN288-03.
@@ -3974,7 +3998,28 @@ The repo is public, so committed text uses roles and counts only.
   After a correction in a two-game league, Admin → Results says "Nothing changed — every settled pick already
   had that result", even when Fantasy or Group picks moved, because it counts only the old single-pick list. The
   league's audit log page prints each listed pick as "[object Object]". Both came before 312. The API's answer
-  and the audit row are right. **Not scheduled; it needs the owner's go, the wording and a batch number.**
+  and the audit row are right. **The owner answered on 28 Dec 2026 (23:37 UTC): Batch 315, next, closes this
+  line.**
+
+- [ ] **Batch 315 — What a result correction says** — found in 312, outside its row; the owner gave it a go
+  and a number on 28 Dec 2026 (23:37 UTC).
+
+  Work:
+  - Admin → Results, after a correction in a two-game league, says "{3} picks re-scored: {1} Group, {2}
+    Fantasy. Members are told if the result was already final." An old round's pick counts as "{1} Round".
+    A kind with none is left out, and one pick reads "1 pick". When none of the three lists changed,
+    today's "Nothing changed" sentence stays. An answer without the newer lists keeps today's message.
+  - The league log has the title "Result corrected", then "{Home} v {Away}: {2–1} · {3} picks re-scored ·
+    Reason: {reason}". For a match that was not played, "not played" replaces the score. A correction to a
+    single pick does not record the match, so the teams are left out.
+
+  Verification:
+  - A vitest for each case, and no correction prints "[object Object]".
+  - `scripts/verify-two-game-web.py` passes 38 of 38 before the gate; 390 and 1280 in both themes.
+  - No existing test line is removed or loosened.
+
+  Scope boundary: the Results message and the league log. The wording is the owner's, exactly as above.
+  **Sonnet · high. Web-only: only admins see it, and no `/ship-prod`.**
 
 - [x] **Batch 305 — Stop serving eight stale competitions as current** ✅ 2026-12-28 — specified from
   `05-settlement-data.md`: SX289-05.
