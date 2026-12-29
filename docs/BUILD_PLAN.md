@@ -3836,6 +3836,8 @@ The repo is public, so committed text uses roles and counts only.
   Settings → Safari → Notifications and allow this site." The built piece, with its 3 web tests, is a
   patch on the owner's Mac (`.local/batch-298/iphone-hint.patch`). **The owner approved
   the line on 29 Dec 2026 (10:37 UTC), if both names are right on the phone. Part of Batch 316 once they say so.**
+  Batch 316 shipped on 29 Dec without it: the owner has not checked the phone. Still open; it needs a new home
+  once they have.
 
 - [ ] **Decide: three places still say "legacy" to members** — found in 298; none is in its approved
   wording. An old-format round's card, on Home and in the game archive, reads "£1.00 per legacy round ·
@@ -3846,11 +3848,15 @@ The repo is public, so committed text uses roles and counts only.
   29 Dec 2026 (10:37 UTC): Batch 316 closes this line.** The fee
   line is pinned by tests, and "This week uses the legacy coupon" is the API's, so changing it needs a
   `/ship-prod`.
+  After 316 (29 Dec): the card's fee line and the link are done. Still open, both the API's: that sentence,
+  which row 316 sends to 306's release as "This week was one round, not two games"; and, found in 316 and read
+  in the code, the "Payment received" notification, which can say "Legacy round for {date}: …" while an old
+  round is still open in a two-game league (no wording approved).
 
-- [ ] **Decide: the "Swap a pick" sheet shows a saved price to 4 dp** — found in 298, older than it, read
+- [x] **Decide: the "Swap a pick" sheet shows a saved price to 4 dp** — found in 298, older than it, read
   in the code and not seen on a screen: with six picks in, each row of the sheet reads
   "{runner} · 2.1500" rather than the price as every other screen shows it. Web-only, XS. **The owner decided it on
-  29 Dec 2026 (10:37 UTC): Batch 316 closes this line.**
+  29 Dec 2026 (10:37 UTC): Batch 316 closes this line.** Done 29 Dec (`01efc7c`).
 
 - [x] **Batch 299 — Home and the week bar agree on what is due** ✅ 2026-12-28 — specified from
   `06-ux-scorecard.md`: UX290-03. It revisits Batches 239 and 243.
@@ -4052,16 +4058,28 @@ The repo is public, so committed text uses roles and counts only.
   13 (2,638 backend, 1,845 frontend, 1 journey); the two-game browser stories 38 of 38; no existing test line
   removed.
 
-- [ ] **Decide: the league log prints "[object Object]" for settings changes** — found in 315, older than it,
+- [x] **Decide: the league log prints "[object Object]" for settings changes** — found in 315, older than it,
   outside its row. A settings change is stored as a from and a to, and the Activity screen prints it as
   "description: [object Object]" (seen on a local stack, 29 Dec). Read in the code, not seen: the two-game
   suspend and resume entries hold lists of the same kind. No correction prints it. **The owner decided it on
-  29 Dec 2026 (10:37 UTC): Batch 316 closes this line.**
+  29 Dec 2026 (10:37 UTC): Batch 316 closes this line.** Done 29 Dec (`01efc7c`).
 
-- [ ] **Decide: the sentence above "Correct a settled result"** — found in 315, outside its wording. It says
+- [x] **Decide: the sentence above "Correct a settled result"** — found in 315, outside its wording. It says
   "each member whose result changes is told". In a two-game league a member is told only if the result was
   already final, as the new message under it says. **The owner decided it on
-  29 Dec 2026 (10:37 UTC): Batch 316 closes this line.**
+  29 Dec 2026 (10:37 UTC): Batch 316 closes this line.** Done 29 Dec (`01efc7c`).
+
+- [ ] **Decide: a screen left open for more than a day can stop redrawing at a lock** — found in 316, older
+  than it, read in the code. The shared one-shot timer waits at most a day and is not set again after that
+  hop, so a lock or opening more than a day ahead passes unnoticed until something else redraws the screen.
+  Two-game Home cards no longer use it (316). Web-only, XS.
+
+- [ ] **Decide: Home between the Fantasy lock and the Group lock** — seen in 316's pictures, older than it.
+  From Saturday 12:00 to 14:30 a member with a Group pick reads "Results so far · 0 pts", and the card does not
+  say when the Group locks. Today's words and Batch 314's order; changing it needs wording.
+
+- [ ] **Decide: the "Group game unavailable" screen's links touch its button** — seen in 316's pictures, older
+  than it: "Open this round", "Try again" and "Home" sit with no space between them. Web-only, XS.
 
 - [x] **Decided: a single-pick correction never reaches the league's log** — found in 315, read in the code on
   29 Dec. Its audit row names no league slug and targets the pick, so `GET …/audit-log` does not return it.
@@ -4226,7 +4244,7 @@ order is 311, 310, 295, 296.
 
 Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open decision.
 
-- [ ] **Batch 316 — Five wrong lines** — found in 298, 299 and 315; the owner approved the wording and five
+- [x] **Batch 316 — Five wrong lines** ✅ 2026-12-29 — found in 298, 299 and 315; the owner approved the wording and five
   changed test lines on 29 Dec 2026 (10:37 UTC).
 
   Work:
@@ -4261,6 +4279,13 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   - `apps/web/src/test/OwnerCorrections.test.tsx`: `expect(screen.getByText('No legacy entry fee required.')).toBeVisible();`
   - `apps/web/e2e/two-game-fantasy.spec.ts`: `await expect(legacyCard).toContainText("£1.00 per legacy round · Paid through this round");`
   - `apps/web/e2e/two-game-group.spec.ts`: `.getByRole("link", { name: "Open this legacy week", exact: true })`
+
+  Outcome (29 Dec): merged and live on the web on 29 Dec (`01efc7c`, web-only, no `/ship-prod` owed), with the
+  wording above to the letter. **The iPhone hint was left out: the owner has not checked the phone** (its line
+  stays open above). The card on Home now redraws at every lock and opening on it. A privacy value reads as the
+  screen's whole option, because cut at the dash both public ones would read "Public". Gate 13 of 13 (2,638
+  backend, 1,883 frontend, 1 journey); the two-game browser stories 38 of 38; exactly the five approved test
+  lines replaced.
 
 - [ ] **Batch 317 — Three gaps in the gate** — found while checking 298; the owner approved it on
   29 Dec 2026 (10:37 UTC).

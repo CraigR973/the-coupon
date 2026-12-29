@@ -11812,3 +11812,27 @@ https://github.com/CraigR973/the-coupon/actions/runs/52465082264 PASS for `a3214
   who is told; single-pick corrections missing from the league log.
 
 **Next:** the owner's decisions on Batches 300, 306, 307, 303, 308, 309, 301 and 211.
+
+## Batch 316 — Five wrong lines
+**Commits:** `01efc7c` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,883
+frontend, 1 seeded journey, zero skips, tree `81dd9aaf`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52528739851 PASS for `01efc7c87112f958aca86d3669dd4c01c7f8259d`
+
+### Key facts for future sessions
+- Home's two-game chip is read from the games on the card (`homeWeek`), or the old round while one is in
+  play; the hero and the week bar still read every week.
+- `useRedrawAt` (in `hooks/useExpiry.ts`) re-arms after each instant; `useExpiry` does not re-arm after a
+  hop of a day.
+- The Activity screen reads settings from a table of field names and the Settings screen's own lists. A new
+  setting needs a row there, or it reads "{Field} changed".
+- A screenshot script for the two-game stack must warm prices (`/__two_game_e2e/quotes`) before Fantasy
+  picks, and bill to today's date before resuming a suspension (the admin routes read the real clock).
+- The iPhone hint did not ship: the owner has not checked the phone.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Open lines in BUILD_PLAN: the API's "legacy" words (306's release, and the payment notification), the
+  one-day timer, Home between the two Saturday locks, and the unavailable screen's spacing.
+
+**Next:** Batch 317.
+
