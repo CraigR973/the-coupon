@@ -9,7 +9,7 @@ import { apiFetch } from '../lib/api';
 import { formatOdds } from '../lib/coupon';
 import type { OddsFormat } from '../lib/types';
 import { usePushSubscription } from '../hooks/usePushSubscription';
-import { useInstallPrompt } from '../hooks/useInstallPrompt';
+import { detectStandalone, useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useClientConfig } from '../hooks/useClientConfig';
 import { AvatarUpload } from '../components/AvatarUpload';
 import { YourDataSection } from '../components/YourDataSection';
@@ -18,6 +18,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/PageHeader';
+import { blockedNotificationsHint } from '../lib/notificationHint';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -118,13 +119,7 @@ function PushSection() {
 
   if (permission === 'denied') {
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-    const isIos = /iPhone|iPad|iPod/.test(ua);
-    const isChrome = /Chrome/.test(ua) && !/Edg|OPR/.test(ua);
-    const hint = isIos
-      ? 'Go to iOS Settings → Safari → Notifications and allow this site.'
-      : isChrome
-        ? 'Click the lock icon in the address bar, set Notifications to "Allow", then reload.'
-        : 'Open your browser settings and allow notifications for this site.';
+    const hint = blockedNotificationsHint(ua, detectStandalone());
     return (
       <div className="rounded-md bg-warning/[0.08] dark:bg-warning/15 border border-warning/30 px-4 py-3 space-y-1">
         <p className="text-sm font-sans font-medium text-text-primary">Notifications blocked</p>
