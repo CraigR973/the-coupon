@@ -3829,7 +3829,7 @@ The repo is public, so committed text uses roles and counts only.
   Two of the browser-story checks it updated were not among the owner's 12 approved lines; the owner
   accepted them on 29 Dec 2026 (10:37 UTC).
 
-- [ ] **Decide: the installed iPhone app's blocked-notifications hint** — held back from 298 for the
+- [x] **Decide: the installed iPhone app's blocked-notifications hint** ✅ 2026-12-29 — held back from 298 for the
   owner's check on the phone. The approved line is "Go to iPhone Settings → Notifications → The Coupon
   and turn on Allow Notifications."; to check: the app is listed as "The Coupon" under Settings →
   Notifications, and the switch is called "Allow Notifications". Until then the app says "Go to iOS
@@ -3838,7 +3838,7 @@ The repo is public, so committed text uses roles and counts only.
   the line on 29 Dec 2026 (10:37 UTC), if both names are right on the phone. Part of Batch 316 once they say so.**
   Batch 316 shipped on 29 Dec without it: the owner had not checked the phone. They checked it later that day:
   the app is listed as "Coupon", and the switch is called "Allow Notifications". **They approved the line with
-  "Coupon" on 29 Dec 2026 (16:00 UTC): Batch 320 closes this line.**
+  "Coupon" on 29 Dec 2026 (16:00 UTC): Batch 320 closes this line.** Shipped by Batch 320 on 29 Dec (`c689c0b`).
 
 - [ ] **Decide: three places still say "legacy" to members** — found in 298; none is in its approved
   wording. An old-format round's card, on Home and in the game archive, reads "£1.00 per legacy round ·
@@ -4358,7 +4358,7 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
 
   Scope boundary: the Tables screen. **Before June. Whether it needs the API is settled at batch-start.**
 
-- [ ] **Batch 320 — The installed iPhone app's notification hint** — held back from 298 and 316 for the owner's
+- [x] **Batch 320 — The installed iPhone app's notification hint** ✅ 2026-12-29 — held back from 298 and 316 for the owner's
   check on the phone; they approved the wording below on 29 Dec 2026 (16:00 UTC).
 
   Work:
@@ -4373,6 +4373,17 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
 
   Scope boundary: that hint. **Sonnet · high. Web-only: its close-out push goes to members, and no
   `/ship-prod`.**
+
+  Outcome (29 Dec): merged and live on the web on 29 Dec (`c689c0b`, web-only, no `/ship-prod` owed), with the
+  wording above to the letter. The installed app is told apart by the app's existing install check. In an
+  iPhone browser tab the install screen covers Settings, so a member there does not see the Safari hint at
+  all, as before. Gate 13 of 13 (2,638 backend, 1,890 frontend, 1 journey); the two-game browser stories 38
+  of 38; no existing test line removed or changed.
+
+- [ ] **An iPad's installed app may read the browser's line** — found in 320. iPadOS asks for desktop pages by
+  default, under a Mac's user agent, so the hint's iPhone and iPad check would miss it and the member would
+  read "Open your browser settings and allow notifications for this site.", as before 320. Not checked on an
+  iPad. A fix needs the owner's wording, because the approved line says "iPhone Settings".
 
 ## Verification
 

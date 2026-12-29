@@ -11858,3 +11858,24 @@ https://github.com/CraigR973/the-coupon/actions/runs/52537059579 PASS for `c0bf9
   approval covering identical copies.
 
 **Next:** the owner's list from Mon 18 Jan: 303, 300, 307, 306, 308 and 309.
+
+## Batch 320 — The installed iPhone app's notification hint
+**Commits:** `c689c0b` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,890
+frontend, 1 seeded journey, zero skips, tree `aefdb1ea`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52575484777 PASS for `c689c0b6288d2040c29b576b8ebdb718a5f1eccf`
+
+### Key facts for future sessions
+- The iPhone lists the app as "Coupon", from the manifest's short name, not the page title's "The Coupon"
+  (checked on the owner's iPhone, 29 Dec). `lib/notificationHint.ts` names it: change both together.
+- On a real phone an uninstalled visitor sees the install screen over Settings, so the iPhone-tab hint is
+  only reachable in a test or with that screen removed.
+- A web test that renders Settings signed in must seed `coupon_access` and answer the config and
+  preferences reads, or jsdom prints navigation errors from the session expiring.
+- `viewport.test.ts` reads files from the working folder: run it with `pnpm --dir apps/web test`, not with
+  `--root` from the repository root.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- One open line under 320 in BUILD_PLAN: an iPad's installed app may read the browser's line.
+
+**Next:** the owner's list from Mon 18 Jan: 303, 300, 307, 306, 308 and 309.
