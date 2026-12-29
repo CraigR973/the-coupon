@@ -14,8 +14,8 @@
     "test:watch": "vitest",
     "e2e": "playwright test --project=coupon-flow",
     "e2e:install": "playwright install --with-deps chromium",
-    "lint": "eslint src --report-unused-disable-directives",
-    "typecheck": "tsc --noEmit"
+    "lint": "eslint src e2e --report-unused-disable-directives",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e/tsconfig.json --types node,@playwright/test"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",

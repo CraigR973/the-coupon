@@ -52,7 +52,7 @@ async function signIn(page: Page, name = "Alice") {
     page.getByRole("heading", { name: "Sign in", exact: true }),
   ).toHaveCount(0);
 }
-async function open(page: Page, s: Seed, name = "Alice") {
+async function open(page: Page, _s: Seed, name = "Alice") {
   await page.goto("/login");
   await signIn(page, name);
   await expect(

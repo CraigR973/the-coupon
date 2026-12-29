@@ -113,6 +113,8 @@ if [[ -n "$branch_batch" ]]; then
   fi
 fi
 
+# The lint config is protected under any name ESLint reads (Batch 317, 29 Dec 2026): a nested
+# or renamed eslint.config.* would loosen the rules as surely as an edit to the web's one.
 is_protected() {
   case "$1" in
     .github/workflows/ci.yml|apps/api/pyproject.toml|apps/api/requirements-dev.txt|\
@@ -123,6 +125,7 @@ is_protected() {
     conftest.py|*/conftest.py|pytest.ini|*/pytest.ini|mypy.ini|*/mypy.ini|\
     .mypy.ini|*/.mypy.ini|ruff.toml|*/ruff.toml|.ruff.toml|*/.ruff.toml|\
     setup.cfg|*/setup.cfg|.eslintrc*|*/.eslintrc*|.eslintignore|*/.eslintignore|\
+    eslint.config.*|*/eslint.config.*|\
     vitest.config.*|*/vitest.config.*|tsconfig*.json|*/tsconfig*.json)
       return 0
       ;;
@@ -202,8 +205,11 @@ if printf '%s\n' "$added_lines" | grep -Eq \
   exit 1
 fi
 
+# A browser story's check usually reads `await expect(` or `await expect.poll(`, and the longer
+# polls put `await expect` on a line of its own (Batch 317, 29 Dec 2026). The pattern reads one
+# line at a time: a change to only an inner or closing line of a longer check is not seen.
 if printf '%s\n' "$removed_test_lines" | grep -Eq \
-  '^[[:space:]]*((async +)?def +test_|assert +|expect\(|(it|test|describe)(\.(each|only))?\()'; then
+  '^[[:space:]]*((async +)?def +test_|assert +|(await +)?expect(\.[[:alnum:]_]+)?\(|await +expect[[:space:]]*$|(it|test|describe)(\.(each|only))?\()'; then
   echo "quality guardrails: FAIL — the diff removes a test, assertion or expectation" >&2
   echo "Changing an existing oracle requires an owner decision; add stronger coverage instead." >&2
   exit 1
