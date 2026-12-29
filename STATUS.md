@@ -547,7 +547,7 @@ These are not batches; nothing here will happen unless the owner does it or auth
 
 ## Open batches
 
-**Next: the owner's decisions on Batches 300, 306, 307, 303, 308, 309, 301 and 211.** 315, what a result
+**Next: Batch 316 (five wrong lines, web only) from Mon 4 Jan, then 317 (three gaps in the gate).** The owner approved those and 300, 301, 303, 306, 307, 308, 309 and 211 on 29 Dec (10:37 UTC); the dates are in `docs/BUILD_PLAN.md`. 315, what a result
 correction says, is live on the web (29 Dec).
 
 Batches **267–275** come from the owner's decisions of 14 Dec (`docs/BUILD_PLAN.md`). 267, the
@@ -681,7 +681,7 @@ Checked 2026-10-03.
   19 Nov). On GitHub's Ubuntu 26.04 image Playwright 1.60.0 cannot install Chromium, so both
   browser jobs failed at install on every push from about 18 Nov. Batch 230 moves back.
 
-**Next** (29 Dec): the owner's decisions on Batches 300, 306, 307, 303, 308, 309, 301 and 211. No
+**Next** (29 Dec): Batches 316 and 317 from Mon 4 Jan; 303, 300, 307, 306, 308 and 309 from Mon 18 Jan; 301 and 211 from Tue 26 Jan. All approved. No
 `/ship-prod` is owed. Before activating Yer Leagues A Joke, stop the silence alarm firing between activation and the first complete
 card. Confirm a natural payment on the organiser's Payments screen. Batch 211 stays deferred; the
 season-calendar backfill remains owner-gated, unblocked since 4 Oct.
