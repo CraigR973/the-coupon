@@ -469,3 +469,107 @@ describe('correcting a settled result', () => {
     );
   });
 });
+
+// ── What a correction in a two-game league says (Batch 315) ─────────────────
+
+const groupPick = (id: string) => ({
+  pick_id: id,
+  league_slug: 'first',
+  week_id: 'w1',
+  game_id: 'g-group',
+  status_before: 'won',
+  status: 'lost',
+});
+
+const fantasyPick = (id: string, slot = 1) => ({
+  ...groupPick(id),
+  game_id: 'g-fantasy',
+  points_before: 25,
+  points: 0,
+  slot,
+});
+
+/** A two-game answer: the newer lists are there, and nobody is counted as told yet. */
+const TWO_GAME: AdminFixtureCorrection = {
+  ...CORRECTED,
+  changed: [],
+  leagues_audited: ['first'],
+  members_told: 0,
+  group_changed: [],
+  fantasy_changed: [],
+  delivery_pending: true,
+};
+
+async function messageFor(outcome: AdminFixtureCorrection): Promise<unknown> {
+  correctionApi(outcome);
+  renderPage(<AdminResultsPage />);
+  fireEvent.click(await screen.findByRole('button', { name: /find a match to correct/i }));
+  fireEvent.click(await screen.findByLabelText(/not played/i));
+  fireEvent.change(screen.getByLabelText(/why forfar v brechin is being corrected/i), {
+    target: { value: 'Abandoned' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /correct result/i }));
+  await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+  return toastSuccess.mock.calls[0][0];
+}
+
+describe('what a correction in a two-game league says', () => {
+  it('counts the Group and Fantasy picks together', async () => {
+    expect(
+      await messageFor({
+        ...TWO_GAME,
+        group_changed: [groupPick('g1')],
+        fantasy_changed: [fantasyPick('f1'), fantasyPick('f2')],
+      }),
+    ).toBe(
+      '3 picks re-scored: 1 Group, 2 Fantasy. Members are told if the result was already final.',
+    );
+  });
+
+  // A reserve the correction brings in is listed with the Fantasy picks (Batch 312).
+  it('leaves out the kinds with none, and counts a reserve as a Fantasy pick', async () => {
+    expect(
+      await messageFor({
+        ...TWO_GAME,
+        fantasy_changed: [fantasyPick('f1'), fantasyPick('f7', 7)],
+      }),
+    ).toBe('2 picks re-scored: 2 Fantasy. Members are told if the result was already final.');
+  });
+
+  it('says "1 pick" for one', async () => {
+    expect(await messageFor({ ...TWO_GAME, group_changed: [groupPick('g1')] })).toBe(
+      '1 pick re-scored: 1 Group. Members are told if the result was already final.',
+    );
+  });
+
+  it('calls an old round’s pick a Round pick', async () => {
+    expect(await messageFor({ ...TWO_GAME, changed: CORRECTED.changed.slice(0, 1) })).toBe(
+      '1 pick re-scored: 1 Round. Members are told if the result was already final.',
+    );
+  });
+
+  it('lists all three kinds, Group then Fantasy then Round', async () => {
+    expect(
+      await messageFor({
+        ...TWO_GAME,
+        changed: CORRECTED.changed.slice(0, 1),
+        group_changed: [groupPick('g1'), groupPick('g2'), groupPick('g3')],
+        fantasy_changed: [fantasyPick('f1'), fantasyPick('f2')],
+      }),
+    ).toBe(
+      '6 picks re-scored: 3 Group, 2 Fantasy, 1 Round. Members are told if the result was already final.',
+    );
+  });
+
+  it('says nothing changed when all three lists are empty', async () => {
+    expect(await messageFor({ ...TWO_GAME, leagues_audited: [], delivery_pending: false })).toBe(
+      'Nothing changed — every settled pick already had that result',
+    );
+  });
+
+  it('keeps the earlier message when the newer lists are null', async () => {
+    expect(
+      await messageFor({ ...CORRECTED, group_changed: null, fantasy_changed: null }),
+    ).toBe('3 pick(s) re-scored across 2 league(s) · 3 member(s) told');
+  });
+});

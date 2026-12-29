@@ -1291,6 +1291,23 @@ export interface AdminSettledFixture {
   leagues: string[];
 }
 
+/** A Group pick a correction moved: no price, so no points. */
+export interface AdminCorrectedGroupPick {
+  pick_id: string;
+  league_slug: string;
+  week_id: string;
+  game_id: string;
+  status_before: string;
+  status: string;
+}
+
+/** A Fantasy pick a correction moved, a reserve it brought in or sent back out included. */
+export interface AdminCorrectedFantasyPick extends AdminCorrectedGroupPick {
+  points_before: number | null;
+  points: number | null;
+  slot: number;
+}
+
 /** What a per-fixture correction changed (Batch 187). */
 export interface AdminFixtureCorrection {
   fixture_id: string;
@@ -1305,6 +1322,10 @@ export interface AdminFixtureCorrection {
   }[];
   leagues_audited: string[];
   members_told: number;
+  // The three below are sent only while the two-game format is on (Batch 315).
+  group_changed?: AdminCorrectedGroupPick[] | null;
+  fantasy_changed?: AdminCorrectedFantasyPick[] | null;
+  delivery_pending?: boolean | null;
 }
 
 export interface AdminCalendarWeek {

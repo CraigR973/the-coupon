@@ -58,14 +58,53 @@ export function describeChanges(changes: Record<string, unknown> | null): string
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
+/**
+ * A result correction's payload, or null for any other entry (Batch 315).
+ *
+ * A correction is stored as `league_updated`, the same as a settings change, and only the
+ * action recorded inside it tells the two apart. Printed key by key, its score and its picks
+ * came out as "[object Object]".
+ */
+function correctionOf(entry: LeagueAuditEntry): Record<string, unknown> | null {
+  if (entry.action_type !== 'league_updated' || !entry.changes) return null;
+  const { action } = entry.changes;
+  return action === 'fixture_corrected' || action === 'pick_corrected' ? entry.changes : null;
+}
+
+/** The result entered, as the log prints it: "2–1", or "not played". */
+function correctedScore(result: unknown): string | null {
+  if (typeof result !== 'object' || result === null) return null;
+  const { void: notPlayed, home_goals, away_goals } = result as Record<string, unknown>;
+  if (notPlayed === true) return 'not played';
+  if (typeof home_goals !== 'number' || typeof away_goals !== 'number') return null;
+  return `${home_goals}–${away_goals}`;
+}
+
+/** One line for a correction. A detail the row does not hold is left out. */
+function describeCorrection(changes: Record<string, unknown>): string | null {
+  // A single-pick correction records no match and no list: it always re-scores one pick.
+  const single = changes.action === 'pick_corrected';
+  const fixture = !single && typeof changes.fixture === 'string' ? changes.fixture : null;
+  const match = [fixture, correctedScore(changes.result)].filter(Boolean).join(': ');
+  const picks = single ? 1 : Array.isArray(changes.picks) ? changes.picks.length : 0;
+  const parts = [
+    match,
+    picks > 0 && `${picks} ${picks === 1 ? 'pick' : 'picks'} re-scored`,
+    typeof changes.reason === 'string' && changes.reason && `Reason: ${changes.reason}`,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
 function AuditRow({ entry, timezone }: { entry: LeagueAuditEntry; timezone: string }) {
-  const detail = describeChanges(entry.changes);
+  const correction = correctionOf(entry);
+  const title = correction ? 'Result corrected' : actionLabel(entry.action_type);
+  const detail = correction ? describeCorrection(correction) : describeChanges(entry.changes);
   const when = formatInstant(entry.timestamp, timezone, 'd MMM yyyy, HH:mm');
   return (
     <Card>
       <CardContent className="pt-3 pb-3">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-sm font-sans font-medium">{actionLabel(entry.action_type)}</p>
+          <p className="text-sm font-sans font-medium">{title}</p>
           <p className="text-xs text-text-muted font-sans shrink-0">{when}</p>
         </div>
         <p className="text-xs text-text-secondary font-sans mt-0.5">
