@@ -3548,12 +3548,13 @@ midweek, never in a Saturday 10:00-19:00 window.
 - 297: released on its own on Mon 28 Dec, `02bea40`, because it changes a library the services run on.
 - 312: released on its own on Mon 28 Dec, `169cc9f`.
 - 303: released on its own on Wed 30 Dec, `63fb0fc`; the owner brought it forward ("Release it today", 10:23:07 UTC).
+- 300, 307 and 321: released together on Wed 30 Dec, `e5e7c64`; the owner brought them forward ("Release today",
+  14:30:09 UTC).
 - No `/ship-prod`: 298 and 299 (web-only).
 - 302, 304 and 305: released together on Mon 28 Dec, `3bbc4b2`.
   The owner brought them forward from after Sat 9 Jan ("yes lets do them", 27 Dec, 23:41:50 UTC).
 - From Mon 4 Jan, with no `/ship-prod`: 316, then 317.
-- Mon 18 to Thu 21 Jan (Monzo was approved again on 30 Dec): 300, 307, then 306 with 308, then 309. 318 goes
-  out with 306 or 309.
+- Mon 18 to Thu 21 Jan: 306 with 308, then 309. 318 goes out with 306 or 309.
 - Tue 26 to Thu 28 Jan: 301 and 211.
 - The owner approved all of these on 29 Dec 2026 (10:37 UTC): "yes approve all".
 
@@ -3932,7 +3933,7 @@ The repo is public, so committed text uses roles and counts only.
   Fantasy picks are in before the Group opens, and it then names Fantasy alone. Gate 13 of 13 (2,638 backend,
   1,831 frontend, 1 journey); the two-game browser stories 38 of 38; no existing test line removed.
 
-- [ ] **Batch 300 — Payments through an old link; refunds and reversals** — specified from
+- [x] **Batch 300 — Payments through an old link; refunds and reversals** ✅ 2026-12-30 — specified from
   `04-money-ledger.md`: MN288-02 and MN288-03.
 
   Work:
@@ -3949,7 +3950,12 @@ The repo is public, so committed text uses roles and counts only.
 
   Owner decision, 29 Dec 2026 (10:37 UTC): go, with its wording. Admins get a push when a recorded payment is
   reversed, and a declined payment still waiting to be matched leaves the queue. No migration: a
-  read-only look at production on 29 Dec found the earlier link in the audit log. Built on a local branch.
+  read-only look at production on 29 Dec found the earlier link in the audit log.
+
+  Brought forward by the owner on 30 Dec (14:30:09 UTC): "Release today".
+
+  Outcome (30 Dec): live as `e5e7c64`, no migration. Whether Monzo ever marks a link payment as declined is
+  not known; only the test double has shown it.
 
 - [ ] **Batch 301 — An audit row for every money and admin action; no deleting a league that
   holds money** — specified from `02-security-privacy.md`: SP286-06 and SP286-08.
@@ -4135,7 +4141,7 @@ The repo is public, so committed text uses roles and counts only.
   five jobs stop, a league started in the old format would never lock or settle. Approved to go from
   `apps/api/tests/test_scheduler.py`: 13 different lines, 15 removals. Built on a local branch.
 
-- [ ] **Batch 307 — Reassign an owner top-up in one step** — specified from
+- [x] **Batch 307 — Reassign an owner top-up in one step** ✅ 2026-12-30 — specified from
   `04-money-ledger.md`: MN288-04. Today, money the owner tops up for a member books as the
   owner's own, and it has needed three hand repairs so far.
 
@@ -4149,7 +4155,12 @@ The repo is public, so committed text uses roles and counts only.
   API-carrying: released only after Sat 16 Jan.**
 
   Owner decision, 29 Dec 2026 (10:37 UTC): go, with its wording and no migration. A moved payment is known by
-  its id in the ledger note, and a lock stops a double press. Built on a local branch.
+  its id in the ledger note, and a lock stops a double press.
+
+  Brought forward by the owner on 30 Dec (14:30:09 UTC): "Release today".
+
+  Outcome (30 Dec): live as `e5e7c64`, no migration. A moved payment that is later declined comes off
+  the member who holds it now, once. The member gets no notice of a move, and the screen has no undo.
 
 - [ ] **Batch 308 — A new league starts with two games** — split from 306; the owner gave it a go on
   29 Dec 2026 (10:37 UTC).
@@ -4390,7 +4401,7 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   all, as before. Gate 13 of 13 (2,638 backend, 1,890 frontend, 1 journey); the two-game browser stories 38
   of 38; no existing test line removed or changed.
 
-- [ ] **Batch 321 — A site admin's PIN is not reset from the player list** — the owner, 30 Dec 2026.
+- [x] **Batch 321 — A site admin's PIN is not reset from the player list** ✅ 2026-12-30 — the owner, 30 Dec 2026.
 
   Work:
   - Admin → Players offers no "Reset PIN" on a site admin's row. Members' rows keep it.
@@ -4408,6 +4419,10 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   - `assert await _live_session_count(target.id) == 0`
 
   Scope boundary: that button and that refusal. **Opus · high. API and web: released with 300 and 307.**
+
+  Brought forward by the owner on 30 Dec (14:30:09 UTC): "Release today".
+
+  Outcome (30 Dec): live as `e5e7c64`, no migration.
 
 - [ ] **An iPad's installed app may read the browser's line** — found in 320. iPadOS asks for desktop pages by
   default, under a Mac's user agent, so the hint's iPhone and iPad check would miss it and the member would

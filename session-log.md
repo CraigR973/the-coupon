@@ -11907,3 +11907,41 @@ https://github.com/CraigR973/the-coupon/actions/runs/52730307457 PASS for `63fb0
   `docs/runbooks/site-admin-pin.md` first.
 
 **Next:** the owner's list from Mon 18 Jan: 300, 307, 306, 308 and 309.
+
+## Batch 300 — Payments through an old link; refunds and reversals
+**Commits:** up to `70f600d` · verified: `scripts/ci-local.sh` PASS on the final tree with 300, 307 and 321 (13 checks, 2,746 backend, 1,974
+frontend, 1 seeded journey, zero skips, tree `7f952eb3`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52773966903 PASS for `e5e7c6464ea59d9e6b28d478e4f73a78b42aa865`
+
+### Key facts for future sessions
+- A reversal's Monzo id is `rev_` and the payment's own id; that is what makes it happen once.
+- Not known: whether Monzo ever marks a link payment as declined. Nothing has run against real Monzo.
+
+## Batch 307 — Reassign an owner top-up in one step
+**Commits:** up to `d613749` · verified and CI as Batch 300, in one push
+
+### Key facts for future sessions
+- A move is a pair: an adjustment off the admin and a cash payment for the member. Both notes carry the payment's
+  id (`moved_marker` in `src/services/dues.py`). Changing that wording breaks how a move is recognised.
+- 300 and 307 clashed: a moved payment that was then declined came off the admin twice. A reversal now follows the
+  move to whoever holds the money, and move and reversal both lock the payment's row.
+- The member gets no notice of a move, and the screen has no undo; two adjustments put a wrong one right.
+
+## Batch 321 — A site admin's PIN is not reset from the player list
+**Commits:** `53b238d`, `50bf37a` · verified and CI as Batch 300, in one push
+
+### Key facts for future sessions
+- The owner approved three replaced test lines (13:24 UTC). An approval must be on `main` before the gate reads it,
+  and the pushed tip must carry `Coupon-Batch:`, even when it is a merge.
+- A forgotten site-admin PIN: `docs/runbooks/site-admin-pin.md`.
+- **Close-out safety:** PASS — API+web; shipment scheduled by owner at 2026-12-30T14:30:09Z; pre-push
+  deployed-API drift in sync; /ship-prod owed immediately after push
+
+### Release of 300, 307 and 321 (30 Dec)
+- One `/ship-prod` on `e5e7c64`, after its GitHub run was green: API by 15:10:35 UTC, payments by 15:11:56 UTC; no
+  migration. Drift in sync, RLS 43 of 43, 0 public grants, the ledger, settled picks and final games identical
+  before and after, no failed job. First Monzo read after it at 15:16:44 UTC.
+- Rollback, still at `034`: api `abe600ec`, payments `b1fc8ff0`, both `63fb0fc`. Reversals and moves already written
+  stay; the old code has not been run on them.
+
+**Next:** the owner's list from Mon 18 Jan: 306, 308 and 309. Next free batch number: 322.
