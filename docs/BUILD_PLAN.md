@@ -4390,6 +4390,25 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   all, as before. Gate 13 of 13 (2,638 backend, 1,890 frontend, 1 journey); the two-game browser stories 38
   of 38; no existing test line removed or changed.
 
+- [ ] **Batch 321 — A site admin's PIN is not reset from the player list** — the owner, 30 Dec 2026.
+
+  Work:
+  - Admin → Players offers no "Reset PIN" on a site admin's row. Members' rows keep it.
+  - The API refuses one with "A site admin's PIN can't be reset here." A PIN that is known is changed in
+    Settings; a forgotten one is set by `docs/runbooks/site-admin-pin.md`.
+
+  Verification:
+  - An API test for each refusal, with nothing changed, and a vitest for the rows.
+  - `scripts/verify-two-game-web.py` passes 38 of 38; 390 and 1280 in both themes.
+
+  **Oracle changes approved (owner, 30 Dec 2026, 13:24 UTC):** it may replace exactly these three test lines,
+  one copy each, and no other. All are in `apps/api/tests/test_admin_console.py`, in one test, and hold the old rule:
+  - `assert reset.status_code == 200, reset.text`
+  - `assert (await _reload(target.id)).pin_hash is None`
+  - `assert await _live_session_count(target.id) == 0`
+
+  Scope boundary: that button and that refusal. **Opus · high. API and web: released with 300 and 307.**
+
 - [ ] **An iPad's installed app may read the browser's line** — found in 320. iPadOS asks for desktop pages by
   default, under a Mac's user agent, so the hint's iPhone and iPad check would miss it and the member would
   read "Open your browser settings and allow notifications for this site.", as before 320. Not checked on an

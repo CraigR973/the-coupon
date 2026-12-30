@@ -300,3 +300,7 @@ oracle 316 apps/web/e2e/two-game-fantasy.spec.ts|await expect(legacyCard).toCont
 oracle 316 apps/web/e2e/two-game-group.spec.ts|.getByRole("link", { name: "Open this legacy week", exact: true })
 gate 317 apps/web/package.json
 gate 317 scripts/assert-quality-guardrails.sh
+oracle-path 321 apps/api/tests/test_admin_console.py
+oracle 321 apps/api/tests/test_admin_console.py|assert reset.status_code == 200, reset.text
+oracle 321 apps/api/tests/test_admin_console.py|assert (await _reload(target.id)).pin_hash is None
+oracle 321 apps/api/tests/test_admin_console.py|assert await _live_session_count(target.id) == 0
