@@ -41,7 +41,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from src.auth import create_access_token, hash_pin
+from src.auth import create_access_token
 from src.config import settings
 from src.database import AsyncSessionLocal
 from src.deps import get_odds_provider, get_optional_odds_provider
@@ -110,6 +110,7 @@ from src.services.payment_notices import (
     prepare_payment_notices,
 )
 from src.services.push_notification_service import send_notification
+from tests.site_admin_pin import pin_hash_for
 
 FEE = 100
 PIN = "1234"
@@ -197,7 +198,7 @@ async def _profile(
     db: AsyncSession, world: World | None, name: str, role: UserRole = UserRole.player
 ) -> Profile:
     profile = Profile(
-        display_name=f"{name}-{uuid.uuid4().hex[:8]}", pin_hash=hash_pin(PIN), role=role
+        display_name=f"{name}-{uuid.uuid4().hex[:8]}", pin_hash=pin_hash_for(role, PIN), role=role
     )
     db.add(profile)
     await db.flush()

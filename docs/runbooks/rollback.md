@@ -39,6 +39,9 @@ Never roll back to an id copied from memory, a log or an old STATUS line. Read t
 
 ## Rolling back
 
+Rolling the API back past Batch 303 changes how the site admin signs in. Read
+`docs/runbooks/site-admin-pin.md`, "If the API is rolled back past Batch 303", first.
+
 1. Roll the web back in Vercel first when the fault is browser-only; the API is untouched.
 2. Roll `api` back in Railway when readiness, the scheduler or the odds integration fails,
    and `payments` with it when the fault is in code both run. Keep one replica each.

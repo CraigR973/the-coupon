@@ -18,14 +18,18 @@ from src.auth import (
     LOCKOUT_DURATION,
     MAX_FAILED_ATTEMPTS,
     REFRESH_TTL,
+    WEAK_PIN_REFUSED,
     AdminUser,
     CurrentUser,
     create_access_token,
     create_refresh_token,
     decode_refresh_token,
     hash_pin,
+    hash_pin_for,
     hash_token,
     is_weak_pin,
+    must_choose_longer_pin,
+    pin_refusal,
     verify_pin,
 )
 from src.config import settings
@@ -80,9 +84,15 @@ def _now() -> datetime:
 # ---------------------------------------------------------------------------
 
 
+#: A PIN somebody already holds, on any request that asks for it. Four digits for a member and
+#: up to twelve for the site admin (Batch 303), and the same for every account: a narrower rule
+#: for some would answer differently before a sign-in, and so say which account is which.
+HELD_PIN = r"^\d{4,12}$"
+
+
 class LoginRequest(BaseModel):
     display_name: str
-    pin: str = Field(pattern=r"^\d{4}$")
+    pin: str = Field(pattern=HELD_PIN)
 
 
 class TokenResponse(BaseModel):
@@ -99,6 +109,9 @@ class PlayerInfo(BaseModel):
     odds_format: str
     # Where this member's picture lives, or ``null`` for the initials fallback (Batch 42).
     avatar_url: str | None = None
+    #: True only for a site admin whose PIN is still short (Batch 303): the web asks for a
+    #: longer one before anything else opens. Only the account itself is ever sent this shape.
+    must_choose_longer_pin: bool = False
 
 
 def _player_info(user: Profile) -> PlayerInfo:
@@ -110,6 +123,7 @@ def _player_info(user: Profile) -> PlayerInfo:
         timezone=user.timezone,
         odds_format=user.odds_format.value,
         avatar_url=user.avatar_url,
+        must_choose_longer_pin=must_choose_longer_pin(user),
     )
 
 
@@ -127,8 +141,10 @@ class LogoutRequest(BaseModel):
 
 
 class ChangePinRequest(BaseModel):
-    current_pin: str = Field(pattern=r"^\d{4}$")
-    new_pin: str = Field(pattern=r"^\d{4}$")
+    current_pin: str = Field(pattern=HELD_PIN)
+    #: Only the outer bounds. Which length this account may choose depends on its role, and is
+    #: judged after the current PIN is checked (:func:`~src.auth.pin_refusal`).
+    new_pin: str = Field(pattern=HELD_PIN)
 
 
 class PinResetRequestBody(BaseModel):
@@ -147,7 +163,8 @@ PIN_NOT_SET = "PIN_NOT_SET"
 
 class PinSetRequest(BaseModel):
     display_name: str
-    pin: str = Field(pattern=r"^\d{4}$")
+    #: The outer bounds; the role decides inside a live reset, so nothing leaks outside one.
+    pin: str = Field(pattern=HELD_PIN)
 
 
 # ---------------------------------------------------------------------------
@@ -491,7 +508,7 @@ async def register(
     if is_weak_pin(body.pin):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="That PIN is too common — choose one that is not a run or a repeat.",
+            detail=WEAK_PIN_REFUSED,
         )
 
     if body.timezone is not None:
@@ -738,6 +755,7 @@ async def update_profile(
         timezone=body.timezone if body.timezone is not None else user.timezone,
         odds_format=(body.odds_format or user.odds_format).value,
         avatar_url=user.avatar_url,
+        must_choose_longer_pin=must_choose_longer_pin(user),
     )
 
 
@@ -772,13 +790,11 @@ async def change_pin(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Current PIN is incorrect"
         )
     # Checked after the current PIN, so the endpoint cannot be used to probe the
-    # blocklist without already holding the account.
-    if is_weak_pin(body.new_pin):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="That PIN is too common — choose one that is not a run or a repeat.",
-        )
-    user.pin_hash = hash_pin(body.new_pin)
+    # blocklist, or the length this account needs, without already holding the account.
+    refused = pin_refusal(user.role, body.new_pin)
+    if refused is not None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=refused)
+    user.pin_hash = hash_pin_for(user.role, body.new_pin)
     revoked = await revoke_all_refresh_tokens(db, user.id)
     user.failed_login_count = 0
     user.locked_until = None
@@ -888,15 +904,14 @@ async def set_pin_after_reset(
     if not await pin_reset_is_claimable(db, user, _now()):
         log.info("pin set refused — reset window closed", user_id=str(user.id))
         raise refusal
-    # After the window check, so the blocklist cannot be probed by anyone who is not
-    # already inside a live reset — the ordering `change_pin` uses for the same reason.
-    if is_weak_pin(body.pin):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="That PIN is too common — choose one that is not a run or a repeat.",
-        )
+    # After the window check, so neither the blocklist nor the length this account needs can
+    # be probed by anyone who is not already inside a live reset — the ordering `change_pin`
+    # uses for the same reason.
+    refused = pin_refusal(user.role, body.pin)
+    if refused is not None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=refused)
 
-    user.pin_hash = hash_pin(body.pin)
+    user.pin_hash = hash_pin_for(user.role, body.pin)
     user.failed_login_count = 0
     user.locked_until = None
     user.updated_at = _now()

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import CurrentUser, generate_join_code
+from src.auth import CurrentUser, generate_join_code, refuse_short_site_admin_pin
 from src.config import settings
 from src.database import get_db
 from src.deps import OddsProviderDep, OptionalOddsProviderDep
@@ -266,7 +266,12 @@ async def require_league_admin(
     player: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> tuple[Profile, League]:
-    """Dependency: resolves league and verifies caller is league admin or site superadmin."""
+    """Dependency: resolves league and verifies caller is league admin or site superadmin.
+
+    A site admin whose PIN is still short is refused first, in every league, including one
+    where they hold a league-admin membership of their own (Batch 303).
+    """
+    refuse_short_site_admin_pin(player)
     league = await _resolve_league(slug, db)
     if _is_superadmin(player):
         return player, league

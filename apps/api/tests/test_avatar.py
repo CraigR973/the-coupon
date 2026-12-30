@@ -25,7 +25,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from PIL import Image
 
-from src.auth import create_access_token, hash_pin
+from src.auth import create_access_token
 from src.database import get_db
 from src.main import app
 from src.models.profile import OddsFormat, Profile, UserRole
@@ -41,6 +41,7 @@ from src.services.avatar_storage import (
     reencode_avatar,
     sniff_image_type,
 )
+from tests.site_admin_pin import pin_hash_for
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
@@ -64,7 +65,7 @@ def _make_user(role: UserRole = UserRole.player) -> Profile:
     p = MagicMock(spec=Profile)
     p.id = uuid.uuid4()
     p.display_name = "Test User"
-    p.pin_hash = hash_pin("1234")
+    p.pin_hash = pin_hash_for(role, "1234")
     p.role = role
     p.timezone = "UTC"
     p.odds_format = OddsFormat.decimal

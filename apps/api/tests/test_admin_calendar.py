@@ -13,7 +13,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, select
 
-from src.auth import create_access_token, hash_pin
+from src.auth import create_access_token
 from src.database import AsyncSessionLocal
 from src.main import app
 from src.models.fixture import Fixture
@@ -23,6 +23,7 @@ from src.models.pick import Pick, PickMarket, PickOutcome
 from src.models.profile import Profile, UserRole
 from src.models.season_calendar import SeasonCalendar
 from src.services.season_calendar import canonical_saturday
+from tests.site_admin_pin import pin_hash_for
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set — Postgres-backed test"
@@ -43,7 +44,7 @@ async def test_calendar_crud_is_global_deferred_and_pick_safe(client: AsyncClien
     async with AsyncSessionLocal() as db:
         admin = Profile(
             display_name=f"calendar-admin-{tag[:8]}",
-            pin_hash=hash_pin("1234"),
+            pin_hash=pin_hash_for(UserRole.admin),
             role=UserRole.admin,
         )
         db.add(admin)

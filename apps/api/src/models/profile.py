@@ -35,8 +35,9 @@ class Profile(Base, UUIDPrimaryKeyMixin, UpdatedAtMixin):
     __tablename__ = "profiles"
 
     display_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    #: The bcrypt hash of this member's four-digit PIN, or ``NULL`` for *no credential*
-    #: (Batch 66). ``NULL`` is only ever written by an admin PIN reset and only ever
+    #: The bcrypt hash of this member's PIN — four digits, or six to twelve for a site admin,
+    #: whose hash says so itself (``src.auth.must_choose_longer_pin``) — or ``NULL`` for *no
+    #: credential* (Batch 66). ``NULL`` is only ever written by an admin PIN reset and only ever
     #: cleared by the member choosing a new one, and it means the account cannot be
     #: signed into at all — not that it can be signed into with anything. Every read
     #: path has to say which of the two it means; see ``src/services/credentials.py``.

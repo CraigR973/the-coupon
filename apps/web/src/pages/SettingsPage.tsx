@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, Download, Send, Check, Sun, Moon, Monitor, Info, Globe, KeyRound, Percent } from 'lucide-react';
+import { LongPinForm } from '../components/LongPinForm';
 import { PinInput } from '../components/PinInput';
 import { toast } from 'sonner';
 import { apiFetch } from '../lib/api';
@@ -378,7 +379,29 @@ function PreferencesSection() {
 
 // ── Change PIN section ────────────────────────────────────────────────────────
 
+/**
+ * The site admin's account has a longer PIN (Batch 303), once the API in service says so: an
+ * API from before that rule takes four digits from everyone, and gets the form it knows.
+ */
 function ChangePinSection() {
+  const { player } = useAuth();
+  const longPin = player?.role === 'admin' && player.mustChooseLongerPin !== undefined;
+  return longPin ? <ChangeLongPin /> : <ChangeFourDigitPin />;
+}
+
+function ChangeLongPin() {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 text-sm text-text-secondary font-sans">
+        <KeyRound size={14} className="shrink-0" aria-hidden />
+        <span>Enter your current PIN, then choose a new one with 6 to 12 digits.</span>
+      </div>
+      <LongPinForm onChanged={() => void toast.success('PIN changed successfully')} />
+    </div>
+  );
+}
+
+function ChangeFourDigitPin() {
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [saving, setSaving] = useState(false);
