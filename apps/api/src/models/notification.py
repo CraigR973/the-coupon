@@ -115,8 +115,9 @@ class MemberNotification(Base, UUIDPrimaryKeyMixin):
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False
     )
-    league_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("leagues.id", ondelete="CASCADE"), nullable=False
+    #: Batch 296 (migration 034): empty for a site-wide alarm's copy to a site admin.
+    league_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("leagues.id", ondelete="CASCADE"), nullable=True
     )
     kind: Mapped[str] = mapped_column(String(40), nullable=False)
     title: Mapped[str] = mapped_column(String(160), nullable=False)

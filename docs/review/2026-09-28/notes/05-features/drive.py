@@ -64,7 +64,7 @@ from src.services.betfair import (  # noqa: E402
 from src.services.gameweek import sync_slate, window_for  # noqa: E402
 
 API = STATE["api"]
-DAVE_ID = uuid.UUID("39faae39-29a9-4c47-8905-109b2773f31b")  # rename_notice.RENAMED_PROFILE_IDS[2]
+DAVE_ID = uuid.UUID("<member profile id>")  # rename_notice.RENAMED_PROFILE_IDS[2]
 SENT: list[dict] = []
 
 

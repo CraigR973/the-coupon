@@ -41,7 +41,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from src.auth import create_access_token, hash_pin
+from src.auth import create_access_token
 from src.main import app as api_app
 from src.models.league import League, LeaguePrivacy
 from src.models.league_membership import LeagueMemberRole, LeagueMembership
@@ -82,6 +82,7 @@ from src.payments_service.settings import (
     monzo_settings_problems,
 )
 from src.services.monzo_link import link_failing
+from tests.site_admin_pin import pin_hash_for
 
 _API = Path(__file__).resolve().parents[1]
 _ROOT = _API.parents[1]
@@ -328,7 +329,9 @@ class Setup:
 async def _profile(world: World, name: str, role: UserRole = UserRole.player) -> Profile:
     async with world.sessions() as db:
         profile = Profile(
-            display_name=f"{name}-{uuid.uuid4().hex[:8]}", pin_hash=hash_pin(PIN), role=role
+            display_name=f"{name}-{uuid.uuid4().hex[:8]}",
+            pin_hash=pin_hash_for(role, PIN),
+            role=role,
         )
         db.add(profile)
         await db.commit()

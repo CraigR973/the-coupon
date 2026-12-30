@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, History, Home } from "lucide-react";
 import { useGameNavigation } from "../hooks/useGameIntents";
 import { switchTarget, weekStep, type WeekRelation } from "../lib/gameSwitch";
 import type { GameCard, GameKind, GameTarget } from "../lib/twoGameTypes";
-import { formatCalendarDate, formatInstant } from "../lib/time";
+import { formatCalendarDate, formatInstant, parseInstant } from "../lib/time";
 import { cn } from "../lib/utils";
 import { Sheet } from "./ui/sheet";
 
@@ -28,6 +28,9 @@ function standing(card: GameCard | undefined): string {
   if (card.purpose === "results") return card.result.final ? "Final" : "Results";
   if (card.entry_state === "suspended") return "Suspended";
   if (card.entry_state === "cancelled") return "Cancelled";
+  // Batch 299: a game announced but not open yet says when it opens, not that a pick is due.
+  if (card.entry_state !== "open" && parseInstant(card.opens_at).getTime() > Date.now())
+    return `Opens ${formatInstant(card.opens_at, "Europe/London", "EEE HH:mm") ?? ""}`.trim();
   if (card.game_kind === "group") return card.my_entry?.pick ? "Picked" : "Pick needed";
   return `${card.progress.slots_filled ?? 0} of 6 picked`;
 }
@@ -122,7 +125,14 @@ export function GameHeader({
           className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-surface p-1"
         >
           {(["group", "fantasy"] as const).map((kind) => {
-            const card = switchTarget(league, kind, target.week_id);
+            const found = switchTarget(league, kind, target.week_id);
+            // Batch 314 (owner, 28 Dec 2026): a week that is not past and does not list this
+            // game yet never falls back to an earlier week's: next week's Group is not listed
+            // until Monday, and on Saturday afternoon this week's would sit in next week's bar.
+            const card =
+              found && found.week_label < weekLabel && step?.relation !== "past"
+                ? undefined
+                : found;
             const active = kind === target.game_kind;
             const body = (
               <>

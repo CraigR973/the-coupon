@@ -2,7 +2,24 @@
 
 Status: **accepted**, 2026-08-04, and implemented by Batch 7 the same day. Amended on
 2026-10-31: Betfair Sportsbook replaces Bet365 as the price basis (below). Amended on
-2026-12-20: a cup tie settles on its score after 90 minutes (below).
+2026-12-20: a cup tie settles on its score after 90 minutes (below). Amended by Batch 295: a tie
+with extra time and no 90-minute score waits for a person, and a morning check compares settled
+legs with the stored results (below).
+
+## Amendment — Batch 295: a tie with no 90-minute score waits for a person
+
+Specified by the December 2026 review (SX289-03 and SX289-02) and built by Batch 295. It replaces
+the third point of the 20 Dec amendment below for a match that went to extra time:
+
+- A finished reply that shows extra time (`ot` in `scores.periods`) and no score after 90 minutes
+  settles nothing. Every pick on the match stays pending, as if it were still being played, and
+  the site admins are pushed once per fixture to enter the score after 90 minutes in
+  Admin → Results. A match without extra time still settles on its headline, as before.
+- Each morning at 09:45 UK time, every Group and Fantasy leg settled won or lost on a match from
+  the last seven days is settled again from the stored past results, matched by the same
+  name-and-date rule the coupon's scorelines use. Any disagreement pushes the admins once per
+  fixture. A stored match that went to extra time or penalties is skipped, because its stored
+  goals include extra time. The check reads only the database and makes no provider request.
 
 ## Amendment — 20 Dec 2026: a cup tie settles on its score after 90 minutes
 

@@ -33,6 +33,7 @@ from src.rate_limit import (
     login_failure_charger,
 )
 from src.routers.auth import REGISTER_LIMIT
+from tests.site_admin_pin import pin_hash_for
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -734,6 +735,7 @@ async def test_require_admin_rejects_player_role() -> None:
 async def test_require_admin_passes_admin_role() -> None:
     """require_admin returns the user when role is admin."""
     user = _make_user(role=UserRole.admin)
+    user.pin_hash = pin_hash_for(UserRole.admin)
     result = await require_admin(user)
     assert result is user
 

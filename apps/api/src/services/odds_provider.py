@@ -349,6 +349,18 @@ class EventSettlement(BaseModel):
     #: after the Monday 00:00 void counts only for a match played before that deadline,
     #: and this is how a match moved to a later day is told apart from one played on time.
     kickoff_utc: datetime | None = None
+    #: Batch 295. Why a finished match is *not* settled, when a person has to settle it.
+    #: Set with ``settled=False``, so every pick on it stays pending exactly as it does
+    #: for a match still being played; the reason is what tells the admins. The one
+    #: reason today is :data:`HELD_EXTRA_TIME`.
+    held: str | None = None
+
+
+#: Batch 295. The match went to extra time and the provider gave no score after 90 minutes.
+#: Both markets are priced on the 90 minutes and the headline goals include extra time, so
+#: settling on the headline could pay the wrong side (the Newport pick of 5 Dec). The legs
+#: wait for an admin to enter the score after 90 minutes in Admin → Results.
+HELD_EXTRA_TIME = "extra_time_without_90"
 
 
 # ── Shared helpers ─────────────────────────────────────────────────────────────

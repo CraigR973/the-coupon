@@ -169,7 +169,7 @@ function WeekCard({
         <time dateTime={week.week_label}>{formatCalendarDate(week.week_label, "EEE d MMM yyyy")}</time>
       </h3>
       {week.format === "legacy" && legacy && (
-        <GameSection title="Legacy round" to={week.destination}>
+        <GameSection title="Round" to={week.destination}>
           {legacy.pick ? <PickRow pick={legacy.pick} scored /> : (
             <p className="text-sm text-text-muted">{beforeLock(legacy.locks_at) ? "No pick yet" : "No pick this round"}</p>
           )}

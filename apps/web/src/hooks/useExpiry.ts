@@ -34,3 +34,25 @@ export function useExpiry(targetIso: string): boolean {
 
   return expired;
 }
+
+/**
+ * Re-renders at each of these instants in turn (Batch 316).
+ *
+ * For a card whose words change at several boundaries: it waits for the soonest one still
+ * ahead, and once that has passed, for the next. The count of redraws is a dependency, so a
+ * timer that hopped a day, or fired a moment early, is armed again.
+ */
+export function useRedrawAt(instants: readonly (string | null | undefined)[]): void {
+  const [redrawn, setRedrawn] = useState(0);
+  const now = Date.now();
+  const next = Math.min(
+    ...instants.map((at) => (at ? parseInstant(at).getTime() : NaN)).filter((at) => at > now),
+  );
+
+  useEffect(() => {
+    if (!Number.isFinite(next)) return;
+    const DAY = 86_400_000;
+    const id = setTimeout(() => setRedrawn((n) => n + 1), Math.min(next - Date.now(), DAY));
+    return () => clearTimeout(id);
+  }, [next, redrawn]);
+}

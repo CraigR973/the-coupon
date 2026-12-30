@@ -32,6 +32,7 @@ from src.services.two_game_reads import GameReads
 from src.services.two_game_results import RESULT_LATE_AFTER, recompute_game
 from src.services.two_game_settlement import SLOW_RESULT_AFTER, advance_generation
 from src.services.two_game_storage import london_utc
+from tests import test_result_holds as hold_tests
 from tests import test_two_game_settlement as settlement_tests
 
 baseline_db_engine = settlement_tests.baseline_db_engine
@@ -403,6 +404,39 @@ async def test_the_owners_own_result_since_the_void_stands(results):
     assert corrected == 0 and (await own_picks(f))[1].status == "void"
     record = await stored(f, ProviderSnapshot, deadline_key(f.fixtures[0].id))
     assert record.payload["state"] == "superseded"
+
+
+@pytest.mark.asyncio
+async def test_a_late_result_with_no_score_after_90_minutes_waits_for_a_person(
+    results, monkeypatch
+):
+    """Batch 295: played in time, but after extra time and with no 90-minute score, so
+    there is nothing to correct the void on. It stays void until an admin enters that
+    score, the admins hear once, and the watch carries on."""
+    f = results.fantasy
+    await void_at_deadline(results)
+    await settlement_tests.site_admin(f, monkeypatch)
+    sent = hold_tests.capture_pushes(monkeypatch)
+    say(results, 0, "finished")
+    hold_tests.extra_time_only(results, 0)
+    calls = len(results.calls)
+
+    _, corrected = await run_deadline(results, DUE)
+    assert corrected == 0 and len(results.calls) == calls + 1
+    assert (await own_picks(f))[1].status == "void"
+    record = await stored(f, ProviderSnapshot, deadline_key(f.fixtures[0].id))
+    assert record.payload["state"] == "watching"
+    assert len(await sends(f, "result_held", 0)) == 1
+    assert await sends(f, "late_result", 0) == []
+    told = [entry for entry in sent if "Home 0 v Away 0" in entry[2]]
+    assert [(user, title) for user, title, *_ in told] == [(f.players[0].id, hold_tests.HELD_TITLE)]
+
+    # The next late read finds the same: still void, and nobody is told twice.
+    await run_deadline(results, DUE + LATE_RESULT_EVERY + timedelta(minutes=3))
+    assert len(results.calls) == calls + 2
+    assert (await own_picks(f))[1].status == "void"
+    assert len(await sends(f, "result_held", 0)) == 1
+    assert [entry for entry in sent if "Home 0 v Away 0" in entry[2]] == told
 
 
 # ── SX289-06: an unused reserve stops holding the week open ──────────────────────────

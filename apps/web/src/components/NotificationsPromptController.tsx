@@ -25,18 +25,20 @@ function isStandalone(): boolean {
 export function NotificationsPromptController() {
   const { player } = useAuth();
   const [show, setShow] = useState(false);
+  // Batch 303: nothing opens over the screen that asks the site admin for a longer PIN.
+  const heldBack = player?.mustChooseLongerPin === true;
 
   useEffect(() => {
-    if (!player) return;
+    if (!player || heldBack) return;
     if (!isStandalone()) return;
     if (isNotifPromptSeen(player.id)) return;
     if (typeof Notification !== 'undefined' && Notification.permission !== 'default') return;
 
     const t = setTimeout(() => setShow(true), 3_000);
     return () => clearTimeout(t);
-  }, [player?.id]);
+  }, [player?.id, heldBack]);
 
-  if (!show) return null;
+  if (!show || heldBack) return null;
 
   return <NotificationsPromptModal playerId={player?.id} onClose={() => setShow(false)} />;
 }

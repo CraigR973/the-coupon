@@ -27,12 +27,12 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import create_access_token, hash_pin
@@ -46,6 +46,7 @@ from src.models.match import Match
 from src.models.profile import Profile, UserRole
 from src.models.standing import Standing
 from src.models.team import Team, TeamAlias
+from src.routers import football as football_router
 from src.services.fake_football import SAMPLE_EPL, SAMPLE_SEASON, SAMPLE_SL2, FakeFootballData
 from src.services.football_data import sync_competition
 from src.services.football_provider import CompetitionKey
@@ -206,6 +207,60 @@ async def test_the_tables_cover_the_pool_not_the_leagues_own_division(
 
     assert response.status_code == 200
     assert {table["competition_id"] for table in seed.ours(response.json())} == seed.slugs
+
+
+async def _kicks_off(competition: CompetitionKey, days_from_now: int) -> None:
+    """Move a seeded competition's only fixture, so it sits inside or outside the lookback."""
+    moment = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=days_from_now)
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            update(Fixture)
+            .where(Fixture.competition_id == competition.slug)
+            .values(kickoff_utc=moment)
+        )
+        await session.commit()
+
+
+def _is_current(monkeypatch: pytest.MonkeyPatch, season: int) -> None:
+    """Make the sample season both the one served by default and the one the calendar is in."""
+    monkeypatch.setattr(settings, "football_season", season)
+    monkeypatch.setattr(football_router, "current_season", lambda: season)
+
+
+async def _served(client: AsyncClient, seed: Seed, **params: object) -> set[object]:
+    response = await client.get(TABLES_URL, params=params, headers=seed.auth(seed.member))
+    assert response.status_code == 200
+    return {table["competition_id"] for table in seed.ours(response.json())}
+
+
+@pytest.mark.asyncio
+async def test_a_competition_that_has_left_every_card_is_not_served_as_current(
+    client: AsyncClient, seed: Seed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Batch 305 (SX289-05): eight competitions left every card in October and went on
+    being served with their October tables. The current season now lists only what the sync
+    keeps fresh: a competition with a fixture on a card within its lookback."""
+    _is_current(monkeypatch, SAMPLE_SEASON)
+    await _kicks_off(seed.played, -3)
+    await _kicks_off(seed.unplayed, -(settings.football_results_lookback_days + 30))
+    assert await _served(client, seed) == {seed.played.slug}
+    # Named, the current season is bounded the same way.
+    assert await _served(client, seed, season=SAMPLE_SEASON) == {seed.played.slug}
+
+
+@pytest.mark.asyncio
+async def test_upcoming_fixtures_keep_a_competition_current_and_a_past_season_stays_whole(
+    client: AsyncClient, seed: Seed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A competition whose only fixture is still to come is current. A past season asked for
+    by name is an archive, so every competition it held is still served."""
+    _is_current(monkeypatch, SAMPLE_SEASON)
+    await _kicks_off(seed.played, -(settings.football_results_lookback_days + 30))
+    await _kicks_off(seed.unplayed, 5)
+    assert await _served(client, seed) == {seed.unplayed.slug}
+    # The calendar moves on to the next season: the one asked for is now an archive.
+    monkeypatch.setattr(football_router, "current_season", lambda: SAMPLE_SEASON + 1)
+    assert await _served(client, seed, season=SAMPLE_SEASON) == seed.slugs
 
 
 @pytest.mark.asyncio

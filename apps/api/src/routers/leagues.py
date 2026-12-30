@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import CurrentUser, generate_join_code
+from src.auth import CurrentUser, generate_join_code, refuse_short_site_admin_pin
 from src.config import settings
 from src.database import get_db
 from src.deps import OddsProviderDep, OptionalOddsProviderDep
@@ -266,7 +266,12 @@ async def require_league_admin(
     player: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> tuple[Profile, League]:
-    """Dependency: resolves league and verifies caller is league admin or site superadmin."""
+    """Dependency: resolves league and verifies caller is league admin or site superadmin.
+
+    A site admin whose PIN is still short is refused first, in every league, including one
+    where they hold a league-admin membership of their own (Batch 303).
+    """
+    refuse_short_site_admin_pin(player)
     league = await _resolve_league(slug, db)
     if _is_superadmin(player):
         return player, league
@@ -1016,16 +1021,12 @@ async def create_league(
 
     log.info("league created", league_id=str(league.id), slug=slug, player_id=str(player.id))
 
-    try:
-        await _populate_rounds(request, db, provider, league)
-    except Exception:
-        # The league exists and the response is owed. Discovery will populate it at 06:00,
-        # which is precisely the behaviour every league had before this ran at all.
-        await db.rollback()
-        log.exception("new league round population failed", league_id=str(league.id))
-
-    return LeagueResponse(
-        id=str(league.id),
+    # Batch 302 (CR285-01): the answer is built before round population, not after. Its
+    # failure rolls back, and a rollback expires every object in the session, so reading
+    # the committed league afterwards raised and turned a created league into a 500.
+    league_id = str(league.id)
+    response = LeagueResponse(
+        id=league_id,
         slug=league.slug,
         name=league.name,
         description=league.description,
@@ -1040,6 +1041,16 @@ async def create_league(
         created_at=league.created_at,
         join_code=league.join_code,
     )
+
+    try:
+        await _populate_rounds(request, db, provider, league)
+    except Exception:
+        # The league exists and the response is owed. Discovery will populate it at 06:00,
+        # which is precisely the behaviour every league had before this ran at all.
+        await db.rollback()
+        log.exception("new league round population failed", league_id=league_id)
+
+    return response
 
 
 # ---------------------------------------------------------------------------

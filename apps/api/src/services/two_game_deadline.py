@@ -503,6 +503,8 @@ class DeadlineWorker:
                 (row for row in results if row.provider_event_id == record["event_id"]), None
             )
             if settlement is None or not settlement.settled:
+                if settlement is not None and settlement.held:
+                    await self._tell_held(fixture_id)
                 await self._reschedule(fixture_id, self.now() + LATE_RESULT_EVERY, read=True)
                 continue
             if settlement.void:
@@ -510,6 +512,16 @@ class DeadlineWorker:
                 continue
             corrected += await self._correct(fixture_id, settlement)
         return corrected
+
+    async def _tell_held(self, fixture_id: uuid.UUID) -> None:
+        """Batch 295: a match played in time, but with no score after 90 minutes to correct
+        its legs on. They stay void until an admin enters that score; the admins hear once."""
+        from src.services.result_holds import tell_admins_held
+
+        async with self.sessions() as db, db.begin():
+            fixture = await db.get(Fixture, fixture_id)
+            if fixture is not None:
+                await tell_admins_held(db, fixture, self.now())
 
     async def _reschedule(self, fixture_id: uuid.UUID, at: datetime, *, read: bool) -> None:
         async with self.sessions() as db, db.begin():

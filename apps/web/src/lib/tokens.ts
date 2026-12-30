@@ -16,6 +16,11 @@ export interface StoredPlayer {
   /** Absent on sessions stored before Batch 9 — callers default to decimal. */
   oddsFormat?: OddsFormat;
   avatarUrl?: string | null;
+  /**
+   * The API's word that this is the site admin's account and its PIN is still short (Batch
+   * 303). Absent on a session stored before that, and for as long as the API does not say.
+   */
+  mustChooseLongerPin?: boolean;
 }
 
 export function storeTokens(access: string, refresh: string, player: StoredPlayer): void {

@@ -15,8 +15,9 @@ plays, but nothing in the schema or the API assumes it. Treat any single-league
 or single-window assumption in code you touch as a bug.
 
 Stack: FastAPI + PostgreSQL, React 18 + TypeScript + Vite, and a provider-neutral
-odds port (`odds-api.io` priced by Bet365 in production; a Betfair Exchange
-fallback; canned data for tests). Authentication is display name + four-digit PIN.
+odds port (a live provider, a Betfair Exchange fallback, and canned data for tests).
+Which provider and bookmaker price production, and their request quota, are named in
+one place only: `STATUS.md`'s Live table. Authentication is display name + four-digit PIN.
 
 ## Source of record
 
@@ -38,6 +39,8 @@ file:
 - `/strike-batch <id>` → `docs/agent-commands/strike-batch.md`
 - `/launch-start <L0-L5>` → `docs/agent-commands/launch-start.md`
 - `/launch-verify <L0-L5>` → `docs/agent-commands/launch-verify.md`
+- `/review-wave` → `docs/agent-commands/review-wave.md` (a full review or a monthly delta;
+  reports live in `docs/review/`)
 - `/launch-closeout <L0-L5>` → `docs/agent-commands/launch-closeout.md`
 - `/ship-staging [message]` → `docs/agent-commands/ship-staging.md`
 - `/ship-prod` → `docs/agent-commands/ship-prod.md`
@@ -115,41 +118,31 @@ scripts/ci-local.sh              # everything CI runs; SKIP_PROD_BUNDLE=1 to dro
 **Use this before close-out, not the piecemeal commands below.** It builds its own venv
 from `apps/api/requirements-dev.txt`, so the versions match the pins rather than whatever
 is on `PATH`; it starts a clean `pgserver` and runs `alembic upgrade head` before pytest,
-so the **550 Postgres-backed tests actually execute** instead of skipping; and it checks
-the deployment config and the frontend as well. Eleven checks, no skips — ten with
-`SKIP_PROD_BUNDLE=1`, which drops the Playwright deep-link smoke against the
-prod bundle.
+so the **Postgres-backed tests actually execute** instead of skipping; and it checks
+the deployment config and the frontend as well. It runs every check with no skips;
+`SKIP_PROD_BUNDLE=1` drops the Playwright deep-link smoke against the prod bundle.
 
-Running pytest without `DATABASE_URL` is **800 passed, 550 skipped** (measured
-2026-09-29, at 1,350 tests; the split moves as tests are added, so rerun rather than trust
-it), and the skipped set is the HTTP pick flow, settlement, the scheduler jobs, slate
-persistence, seeds and every migration test — that is, the core of the game. A green run
-in that mode says very little.
+The exact test counts the gate expects live in `scripts/ci-test-counts.env`, and only
+there: the gate refuses a fall and an unrecorded rise, so that file is always current and
+any number copied elsewhere goes stale.
+
+Running pytest without `DATABASE_URL` skips every Postgres-backed test: the HTTP pick
+flow, settlement, the scheduler jobs, slate persistence, seeds and every migration test —
+that is, the core of the game. A green run in that mode says very little.
 
 ### Running one thing at a time
 
 The commands below are for iterating on a single file. They are not the gate.
 
-Backend:
+Backend: use the venv `scripts/ci-local.sh` builds from the pins (run the gate once to
+create it), with `PYTHONPATH=/Users/craigrobinson/the-coupon/apps/api`:
 
 ```text
-PYTHONPATH=/Users/craigrobinson/the-coupon/apps/api
-/Users/craigrobinson/app-starter/apps/api/.venv/bin/{python,mypy}
+/Users/craigrobinson/.cache/the-coupon/ci-local-venv/bin/{python,mypy,alembic}
 ```
 
-**That borrowed venv cannot collect the suite.** It has no Pillow, which Batch 44 made a
-dependency of `services/avatar_storage.py`, so ten test modules — `test_auth`,
-`test_picks_flow`, `test_health` among them — fail at import with
-`ModuleNotFoundError: No module named 'PIL'`. It is fine for a quick `mypy` and nothing
-else. `scripts/ci-local.sh` builds a complete one; reuse it directly if you want a shell:
-
-```text
-/Users/craigrobinson/.cache/the-coupon/ci-local-venv/bin/{python,ruff,mypy,alembic}
-```
-
-**Ruff is the exception — run the pinned version, not the venv's.** The borrowed
-venv ships a far newer ruff than `apps/api/requirements-dev.txt` pins, and they
-format differently, so the venv's copy can pass locally and still fail CI:
+**Ruff: run the pinned version through `uvx`**, exactly as the gate resolves it, so a
+local pass means a CI pass:
 
 ```text
 RUFF="ruff==$(sed -n 's/^ruff==//p' /Users/craigrobinson/the-coupon/apps/api/requirements-dev.txt)"
@@ -157,13 +150,10 @@ uvx "$RUFF" check /Users/craigrobinson/the-coupon/apps/api
 uvx "$RUFF" format --check /Users/craigrobinson/the-coupon/apps/api
 ```
 
-`mypy` also diverges from its pin (venv 2.x versus a 1.11 pin) but currently
-agrees; see `docs/agent-commands/batch-verify.md` for why that one is left alone.
-
 Frontend:
 
 ```text
-PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
+PATH="$HOME/.nvm/versions/node/v24.24.0/bin:$PATH"
 pnpm --dir /Users/craigrobinson/the-coupon/apps/web <command>
 ```
 
@@ -179,7 +169,8 @@ from a clean schema because the HTTP pick-flow test commits.
 - Tests ship with every batch.
 - Never log into the owner's live Betfair account. Automated verification uses
   `ODDS_PROVIDER=fake`; the owner performs the live slate and pricing checks.
-- `fetch_odds` runs in the request path and `odds-api.io` allows 100 requests/hour
-  and 500/day, so the provider handed to a request must be the cached one.
+- `fetch_odds` runs in the request path and the live provider's quota is small and shared
+  with the scheduler (`STATUS.md`'s Live table), so the provider handed to a request must
+  be the cached one.
 - When investigating more than three files to learn where behavior is wired,
   use an Explore subagent.

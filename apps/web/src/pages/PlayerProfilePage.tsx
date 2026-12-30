@@ -189,7 +189,7 @@ function HistoryRow({
         </p>
         {pick.destination && (
           <Link to={pick.destination} className="inline-flex min-h-11 items-center text-sm underline">
-            {pick.game_kind === 'fantasy' ? `Fantasy slot ${pick.slot}` : 'Legacy round'} · {formatCalendarDate(pick.starts_on, 'd MMM yyyy')}
+            {pick.game_kind === 'fantasy' ? `Fantasy slot ${pick.slot}` : 'Round'} · {formatCalendarDate(pick.starts_on, 'd MMM yyyy')}
           </Link>
         )}
       </div>

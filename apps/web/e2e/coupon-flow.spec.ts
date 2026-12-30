@@ -604,7 +604,7 @@ test('members claim unique picks, then lock and settle the combined coupon', asy
     expect(couponBox).not.toBeNull();
     expect(slateBox!.y, 'the slate is visually before the coupon on a phone').toBeLessThan(couponBox!.y);
     expect(
-      await slate.evaluate((node, couponNode) => Boolean(node.compareDocumentPosition(couponNode) & Node.DOCUMENT_POSITION_FOLLOWING), await coupon.elementHandle()),
+      await slate.evaluate((node, couponNode) => Boolean(node.compareDocumentPosition(couponNode) & Node.DOCUMENT_POSITION_FOLLOWING), (await coupon.elementHandle())!),
       'the slate is before the coupon in the DOM',
     ).toBe(true);
 

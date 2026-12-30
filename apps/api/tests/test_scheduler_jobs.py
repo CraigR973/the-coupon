@@ -81,7 +81,13 @@ from src.services.gameweek import (
     uk_today,
     window_for,
 )
-from src.services.odds_provider import SATURDAY_THREE_PM, EventSettlement, Slate, SlateFixture
+from src.services.odds_provider import (
+    HELD_EXTRA_TIME,
+    SATURDAY_THREE_PM,
+    EventSettlement,
+    Slate,
+    SlateFixture,
+)
 from src.services.scoring import (
     settle_gameweek_via_provider,
     settle_gameweeks_via_provider,
@@ -1649,6 +1655,57 @@ async def test_settle_skips_the_provider_when_no_round_has_a_pending_pick(
     fake = _RecordingFake.with_sample_data()
     assert await settle_gameweeks_via_provider(session, fake, [gameweek]) == {}
     assert fake.settle_calls == []
+
+
+class _HeldFake(FakeBetfair):
+    """A provider that reports every fixture asked about as finished after extra time with
+    no score after 90 minutes, which settles nothing (Batch 295)."""
+
+    async def settle(self, event_ids: Sequence[str]) -> list[EventSettlement]:
+        return [
+            EventSettlement(
+                provider_event_id=eid, status="settled", settled=False, held=HELD_EXTRA_TIME
+            )
+            for eid in event_ids
+        ]
+
+
+async def test_a_tie_held_for_its_90_minute_score_keeps_the_pick_pending_and_tells_admins_once(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Batch 295, with two games off: the round settles nothing on the held tie, and every
+    site admin is pushed once to enter its score after 90 minutes."""
+    players, league = await _seed_league(session, ["alice", "bob"])
+    players["bob"].role = UserRole.admin
+    gameweek, epl, _sl2 = await _open_gameweek(session, league, SAMPLE_SATURDAY)
+    session.add(_pick(league, gameweek, epl, players["alice"], PickOutcome.HOME, "Arsenal", "1.90"))
+    await session.flush()
+    await lock_due_gameweeks(session, gameweek.locks_at_utc + timedelta(minutes=1))
+    sent: list[tuple[Any, ...]] = []
+
+    async def _capture(
+        db: AsyncSession, user_id: uuid.UUID, title: str, body: str, **kwargs: Any
+    ) -> int:
+        sent.append((user_id, title, body, kwargs["data"]))
+        return 1
+
+    monkeypatch.setattr("src.services.result_holds.send_notification", _capture)
+
+    resolved = await settle_gameweeks_via_provider(session, _HeldFake(), [gameweek])
+
+    assert resolved == {gameweek.id: 0}
+    pick = (await session.execute(select(Pick).where(Pick.gameweek_id == gameweek.id))).scalar_one()
+    assert pick.status is PickStatus.pending and pick.points_awarded is None
+    assert gameweek.status is not GameweekStatus.settled
+    told = [entry for entry in sent if entry[0] == players["bob"].id]
+    assert [(title, data) for _, title, _, data in told] == [
+        ("A cup tie needs its 90-minute score", {"type": "result_held", "url": "/admin/results"})
+    ]
+    assert told[0][2].startswith("Arsenal v Chelsea, which kicked off ")
+
+    # The next pass reads the same tie, and the admins are not told again.
+    assert await settle_gameweeks_via_provider(session, _HeldFake(), [gameweek]) == {gameweek.id: 0}
+    assert [entry for entry in sent if entry[0] == players["bob"].id] == told
 
 
 # ── gameweek selection helpers ──────────────────────────────────────────────────

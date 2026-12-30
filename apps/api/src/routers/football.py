@@ -27,7 +27,7 @@ configuration left to protect.
 """
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
@@ -50,6 +50,8 @@ from src.services.football_data import (
     season_or_default,
     team_season_matches,
 )
+from src.services.football_provider import current_season
+from src.services.gameweek import uk_today
 from src.services.season_calendar import season_label
 
 router = APIRouter(prefix="/api/v1/football", tags=["football"])
@@ -71,14 +73,26 @@ async def competition_tables(
     omitted, so an empty list means "no football data yet" rather than an error.
 
     "Every competition" means every one some league's card has covered, which is what the
-    pool holds; it is not every competition in Britain.
+    pool holds; it is not every competition in Britain. For the season the calendar is in it
+    is the ones covered within the sync's lookback (Batch 305), so a competition that has
+    left every card stops being served as current.
 
     Each row carries the matches behind its form line (Batch 53), on the same
     ``football_form_matches`` setting the pick screen uses, and for one more query over
     the whole read — see :func:`~src.services.football_data.league_tables`.
     """
-    competitions = await pooled_competitions(db)
     wanted = season_or_default(season or settings.football_season)
+    # Batch 305 (SX289-05): the season the calendar is in lists only what the sync keeps
+    # fresh, the competitions with a fixture on a card within its lookback. Eight that dropped
+    # off every card in October went on being served with their October tables. Any other
+    # season, a past one asked for by name or one a deployment pins, is an archive and stays
+    # whole.
+    since = (
+        uk_today() - timedelta(days=settings.football_results_lookback_days)
+        if wanted == current_season()
+        else None
+    )
+    competitions = await pooled_competitions(db, since=since)
     return await league_tables(
         db, competitions, wanted, form_matches=settings.football_form_matches
     )

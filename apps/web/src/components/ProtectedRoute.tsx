@@ -2,11 +2,13 @@ import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { detectStandalone } from '../hooks/useInstallPrompt';
+import { useLongPinChoice } from '../hooks/useLongPinChoice';
 import { PIN_NOT_SET } from '../lib/api';
 import { isAddressedGamePath } from '../lib/leagues';
 import { Button } from './ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { PinInput } from './PinInput';
+import { LongerPinGate } from './LongerPinGate';
+import { PinEntry } from './PinEntry';
 
 interface Props {
   requireAdmin?: boolean;
@@ -45,6 +47,12 @@ export function ProtectedRoute({ requireAdmin = false }: Props) {
     return <Navigate to={addressed ? `/login?next=${encodeURIComponent(pathname + search + hash)}` : '/login'} replace />;
   }
 
+  // Batch 303. Only ever true for the site admin's own account, and only until its PIN is
+  // longer. In place of the page rather than a redirect, so the address opened survives it.
+  if (player.mustChooseLongerPin) {
+    return <LongerPinGate />;
+  }
+
   if (requireAdmin && player.role !== 'admin') {
     return <Navigate to="/" replace />;
   }
@@ -69,6 +77,7 @@ function PinUnlockGate() {
   const { isLoading, logout, player, sessionUnlockError, unlockStoredSession } = useAuth();
   const navigate = useNavigate();
   const [pin, setPin] = useState('');
+  const pinChoice = useLongPinChoice();
 
   const handleUnlock = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -119,8 +128,8 @@ function PinUnlockGate() {
           )}
 
           <form className="space-y-4" onSubmit={(event) => void handleUnlock(event)}>
-            <PinInput value={pin} onChange={setPin} autoComplete="current-password" />
-            <Button type="submit" className="w-full" disabled={isLoading || pin.length !== 4}>
+            <PinEntry value={pin} onChange={setPin} choice={pinChoice} />
+            <Button type="submit" className="w-full" disabled={isLoading || pin.length < 4}>
               {isLoading ? 'Checking…' : 'Unlock with PIN'}
             </Button>
           </form>

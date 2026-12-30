@@ -3915,7 +3915,7 @@ Not a `BUILD_PLAN` batch — reported from use, closed on the hotfix path like `
   `_apply_pick_scope_change` refuses the switch with `PICK_SCOPE_CONFLICT` when two members
   already share a pending game, and restamps pending rows — `picks.pick_scope` is what the
   partial unique index reads, so rows left on the old value are exempt from the new rule.
-- **`zoe` cannot switch yet.** Zoe Waddell (HOME) and Craig (DRAW) both hold Everton v
+- **One league cannot switch yet.** A member (HOME) and Craig (DRAW) both hold Everton v
   Crystal Palace on the 2026-08-22 round. That clash has to clear first. The other four
   leagues would take the switch today.
 - **Ship the API before flipping the scope.** Production ran a slate that marked *every*
@@ -11437,3 +11437,473 @@ backend, 1,773 frontend, 1 seeded journey, zero skips, tree `6b739ad4`) · CI: h
 - None in code. Mon 28 Dec 00:00 London is the rule's first live deadline (the 26 Dec week).
 
 **Next:** Batch 295.
+
+## Batch 311 — The pick-correction tests delete what they commit, so `main` is green over Christmas
+**Commits:** `d7213d1` · verified: `scripts/ci-local.sh` PASS on the first run (12 checks, 2,570 backend,
+1,795 frontend, 1 seeded journey, zero skips, tree `d11eb362`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52127785116 PASS for `d7213d10bdae5131a14086b2fc41266f156c0c3a`
+
+### Key facts for future sessions
+- Mechanism: `test_pick_correction` commits, because the API reads through a session of its own, and
+  nothing deleted its rows. One helper settles a round dated 2 days before today, so from 25 to 31 Dec it
+  locked the week that two `test_season_calendar` tests declare 23 and 29 Dec into. Batch 266's sweep ran
+  at 24 Dec, 1 Jan and 6 Jan, and all three miss it: sweep every day of a window, not its edges.
+- The fixed tree was also run at pretend dates, each test file on a database of its own. Backend: 2,569 passed and
+  none failed at 27 Dec 23:10, 28 Dec 00:10 and 12:00, 29, 30 and 31 Dec, 1 and 4 Jan (one test skips that way
+  for want of fixtures; it runs in the gate). Web: 1,795 passed at 28 Dec 00:10, 31 Dec and 1 Jan.
+- `.local/date-sweep/` (not in git) gained `sweep_dates.py`, the whole backend suite at pretend dates in about
+  80 s each, `web_dates.py`, the web suite in about 10 s each, and `leftover_rounds.py`, which lists the settled
+  rounds each file leaves behind. They do not replace the gate: test files never share a database in them.
+- The project moved to an Apple-silicon Mac on 27 Dec. A full gate takes about 9 minutes there.
+- The owner's words on 27 Dec: "Yes, and record 295's approval" (this fix), and for the releases of 295 and
+  296, "I want it as soon as the code is done".
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- Batch 310 (unchecked in BUILD_PLAN): the release docs call tools at paths the new Mac does not have.
+
+**Next:** 295's approval-only commit on `main`, then Batch 310, then 295 and 296, one release at a time.
+
+## Gate maintenance — Batch 295 oracle approval
+**Commit:** `81761c9` · owner-approved 27 Dec 2026 ("Approve both lines (Recommended)", recorded 14:41:13 UTC;
+the go for this commit, "Yes, and record 295's approval (Recommended)", recorded 14:55:56 UTC) · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52131596653 failed as expected at the
+old-trusted-guard comparison (the commit changes `scripts/assert-quality-guardrails.sh`), as the approval
+commits for Batches 272 and 280 did
+
+### Key facts for future sessions
+- Batch 295 may remove only the one oracle line fingerprinted in the guard, and only from
+  `test_a_tie_with_no_90_minute_score_says_so` in `test_odds_api.py`. The same line also stands in
+  `test_without_a_90_minute_score_the_headline_settles_it` and must stay there: the guard matches by file and
+  line, so it cannot tell the two apart. The changed log text beside it is quoted in the row; the guard does
+  not treat it as an oracle.
+- Rehearsed in a throwaway clone first. With the approval on `main`, the guard passes 295's branch
+  ("owner-approved exact oracle replacements applied"). It still refuses any other removed assertion on that
+  branch, and the same line removed on another batch's branch.
+- No application code, API contract, database schema or production data changed.
+
+**Next:** Batch 310, then 295 from this attestation state.
+
+## Batch 310 — The release docs work on the new Mac
+**Commits:** `2fe29a7` · verified: `scripts/ci-local.sh` PASS on the first run (12 checks, 2,570 backend,
+1,795 frontend, 1 seeded journey, zero skips, tree `4ad01c21`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52136596707 PASS for `2fe29a77cd57d29ce4ed54acf26f3697abd8bd85`
+
+### Key facts for future sessions
+- The Railway commands call `/opt/homebrew/bin/railway`; the Vercel commands and staging's Railway plan run
+  on Node 24.24.0. Paths only: no flag, id, step or order changed.
+- Proof, read-only: under each edited command's own PATH, `railway whoami`, `vercel whoami` and both
+  `--version` checks exit 0. No deployment and no variable was touched.
+- `railway ssh` stops at "Host key verification failed" on the new Mac: Railway's host key was never accepted
+  there. The read-only audits run through the session pooler instead, which works.
+- **Close-out safety:** PASS — tooling/docs; pre-push /ship-prod debt present; no application half changed
+
+### Follow-ups
+- Batch 297 (unchecked in BUILD_PLAN) now also names the two files that still carry Node v24.21.0:
+  `AGENTS.md`, which is protected, and `scripts/agent/batch-verify.sh`.
+
+**Next:** Batch 295.
+
+## Batch 295 — Results that disagree, or include extra time, wait for a person
+**Commits:** `9ca0f46` · verified: `scripts/ci-local.sh` PASS (12 checks, 2,584 backend, 1,795 frontend,
+1 seeded journey, zero skips, tree `e8eb5705`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52141507899 PASS for `9ca0f467b66e675317a1d28dca33dfefa64626d1`
+
+### Key facts for future sessions
+- A finished result with extra time (`ot` in its periods) and no 90-minute score is held: every pick stays
+  pending and the site admins get one push per match, from the two-game pass, the legacy settle and the late
+  read after the Monday 00:00 void. A match without extra time still settles on its headline score.
+- `cross_check_results` runs at 09:45 London, not straight after the 06:30 read, because an admin's quiet hours
+  drop a push while its once-only claim is still taken. It reads only the database.
+- The check skips a stored match marked `AET` or `Pen`: its stored goals include extra time.
+- The owner approved both alert texts and the two expected lines on 27 Dec (recorded 14:41:13 UTC).
+- Released the same day, the first release from the new Mac: API by 17:33:54 UTC and payments by 17:35:35 UTC, both
+  on `43ef734`, drift in sync, RLS 42 of 42, 0 public grants; settled picks and final games identical before and after.
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push
+
+### Follow-ups
+- None in code. 295's `/ship-prod` also carries Batch 311's test-only debt.
+
+**Next:** Batch 296.
+
+## Batch 296 — Job records, a scheduler heartbeat, alarms that cannot go missing
+**Commits:** `76b5790`, `04e5f54` · verified: `scripts/ci-local.sh` PASS (12 checks, 2,607 backend,
+1,795 frontend, 1 seeded journey, zero skips, tree `b8638d37`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52146132850 PASS for `04e5f547a436f9e1d642f4ace95b11e54cf70b1a`
+
+### Key facts for future sessions
+- `job_records.register(scheduler.get_jobs())` must stay the last line of `create_scheduler`: a job added after
+  it runs unrecorded and unwatched. A job's returned success flag decides `ok` or `failed`, so a job must return one.
+- The watch runs inside the ten-minute warmup, not as a job of its own. `/api/v1/health/scheduler` answers 503
+  when nothing has started for 20 minutes or any job, the weekly backup included, is overdue.
+- Migration `034` is additive: `job_runs`, and an inbox row may name no league. The API image cannot roll back
+  past it; `docs/runbooks/migration-034-recovery.md` is a forward fix.
+- The owner approved the three alarm texts and the inbox change on 27 Dec (recorded 14:41:13 UTC).
+- Released the same day: API by 18:13:55 UTC, which applied `034`, and payments by 18:15:42 UTC, both on `a8ac340`;
+  drift in sync, RLS 43 of 43, 0 public grants, settled picks and final games identical before and after; the
+  first jobs recorded `ok` and the scheduler route answered 200.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Follow-ups
+- Owner: point an uptime monitor at `/api/v1/health/scheduler`; until then nothing outside the app watches it.
+- The deploy-drift workflow first runs by itself on Mon 28 Dec at 07:30 UTC; only that run proves it on GitHub.
+
+**Next:** Batch 297, which waits for the owner's answers.
+
+## Batch 302 — Errors that say "failed" after the work saved
+**Commits:** `77ddbaf`, `5e53d28` · verified: `scripts/ci-local.sh` PASS on the first run after the rebase
+(12 checks, 2,610 backend, 1,795 frontend, 1 seeded journey, zero skips, tree `0d4d2e90`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52194426060 PASS for `5e53d28ad1475b66fdd0d07d52dd683fcd4c2fb0`
+
+### Key facts for future sessions
+- Mechanism: the step after the save (round population, the joined-league notice, the round-completion record)
+  rolls back when it fails, and a rollback expires every object in the session. Reading the saved row after that
+  raised `MissingGreenlet`, so saved work answered 500. The ids and the answer are now read before that step.
+- An ordinary failure test misses it: a step that fails before it writes leaves the rollback nothing to undo.
+  The three tests patch each step to write first and then fail; each fails on the code before the fix.
+- Only the three sites in the row changed. Batch 297 (open) adds the general rule to `AGENTS.md`.
+- The owner's go for 302, 304 and 305, "yes lets do them" (27 Dec, 23:41:50 UTC), replaces "after Sat 9 Jan":
+  close out overnight, then one `/ship-prod` on Mon 28 Dec after 10:00 UK.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push; shipment
+  scheduled by the owner at 2026-12-27T23:41:50Z
+
+### Follow-ups
+- None.
+
+**Next:** Batch 304.
+
+## Batch 304 — Corrections stop reporting a reserve change that never happens
+**Commits:** `ff7a6e1` · verified: `scripts/ci-local.sh` PASS on the first run after the rebase
+(12 checks, 2,614 backend, 1,795 frontend, 1 seeded journey, zero skips, tree `744c58a8`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52197836613 PASS for `ff7a6e1307361fb180f036dc72b43b42aeb583a3`
+
+### Key facts for future sessions
+- A Fantasy reserve scores only while it covers a void starter; otherwise it holds 0, even when it won. A
+  correction weighed it by its own result, so an unused winner read as "0 → 22" each time its match was corrected:
+  listed in the admin's answer, audited, then put back to 0 when the week was added up again.
+- A correction now weighs a reserve by the points it holds (`_reserve_points`, using the reserve rule's own
+  `cover`). One left alone is neither listed nor audited, and a repeat publishes no new version of the week.
+- A reserve whose own result moves is still listed, with 0 to 0, and one in use still answers to its own result.
+- No reserve is in play yet: the first reserve week is Sat 9 Jan.
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push; shipment
+  scheduled by the owner at 2026-12-27T23:41:50Z
+
+### Follow-ups
+- Open line under 304 in BUILD_PLAN: a correction that voids a starter does not report the reserve it brings in.
+
+**Next:** Batch 305.
+
+## Batch 305 — Stop serving eight stale competitions as current
+**Commits:** `48087db`, `07a415b` · verified: `scripts/ci-local.sh` PASS on the first run after the rebase
+(12 checks, 2,616 backend, 1,795 frontend, 1 seeded journey, zero skips, tree `e7bc9cf7`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52201748279 PASS for `07a415bc79896ce016e30ed2e40d3e7b4662af0f`
+
+### Key facts for future sessions
+- `GET /api/v1/football/tables` bounds the season the calendar is in to the competitions with a fixture on a card
+  within `football_results_lookback_days` (30) or still to come: the nightly sync's own window, so nothing it no
+  longer refreshes is served as current.
+- Any other season, pinned by a deployment or asked for by name, is an archive and stays whole. The end-to-end
+  server pins the 2025 sample season; bounding that one emptied the coupon journey's tables on 25 Dec.
+- Results, the weekly read, club pages and the league picker still use the whole pool.
+- Off-season: a league drops off 30 days after its last match on a card, so the list empties during June. From
+  1 July it is empty with or without this change, because `current_season()` moves on that day and the new season
+  has no tables until its first results. The owner accepted the gap for now (27 Dec).
+- **Close-out safety:** PASS — API-only; pre-push /ship-prod debt present; /ship-prod owed after push; shipment
+  scheduled by the owner at 2026-12-27T23:41:50Z
+
+### Follow-ups
+- Open line under 305 in BUILD_PLAN: before June, decide whether the off-season shows the final tables with
+  their date.
+
+### Release of 302, 304 and 305 (28 Dec)
+- One `/ship-prod` on `3bbc4b2`: API by 10:14:18 UTC, payments by 10:15:54 UTC; no migration. Drift in sync, RLS
+  43 of 43, 0 public grants, settled picks and final games identical before and after.
+- Monday's first jobs on `a8ac340` were read first, all `ok`: settlement through midnight, 12 weekly dues
+  written at 00:00, the 04:00 backup (2,398,731 bytes) and the 09:45 results check. No site-wide alarm.
+- Rollback, still at `034`: api `3ff4936a`, payments `827c36ce`, both `a8ac340`.
+- The weekly drift workflow had not run by itself on GitHub by the release, though it was due at 07:30 UTC.
+
+**Next:** Batch 297, which waits for the owner's answers.
+
+## Gate maintenance — Batch 297 protected-file and oracle approval
+**Commit:** `4fe4957` · owner-approved 28 Dec 2026 (message received 11:05:34 UTC: "I approve its changes to five
+protected files" and "I approve removing the seven test lines listed under Batch 297 in QUESTIONS.md, exactly as
+listed") · CI: https://github.com/CraigR973/the-coupon/actions/runs/52282340006 failed as expected at the
+old-trusted-guard comparison (the commit changes `scripts/assert-quality-guardrails.sh`), as 295's approval did
+
+### Key facts for future sessions
+- Batch 297 may change only the five protected files quoted in its row, and remove only the seven test lines
+  fingerprinted in the guard: two in `test_dependency_floors.py`, five in `test_osv_critical_gate.py`.
+- Rehearsed in a throwaway clone first. With the approval on `main`, the guard passes 297's rebased branch. It
+  still refuses one more removed assertion there, and the same changes under another batch's number.
+- This is the last approval that edits the guard. 297 moves the approvals to `scripts/gate-approvals.txt`, read
+  from `main`. A later approval commit changes only that file and the row, stays green, and must carry no
+  `Coupon-Batch:` trailer: CI replays a trailered push as that batch's branch, which may not edit the file.
+- Row 297 now says cryptography moves to 50.0.2 everywhere, and that the batch has its own `/ship-prod`.
+
+**Next:** Batch 297, rebased on this commit.
+
+## Batch 297 — The gate and the instructions stay true
+**Commits:** `f8e7bec`, `d91b54d`, `4449733`, `da1cf0a`, `ee32322` · verified: `scripts/ci-local.sh` PASS on the first
+run after the rebase (13 checks, 2,628 backend, 1,795 frontend, 1 seeded journey, zero skips, tree `4b6899ce`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52288813439 PASS for `ee32322e43960719c24f1495936c65902919e8c2`
+
+### Key facts for future sessions
+- **Owner approvals now live in `scripts/gate-approvals.txt`, read from `main`.** An approval commit changes only
+  that file and the row, and carries no `Coupon-Batch:` trailer. All 254 entries of the old tables were carried
+  over and compared as sets. Its green run is proved in a throwaway repo; the next approval proves it on GitHub.
+- **cryptography is one unmarked pin, 50.0.2, on every platform.** It seals the Monzo tokens (Fernet,
+  `payments_service/crypto.py`): a made-up token sealed under 48.0.1 opens under 50.0.2 and the reverse. macOS
+  wheels are arm64 only since 49.0.0. Regenerate `requirements.txt` with Python 3.13 or later, or its "via"
+  comments move too.
+- **`scripts/verify-two-game-web.py` did not pass as committed.** It stops at story 1 on this branch and on `main`
+  without it: axe starts straight after a page change, inside the 220 ms page fade, and reports
+  `color-contrast`. Without stop-at-first-failure each is 35 of 38 (the six-slot Fantasy story on desktop and
+  phone, and the Monzo-link story at one width); with a wait for animations before each scan, 38 of 38 on both.
+  The built CSS is identical. The owner approved the push on 28 Dec knowing that.
+- The gate gained a private-names step: it reads a gitignored list on the owner's Mac, prints paths only, and
+  says it skipped where there is no list, as on GitHub.
+- **Close-out safety:** PASS — API+web; shipment scheduled by owner at 2026-12-28T11:05:34Z; pre-push deployed-API drift in sync; /ship-prod owed immediately after push
+
+### Follow-ups
+- Batch 313 (its row is written separately): the scan's timing. A wait for every animation would also hide a
+  colour that fails contrast only mid-fade, the fault Batch 248 fixed. Waiting for the page
+  fade alone also gave 38 of 38 on this branch, and keeps that check.
+
+### Release of 297 (28 Dec)
+- One `/ship-prod` on `02bea40`: API by 15:30:26 UTC, payments by 15:31:58 UTC; no migration. Drift in sync, RLS 43
+  of 43, 0 public grants, settled picks and final games identical before and after, no failed job.
+- Both images were built with cryptography 50.0.2. The Monzo link stayed connected, with the first read after the
+  release at 15:36:54 UTC; the token's next refresh is due 29 Dec at 07:16 UTC, the first one under the new library.
+- Rollback, still at `034`: api `4cd2cab4`, payments `512dff1b`, both `3bbc4b2`.
+
+**Next:** Batch 313, then 312 with its own `/ship-prod`, then 299 and 298.
+
+## Batch 313 — The two-game browser stories scan a page that has finished fading in
+**Commits:** `f5e654b` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,628 backend, 1,795
+frontend, 1 seeded journey, zero skips, tree `9f78eaa`); `scripts/verify-two-game-web.py` PASS38 three runs in a
+row · CI: https://github.com/CraigR973/the-coupon/actions/runs/52334737099 PASS for `f5e654bf74db7f0c7560ce159cc87635357ce5d1`
+
+### Key facts for future sessions
+- All 7 axe scans in the two specs call `waitForPageFade` (`apps/web/e2e/wait-for-page-fade.ts`) before any theme
+  flip. It waits for the page wrapper to be there with no `page-enter` animation left, and for nothing else.
+- Proved in a throwaway clone, each failing on `color-contrast`: the wait removed; a planted low-contrast line on
+  a settled page; a planted chip part-way through an 8 s fade, on the Fantasy scan (also with the wait moved
+  after the flip) and on the Group story's light-theme scan, where Batch 248's fault showed.
+- To plant a slow fade, give the transition a negative delay (`8s linear -4s`). Without it the colours are still
+  near their starting values when axe reads them, and the scan passes.
+- Three scans (the two late-result loops and the Fantasy `axeClean` helper) still call `finish()` on every
+  animation, so they cannot see a chip mid-fade. Unchanged, as the batch asked.
+- **Close-out safety:** PASS — tooling/docs; pre-push deployed-API drift in sync; no application half changed
+
+### Follow-ups
+- None.
+
+**Next:** Batch 312 with its own `/ship-prod`, then 299 and 298.
+
+## Batch 312 — A correction also reports the reserve it brings in
+**Commits:** `3d2424a` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,795
+frontend, 1 seeded journey, zero skips, tree `67183e5b`) · CI: https://github.com/CraigR973/the-coupon/actions/runs/52379589987 PASS for `3d2424acca4159c34cced716f0c0a559051a4f39`
+
+### Key facts for future sessions
+- `correct_shared_fixture` reads each affected Fantasy week's reserves before and after `recompute_game`, and lists
+  a reserve when whether it counts changed. A losing reserve that comes in is listed at 0 to 0. One that only
+  covers a different void starter, or is still pending, is not. The scoring rule is untouched.
+- Main's version and this one ran the same 288 corrections (24 seeded weeks, 3 members): every pick, weekly and
+  season total, week version, event, notice and audit count matched, and the branch listed 39 more reserve lines.
+- Two runs of the same code can differ before any correction: settlement goes in random id order, so the starting
+  week version and the stored result of a reserve that is not needed vary. Compare from the starting version, and
+  treat that result as `signed_view` does.
+- No reserve is in play yet: the first reserve week is Sat 9 Jan.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push; shipment
+  scheduled by the owner at 2026-12-28T11:05:34Z
+
+### Follow-ups
+- Open line under 312 in BUILD_PLAN: Admin → Results says "Nothing changed" after a two-game correction, and the audit log page prints its picks as "[object Object]"; both came before 312.
+
+### Release of 312 (28 Dec)
+- One `/ship-prod` on `169cc9f`: API by 21:05:38 UTC, payments by 21:07:09 UTC; no migration. Drift in sync, RLS 43 of 43, 0
+  public grants, settled picks and final games identical before and after, no failed job. First Monzo read after it
+  at 21:11:59 UTC.
+- Rollback, still at `034`: api `c344971c`, payments `a15b2148`, both `02bea40`.
+
+**Next:** Batch 299, then 298, both web-only.
+
+## Batch 299 — Home and the week bar agree on what is due
+**Commits:** `22c1a6c` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,801
+frontend, 1 seeded journey, zero skips, tree `b655c42d`); two-game browser stories 38 of 38 · CI: https://github.com/CraigR973/the-coupon/actions/runs/52391044845 PASS for `22c1a6c4f07238254a28c2ea7e2d563424c0fd5d`
+
+### Key facts for future sessions
+- `/api/v1/me/games` lists next week's Fantasy on a Saturday afternoon but not next week's Group, so that week's
+  bar borrows this week's Group. A card with `purpose` "upcoming" already read "Opens …" before 299; its new
+  rule covers only a listed card that is current but not open, which the vitest builds by hand.
+- With a Group pick due, the Home card's own redraw timer follows the Group lock, not an earlier Fantasy lock.
+  `useHomeGames` refetches at every lock, so the card still moves on; a phone offline at 12:00 would not.
+- A week with the Group pick in and six Fantasy picks reads "Results so far · 0 pts" before kick-off once
+  nothing is left to open: the fall-through the owner accepted (28 Dec, 11:05:34 UTC).
+- Scratch-database pictures that need a Sat 03:00 opening: the seed opens its Group on the Monday, and a trigger
+  holds announced schedules, so set `session_replication_role = replica` on that throwaway database only.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Open line under 299 in BUILD_PLAN: next week's Group screen still reads "Pick needed" in the week bar.
+
+**Next:** Batch 298, web-only.
+
+## Batch 298 — Copy: About, the Group screen, money words, saved-pick notices
+**Commits:** `606bf53` · verified: `scripts/ci-local.sh` PASS (13 checks, 2,638 backend, 1,816 frontend, 1 seeded
+journey, zero skips, tree `db6a9146`); two-game browser stories 38 of 38, three runs in a row · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52409871548 PASS for `606bf533b4f828e753d35d3593d4f1fc691173c1`
+
+### Key facts for future sessions
+- On the Fantasy screen the page reads only the choices short of confirmed (`useStandingIntents`) and each notice
+  reads its own slot (`useGameIntent`). Calling `useGameIntents` there again would redraw every fixture and tile
+  when a notice leaves; a render-count test in `FantasyPickSlip.test.tsx` holds the fixtures. The Group screen
+  still reads the whole list, so it redraws when its own notice leaves.
+- The 25 Dec contrast failure in the six-slot story did not come back on the rebased branch, even before the
+  redraw fix (38 of 38 on `main` with Batch 313's fade wait).
+- The Fantasy story changed on 17 lines (2 dp price names, "Round" for "Legacy round"), 2 of them `expect` lines
+  the guard does not read and the approved 12 do not list. It holds the same 149 `expect` calls.
+- One browser run failed because the Mac hibernated on a flat battery in the middle of it; `caffeinate` cannot
+  stop that, so check `pmset -g batt` first. In a browser script, waiting for the text "Saved" also matches
+  "Checking this exact saved choice…"; wait for the whole message.
+- The iPhone hint did not ship. It is `.local/batch-298/iphone-hint.patch` and raises the web count by 3.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Open lines under 298 in BUILD_PLAN: the iPhone hint; three places that still say "legacy"; the "Swap a pick"
+  sheet's 4 dp price.
+
+**Next:** the owner's decisions on Batches 300, 306, 307, 303, 308, 309, 301 and 211.
+
+## Batch 314 — Home and the week bar before the lock
+**Commits:** `f6879a1` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,831
+frontend, 1 seeded journey, zero skips, tree `cec2f23e`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52429537439 PASS for `f6879a143ee4297469a19469472bbaf93913960c`
+
+### Key facts for future sessions
+- Home's new sentence needs an open game, every open game finished and no game on the card locked (the API's
+  `locked` or this device's clock). It sits before the next-opening countdown, so it also covers six Fantasy
+  picks in before the Group opens.
+- The week bar's rule is in `GameHeader`, not `switchTarget`, which still moves a past week on to a later one.
+  "Past" is the bar's own "Results" label.
+- Ten of the 15 new tests hold states that did not change, so they pass without the fix; each was shown to fail
+  against a deliberately wrong version of it.
+- On Saturday after noon the card's chip still reads "Fantasy open", from next week's Fantasy, above this
+  week's "Results so far". That is Batch 299's chip, unchanged here.
+- Scratch-database pictures with a Sat 03:00 Group opening need no trigger bypass: a throwaway server module
+  can wrap the seed's `TwoGame` and set `opens_at` as each game is created.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- None.
+
+**Next:** Batch 315, web-only.
+
+## Batch 315 — What a result correction says
+**Commits:** `a3214f0` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,845
+frontend, 1 seeded journey, zero skips, tree `35360634`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52465082264 PASS for `a3214f0e70474bc6d6413c1205869a80351bb919`
+
+### Key facts for future sessions
+- A two-game correction's answer is told apart by `group_changed` or `fantasy_changed` being there, even
+  empty. Without them Admin → Results keeps its two earlier messages.
+- The league log tells a correction by `changes.action` (`fixture_corrected` or `pick_corrected`), because its
+  `action_type` is `league_updated`, the same as a settings change. Every other entry still prints key by key.
+- The API's league log does not return `pick_corrected` rows today, so that line is covered by tests only.
+- Screenshots of a site-admin screen on the two-game stack need no new harness route in the repo: a throwaway
+  server module outside `apps/web` can import `tests.two_game_e2e_server` and promote a seeded member.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Three open lines under 315 in BUILD_PLAN: "[object Object]" on settings entries; the Results sentence about
+  who is told; single-pick corrections missing from the league log.
+
+**Next:** the owner's decisions on Batches 300, 306, 307, 303, 308, 309, 301 and 211.
+
+## Batch 316 — Five wrong lines
+**Commits:** `01efc7c` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,883
+frontend, 1 seeded journey, zero skips, tree `81dd9aaf`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52528739851 PASS for `01efc7c87112f958aca86d3669dd4c01c7f8259d`
+
+### Key facts for future sessions
+- Home's two-game chip is read from the games on the card (`homeWeek`), or the old round while one is in
+  play; the hero and the week bar still read every week.
+- `useRedrawAt` (in `hooks/useExpiry.ts`) re-arms after each instant; `useExpiry` does not re-arm after a
+  hop of a day.
+- The Activity screen reads settings from a table of field names and the Settings screen's own lists. A new
+  setting needs a row there, or it reads "{Field} changed".
+- A screenshot script for the two-game stack must warm prices (`/__two_game_e2e/quotes`) before Fantasy
+  picks, and bill to today's date before resuming a suspension (the admin routes read the real clock).
+- The iPhone hint did not ship: the owner has not checked the phone.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Open lines in BUILD_PLAN: the API's "legacy" words (306's release, and the payment notification), the
+  one-day timer, Home between the two Saturday locks, and the unavailable screen's spacing.
+
+**Next:** Batch 317.
+
+## Batch 317 — Three gaps in the gate
+**Commits:** `c0bf988` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,883
+frontend, 1 seeded journey, zero skips, tree `9bf924de`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52537059579 PASS for `c0bf98899fb191791034efc48a0e30000d1b624e`
+
+### Key facts for future sessions
+- **Changing or removing a story's check now needs the owner's approval by exact line, on `main`, before the
+  gate.** That includes re-indenting or moving it. One approval covers every identical copy in the file.
+- The guard reads one line at a time: helper checks (`await expectNoAxeViolations(…)`), later lines of a long
+  check, `await waitFor(() => expect(…))` and a deleted or renamed story file still pass, so count those by hand.
+- `pnpm --dir apps/web typecheck` also reads `e2e` with Node's types passed on the command line, because
+  `e2e/tsconfig.json` is protected and names only Playwright's.
+- The guard is run from trusted `main`, so a change to it first judges the batch after.
+- Proofs: `.local/batch-317/prove.sh` and its log (29 results, 0 unexpected, plus the planted type and lint
+  faults in `planted.log`).
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- Three open lines under 317 in BUILD_PLAN: renamed or deleted files; checks the one-line reading misses; one
+  approval covering identical copies.
+
+**Next:** the owner's list from Mon 18 Jan: 303, 300, 307, 306, 308 and 309.
+
+## Batch 320 — The installed iPhone app's notification hint
+**Commits:** `c689c0b` · verified: `scripts/ci-local.sh` PASS on the first run (13 checks, 2,638 backend, 1,890
+frontend, 1 seeded journey, zero skips, tree `aefdb1ea`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52575484777 PASS for `c689c0b6288d2040c29b576b8ebdb718a5f1eccf`
+
+### Key facts for future sessions
+- The iPhone lists the app as "Coupon", from the manifest's short name, not the page title's "The Coupon"
+  (checked on the owner's iPhone, 29 Dec). `lib/notificationHint.ts` names it: change both together.
+- On a real phone an uninstalled visitor sees the install screen over Settings, so the iPhone-tab hint is
+  only reachable in a test or with that screen removed.
+- A web test that renders Settings signed in must seed `coupon_access` and answer the config and
+  preferences reads, or jsdom prints navigation errors from the session expiring.
+- `viewport.test.ts` reads files from the working folder: run it with `pnpm --dir apps/web test`, not with
+  `--root` from the repository root.
+- **Close-out safety:** PASS — web-only; pre-push deployed-API drift in sync; no API shipment added
+
+### Follow-ups
+- One open line under 320 in BUILD_PLAN: an iPad's installed app may read the browser's line.
+
+**Next:** the owner's list from Mon 18 Jan: 303, 300, 307, 306, 308 and 309.
+
+## Batch 303 — A stronger sign-in for the site admin only
+**Commits:** `63fb0fc` · verified: `scripts/ci-local.sh` PASS on the final tree (13 checks, 2,724 backend, 1,968
+frontend, 1 seeded journey, zero skips, tree `a725ba9d`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52730307457 PASS for `63fb0fcf5adba2851b57193ce179f4ccca704991`
+
+### Key facts for future sessions
+- The stored hash says whether the PIN met the longer rule (`src.auth.must_choose_longer_pin`), so there is no
+  column. Never change the hashing cost or prefix for one account without reading that comment.
+- A test site admin must take its hash from `apps/api/tests/site_admin_pin.py`, or every admin route answers 403.
+- `test_site_admin_pin.py` walks the route table: a new writing route must be guarded or added to its open list.
+- The sign-in link sits below the Sign in button because the seeded journey goes from the last digit to the
+  button in one Tab. On the unlock and delete screens it sits under the boxes.
+- `scripts/recover-site-admin-pin.sh` is run by the owner only. Its Railway and pooler half has never been run.
+- **Close-out safety:** PASS — API+web; shipment scheduled by owner at 2026-12-30T10:23:07Z; pre-push
+  deployed-API drift in sync; /ship-prod owed immediately after push
+
+### Follow-ups
+- One open line under 303 in BUILD_PLAN: `AGENTS.md` still says every PIN has four digits.
+
+### Release of 303 (30 Dec)
+- One `/ship-prod` on `63fb0fc`, after its GitHub run was green: API by 10:42:20 UTC, payments by 10:43:40 UTC; no
+  migration. Drift in sync, RLS 43 of 43, 0 public grants, settled picks and final games identical before and
+  after, no failed job. First Monzo read after it at 10:48:29 UTC.
+- Rollback, still at `034`: api `ea6120ec`, payments `b00ad9a5`, both `169cc9f`. Read
+  `docs/runbooks/site-admin-pin.md` first.
+
+**Next:** the owner's list from Mon 18 Jan: 300, 307, 306, 308 and 309.

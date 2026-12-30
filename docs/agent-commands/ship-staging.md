@@ -77,16 +77,16 @@ review its redacted output, and require that it changes only the existing `api`
 service without deleting a resource or variable. Never pass `--show-values`,
 `--decrypt-variables`, or `--confirm-destructive`. Railway's TypeScript
 evaluator requires Node 22 or newer, independently of the web app's Node 24
-toolchain; require `nvm` to have a Node 22 release installed:
+toolchain; require `nvm` to have a Node 24 release installed:
 
 ```bash
 . /Users/craigrobinson/.nvm/nvm.sh --no-use
-nvm use 22 --silent
+nvm use 24 --silent
 RAILWAY_IAC_PLAN="$(mktemp /tmp/the-coupon-staging-iac.XXXXXX.json)"
 RAILWAY_PROJECT_ID=cc2fc994-87c3-4e2e-8d9b-5bcafa496350 \
 RAILWAY_ENVIRONMENT_ID=333ffc77-ad0d-43af-8436-4865fb9c2946 \
 RAILWAY_SERVICE_ID=535e77d7-f8a2-4fd4-85a3-e8cb0ada7fd8 \
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+/opt/homebrew/bin/railway \
   config plan --file /Users/craigrobinson/the-coupon/.railway/railway.ts \
   --out "$RAILWAY_IAC_PLAN"
 ```
@@ -96,11 +96,11 @@ plan, still without `--confirm-destructive`, then remove the temporary plan:
 
 ```bash
 . /Users/craigrobinson/.nvm/nvm.sh --no-use
-nvm use 22 --silent
+nvm use 24 --silent
 RAILWAY_PROJECT_ID=cc2fc994-87c3-4e2e-8d9b-5bcafa496350 \
 RAILWAY_ENVIRONMENT_ID=333ffc77-ad0d-43af-8436-4865fb9c2946 \
 RAILWAY_SERVICE_ID=535e77d7-f8a2-4fd4-85a3-e8cb0ada7fd8 \
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+/opt/homebrew/bin/railway \
   config apply --plan "$RAILWAY_IAC_PLAN" --yes
 rm "$RAILWAY_IAC_PLAN"
 ```
@@ -114,7 +114,7 @@ and the scheduler.
 Then run Railway from the repository root with every selector explicit:
 
 ```bash
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+/opt/homebrew/bin/railway \
   up /Users/craigrobinson/the-coupon \
   --project cc2fc994-87c3-4e2e-8d9b-5bcafa496350 \
   --environment 333ffc77-ad0d-43af-8436-4865fb9c2946 \
@@ -127,7 +127,7 @@ environment, and service selectors until it is `SUCCESS`, or stop and roll
 back if it reaches a terminal failure:
 
 ```bash
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+/opt/homebrew/bin/railway \
   deployment list \
   --project cc2fc994-87c3-4e2e-8d9b-5bcafa496350 \
   --environment 333ffc77-ad0d-43af-8436-4865fb9c2946 \
@@ -163,7 +163,7 @@ its configured root, so passing `apps/web` as the upload root would incorrectly
 produce `apps/web/apps/web`.
 
 ```bash
-PATH="/Users/craigrobinson/.nvm/versions/node/v20.20.2/bin:$PATH" \
+PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
 vercel deploy /Users/craigrobinson/the-coupon \
   --prod --yes --archive=tgz --format=json \
   --project prj_r9VsE4xnCj53S3OiOUH7GSzQsn2c \
@@ -197,7 +197,7 @@ with the previous application, stop and use a reviewed recovery plan.
 To restore the previous Vercel production deployment:
 
 ```bash
-PATH="/Users/craigrobinson/.nvm/versions/node/v20.20.2/bin:$PATH" \
+PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
 vercel rollback <previous-vercel-deployment-id> --yes \
   --scope team_MVQMOaFtYHlwO5QVzSOZQ0Ud
 ```
@@ -205,7 +205,7 @@ vercel rollback <previous-vercel-deployment-id> --yes \
 To restore the previous Railway deployment:
 
 ```bash
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+/opt/homebrew/bin/railway \
   api \
   'mutation Rollback($id: String!) { deploymentRollback(id: $id) }' \
   --variables '{"id":"<previous-railway-deployment-id>"}' --compact

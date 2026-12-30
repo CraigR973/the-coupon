@@ -396,7 +396,9 @@ claims remain unchanged until an explicit correction.
 `POST /admin/fixtures/{fixture_id}/correct` retains its legacy `changed` list and
 adds separate `group_changed` and `fantasy_changed` lists in enabled mixed mode.
 Group changes contain status/identity only; fantasy changes contain the leg's
-frozen-price-derived points. `members_told=0, delivery_pending=true` means the
+frozen-price-derived points, and also list a reserve the correction brings in or
+sends back out, usually on another match, with the points it held and now holds
+(Batch 312). `members_told=0, delivery_pending=true` means the
 committed notice awaits the enabled worker, never that push was received.
 A new affected league appearing during lock acquisition returns `409 RESULT_SCOPE_CHANGED` before any correction is written; the administrator can retry against the fresh scope. Pending claims are included in the initial league lock set.
 Inactive legacy responses retain their established JSON shape. The three

@@ -632,7 +632,8 @@ async def export_my_data(request: Request, user: CurrentUser, db: Db) -> JSONRes
 class DeleteAccountRequest(BaseModel):
     """The caller's PIN, again: deletion cannot be undone, so a session alone is not enough."""
 
-    pin: str = Field(min_length=4, max_length=4)
+    #: Up to twelve digits since Batch 303, the same for every account; see ``HELD_PIN``.
+    pin: str = Field(min_length=4, max_length=12)
 
 
 @router.post("/delete", status_code=status.HTTP_204_NO_CONTENT)

@@ -7,6 +7,7 @@ import {
   type BrowserContext,
   type APIRequestContext,
 } from "@playwright/test";
+import { waitForPageFade } from "./wait-for-page-fade";
 const API = process.env.COUPON_TWO_GAME_API_URL!;
 const ART = process.env.COUPON_TWO_GAME_ARTIFACT_DIR!;
 const AXE = createRequire(import.meta.url).resolve("axe-core");
@@ -51,7 +52,7 @@ async function signIn(page: Page, name = "Alice") {
     page.getByRole("heading", { name: "Sign in", exact: true }),
   ).toHaveCount(0);
 }
-async function open(page: Page, s: Seed, name = "Alice") {
+async function open(page: Page, _s: Seed, name = "Alice") {
   await page.goto("/login");
   await signIn(page, name);
   await expect(
@@ -159,6 +160,7 @@ test("exact cold-login/payment link, unpriced contribution, mobile layout and ac
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+  await waitForPageFade(page);
   await page.evaluate(async () => {
     await Promise.all(
       document
@@ -203,6 +205,7 @@ test("exact cold-login/payment link, unpriced contribution, mobile layout and ac
     await target.focus();
     await expect(target).toBeFocused();
   }
+  await waitForPageFade(page);
   await page.evaluate(() => document.documentElement.classList.add("light"));
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
   const light = await page.evaluate(async () => {
@@ -534,7 +537,7 @@ test("unpaid Group targets payment focus, and sign-out discards an offline membe
   expect((await state(request)).group).toHaveLength(0);
   await page.goto(`/leagues/${s.league_id}/weeks/${s.legacy_week}/group`);
   await page
-    .getByRole("link", { name: "Open this legacy week", exact: true })
+    .getByRole("link", { name: "Open this round", exact: true })
     .click();
   await expect(page).toHaveURL(new RegExp(`gw=${s.legacy_week}#coupon$`));
 });
@@ -607,6 +610,7 @@ test("a failing Monzo link tells an unpaid member why, at both widths and in bot
   );
   await page.addScriptTag({ path: AXE });
   for (const theme of ["dark", "light"]) {
+    await waitForPageFade(page);
     await page.evaluate((name) => {
       document.documentElement.classList.remove("dark", "light");
       document.documentElement.classList.add(name);
@@ -674,6 +678,7 @@ test("a result four hours late says so on the Group and on Home, at both widths 
   await expect(line).toHaveText("A result is late. The organiser has been told.");
   await page.addScriptTag({ path: AXE });
   for (const theme of ["dark", "light"]) {
+    await waitForPageFade(page);
     await page.evaluate((name) => {
       document.documentElement.classList.remove("dark", "light");
       document.documentElement.classList.add(name);
@@ -708,6 +713,7 @@ test("a result four hours late says so on the Group and on Home, at both widths 
     "A result is late. The organiser has been told.",
   );
   for (const theme of ["dark", "light"]) {
+    await waitForPageFade(page);
     await page.evaluate((name) => {
       document.documentElement.classList.remove("dark", "light");
       document.documentElement.classList.add(name);

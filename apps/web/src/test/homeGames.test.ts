@@ -89,7 +89,7 @@ const PICK = {
 };
 
 describe('twoGameEntryFacts', () => {
-  it('waits on a missing group pick and on any empty fantasy slot, soonest lock first', () => {
+  it('waits on a missing group pick, and keeps a fantasy short of six apart as optional', () => {
     const facts = twoGameEntryFacts(
       league([
         card('2026-11-28', 'group'),
@@ -97,9 +97,13 @@ describe('twoGameEntryFacts', () => {
       ]),
       NOW,
     );
+    // Batch 299: Fantasy is optional (an empty slot only forgoes points), so it never
+    // counts as a pick the member needs.
     expect(facts.needs.map((entry) => entry.destination)).toEqual([
-      '/leagues/league/weeks/2026-11-28/fantasy',
       '/leagues/league/weeks/2026-11-28/group',
+    ]);
+    expect(facts.fantasy.map((entry) => entry.destination)).toEqual([
+      '/leagues/league/weeks/2026-11-28/fantasy',
     ]);
     expect(facts.ready).toEqual([]);
   });

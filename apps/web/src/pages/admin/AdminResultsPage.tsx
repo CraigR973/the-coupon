@@ -205,15 +205,40 @@ export function AdminResultsPage() {
   );
 }
 
-/** What the admin is told a correction did — the only feedback before the coupon reloads. */
+const NOTHING_CHANGED = 'Nothing changed — every settled pick already had that result';
+
+/**
+ * What the admin is told a correction did — the only feedback before the coupon reloads.
+ *
+ * Batch 315. While the two-game format is on, Group and Fantasy picks come back in lists of
+ * their own and `changed` holds only old single-pick rounds, so all three are counted. No
+ * number of members is given there: a notice goes out later, and only for a result that was
+ * already final, so `members_told` is always 0.
+ */
 function correctionSummary(outcome: AdminFixtureCorrection): string {
-  if (outcome.changed.length === 0) {
-    return 'Nothing changed — every settled pick already had that result';
+  const { changed, group_changed: group, fantasy_changed: fantasy } = outcome;
+  if (!group && !fantasy) {
+    if (changed.length === 0) return NOTHING_CHANGED;
+    const leagues = outcome.leagues_audited.length;
+    return (
+      `${changed.length} pick(s) re-scored across ${leagues} league(s)` +
+      ` · ${outcome.members_told} member(s) told`
+    );
   }
-  const leagues = outcome.leagues_audited.length;
+  const counts: [string, number][] = [
+    ['Group', group?.length ?? 0],
+    ['Fantasy', fantasy?.length ?? 0],
+    ['Round', changed.length],
+  ];
+  const total = counts.reduce((sum, [, count]) => sum + count, 0);
+  if (total === 0) return NOTHING_CHANGED;
+  const kinds = counts
+    .filter(([, count]) => count > 0)
+    .map(([kind, count]) => `${count} ${kind}`)
+    .join(', ');
   return (
-    `${outcome.changed.length} pick(s) re-scored across ${leagues} league(s)` +
-    ` · ${outcome.members_told} member(s) told`
+    `${total} ${total === 1 ? 'pick' : 'picks'} re-scored: ${kinds}.` +
+    ' Members are told if the result was already final.'
   );
 }
 
@@ -285,8 +310,8 @@ function CorrectSettledResult() {
         Correct a settled result
       </h2>
       <p className="mt-1 font-sans text-sm text-text-secondary">
-        Every settled pick on the match is re-scored, in every league, and each member whose
-        result changes is told.
+        Every settled pick on the match is re-scored, in every league. Members are told if the
+        result was already final.
       </p>
 
       {!open ? (
