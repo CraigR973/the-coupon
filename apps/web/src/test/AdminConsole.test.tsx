@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -92,6 +92,38 @@ describe('the admin players screen', () => {
     // No temporary PIN is minted, so nothing four-digit may appear in the confirmation.
     // A message that reads out a PIN is the failure this batch's decision removes.
     expect(message).not.toMatch(/\b\d{4}\b/);
+  });
+
+  it('offers no PIN reset on a site admin, their own row or another, and still does on a member', async () => {
+    apiFetch.mockResolvedValue([
+      player({ id: 'admin-1', display_name: 'Gaffer', role: 'admin', failed_login_count: 1 }),
+      player({ id: 'admin-2', display_name: 'Deputy', role: 'admin' }),
+      player(),
+    ]);
+
+    renderPlayers();
+
+    const row = async (name: string) =>
+      within((await screen.findByText(name)).closest('li') as HTMLElement);
+    for (const name of ['Gaffer', 'Deputy']) {
+      expect((await row(name)).queryByRole('button', { name: /reset pin/i })).toBeNull();
+      expect((await row(name)).getByRole('button', { name: /unlock/i })).toBeVisible();
+    }
+    expect((await row('Dana')).getByRole('button', { name: /reset pin/i })).toBeEnabled();
+  });
+
+  it('shows the API refusing a reset, for a list that was out of date', async () => {
+    const refusal = "A site admin's PIN can't be reset here.";
+    apiFetch.mockImplementation(async (path: string) => {
+      if (path.endsWith('/reset-pin')) throw new Error(refusal);
+      return [player()];
+    });
+
+    renderPlayers();
+    fireEvent.click(await screen.findByRole('button', { name: /reset pin/i }));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(refusal));
+    expect(toastSuccess).not.toHaveBeenCalled();
   });
 
   it('leaves Unlock disabled for a member who is not locked out', async () => {

@@ -52,7 +52,7 @@ from src.models.monzo_connection import (
 )
 from src.models.notification import ActionType, ActorType, AuditLog
 from src.models.pick import Pick, PickStatus
-from src.models.profile import Profile
+from src.models.profile import Profile, UserRole
 from src.models.season_calendar import SeasonCalendar
 from src.models.two_game import FantasyPick, GroupPick
 from src.payments_service.settings import CONNECT_PATH, PRODUCTION_ORIGIN
@@ -337,6 +337,10 @@ async def list_players(request: Request, admin: AdminUser, db: Db) -> list[Admin
     ]
 
 
+#: Batch 321. Said to a site admin who tries to reset a site admin, themselves included.
+SITE_ADMIN_PIN_NOT_RESET_HERE = "A site admin's PIN can't be reset here."
+
+
 @router.post("/players/{player_id}/reset-pin", response_model=ResetPinResult)
 @limiter.limit("20/hour", key_func=per_user_key)
 async def reset_player_pin(
@@ -357,10 +361,17 @@ async def reset_player_pin(
     The member is pushed once it has committed (Batch 179). Until then a reset reached them
     as a PIN that had stopped working, and the window it opens is claimable by whoever
     names the account first — so the push asks them to choose their new PIN now.
+
+    A site admin's account is refused (Batch 321): a PIN that is known is changed in
+    Settings, and one that is forgotten is set by ``docs/runbooks/site-admin-pin.md``.
     """
     player = await _load_player(db, player_id)
     if player.deleted_at is not None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found")
+    if player.role is UserRole.admin:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=SITE_ADMIN_PIN_NOT_RESET_HERE
+        )
 
     revoked = await clear_pin(db, player)
     db.add(pin_reset_audit(admin, player, STAGE_RESET))

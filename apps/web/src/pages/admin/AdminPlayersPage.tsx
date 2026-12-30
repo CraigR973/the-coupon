@@ -166,15 +166,18 @@ export function PlayersPage() {
 
                     {!p.deleted_at && (
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => void resetPin(p)}
-                        >
-                          <KeyRound className="mr-1.5 h-4 w-4" aria-hidden />
-                          Reset PIN
-                        </Button>
+                        {/* The API refuses a reset of a site admin (Batch 321). */}
+                        {p.role !== 'admin' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void resetPin(p)}
+                          >
+                            <KeyRound className="mr-1.5 h-4 w-4" aria-hidden />
+                            Reset PIN
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"

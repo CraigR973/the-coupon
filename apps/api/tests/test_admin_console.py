@@ -243,6 +243,42 @@ async def test_the_reset_request_push_points_at_a_screen_that_exists(
 # ── The rule the batch makes load-bearing ──────────────────────────────────────
 
 
+@pytest.mark.parametrize("own_row", [True, False], ids=["their-own", "another-site-admin"])
+async def test_a_site_admins_pin_is_not_reset_from_the_console(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, own_row: bool
+) -> None:
+    """Batch 321. Refused with nothing changed: the PIN, the sessions, the record, the push."""
+    sent = _capture_pushes(monkeypatch)
+    admin = await _profile(UserRole.admin)
+    target = admin if own_row else await _profile(UserRole.admin)
+    session_kept = await _live_session(target.id)
+
+    refused = await client.post(
+        f"/api/v1/admin/players/{target.id}/reset-pin", headers=_auth(admin)
+    )
+
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"] == "A site admin's PIN can't be reset here."
+    assert (await _reload(target.id)).pin_hash == target.pin_hash
+    async with AsyncSessionLocal() as session:
+        token = await session.get(RefreshToken, session_kept.id)
+        assert token is not None and token.revoked_at is None
+        recorded = await session.scalar(
+            select(AuditLog.id).where(
+                AuditLog.action_type == ActionType.player_pin_reset,
+                AuditLog.target_id == target.id,
+            )
+        )
+    assert recorded is None
+    assert sent == []
+    # So the account cannot be claimed by naming it.
+    claimed = await client.post(
+        "/api/v1/auth/pin/set", json={"display_name": target.display_name, "pin": "50917264"}
+    )
+    assert claimed.status_code == 409, claimed.text
+    assert (await _reload(target.id)).pin_hash == target.pin_hash
+
+
 async def test_an_admin_reset_revokes_every_session_the_old_pin_opened(
     client: AsyncClient,
 ) -> None:
