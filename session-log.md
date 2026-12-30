@@ -11879,3 +11879,31 @@ https://github.com/CraigR973/the-coupon/actions/runs/52575484777 PASS for `c689c
 - One open line under 320 in BUILD_PLAN: an iPad's installed app may read the browser's line.
 
 **Next:** the owner's list from Mon 18 Jan: 303, 300, 307, 306, 308 and 309.
+
+## Batch 303 — A stronger sign-in for the site admin only
+**Commits:** `63fb0fc` · verified: `scripts/ci-local.sh` PASS on the final tree (13 checks, 2,724 backend, 1,968
+frontend, 1 seeded journey, zero skips, tree `a725ba9d`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52730307457 PASS for `63fb0fcf5adba2851b57193ce179f4ccca704991`
+
+### Key facts for future sessions
+- The stored hash says whether the PIN met the longer rule (`src.auth.must_choose_longer_pin`), so there is no
+  column. Never change the hashing cost or prefix for one account without reading that comment.
+- A test site admin must take its hash from `apps/api/tests/site_admin_pin.py`, or every admin route answers 403.
+- `test_site_admin_pin.py` walks the route table: a new writing route must be guarded or added to its open list.
+- The sign-in link sits below the Sign in button because the seeded journey goes from the last digit to the
+  button in one Tab. On the unlock and delete screens it sits under the boxes.
+- `scripts/recover-site-admin-pin.sh` is run by the owner only. Its Railway and pooler half has never been run.
+- **Close-out safety:** PASS — API+web; shipment scheduled by owner at 2026-12-30T10:23:07Z; pre-push
+  deployed-API drift in sync; /ship-prod owed immediately after push
+
+### Follow-ups
+- One open line under 303 in BUILD_PLAN: `AGENTS.md` still says every PIN has four digits.
+
+### Release of 303 (30 Dec)
+- One `/ship-prod` on `63fb0fc`, after its GitHub run was green: API by 10:42:20 UTC, payments by 10:43:40 UTC; no
+  migration. Drift in sync, RLS 43 of 43, 0 public grants, settled picks and final games identical before and
+  after, no failed job. First Monzo read after it at 10:48:29 UTC.
+- Rollback, still at `034`: api `ea6120ec`, payments `b00ad9a5`, both `169cc9f`. Read
+  `docs/runbooks/site-admin-pin.md` first.
+
+**Next:** the owner's list from Mon 18 Jan: 300, 307, 306, 308 and 309.

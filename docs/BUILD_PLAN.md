@@ -3547,11 +3547,12 @@ midweek, never in a Saturday 10:00-19:00 window.
 - Release C: 296, Wed 6 Jan, with migration 034 shipped on its own.
 - 297: released on its own on Mon 28 Dec, `02bea40`, because it changes a library the services run on.
 - 312: released on its own on Mon 28 Dec, `169cc9f`.
+- 303: released on its own on Wed 30 Dec, `63fb0fc`; the owner brought it forward ("Release it today", 10:23:07 UTC).
 - No `/ship-prod`: 298 and 299 (web-only).
 - 302, 304 and 305: released together on Mon 28 Dec, `3bbc4b2`.
   The owner brought them forward from after Sat 9 Jan ("yes lets do them", 27 Dec, 23:41:50 UTC).
 - From Mon 4 Jan, with no `/ship-prod`: 316, then 317.
-- Mon 18 to Thu 21 Jan, once Monzo is approved again: 303, 300, 307, then 306 with 308, then 309. 318 goes
+- Mon 18 to Thu 21 Jan (Monzo was approved again on 30 Dec): 300, 307, then 306 with 308, then 309. 318 goes
   out with 306 or 309.
 - Tue 26 to Thu 28 Jan: 301 and 211.
 - The owner approved all of these on 29 Dec 2026 (10:37 UTC): "yes approve all".
@@ -3852,7 +3853,8 @@ The repo is public, so committed text uses roles and counts only.
   After 316 (29 Dec): the card's fee line and the link are done. Still open, both the API's: that sentence,
   which row 316 sends to 306's release as "This week was one round, not two games"; and, found in 316 and read
   in the code, the "Payment received" notification, which can say "Legacy round for {date}: …" while an old
-  round is still open in a two-game league (no wording approved).
+  round is still open in a two-game league. The owner approved "Round for {date}: …" on 29 Dec, for 306's
+  release, with the one test line that pins the old words.
 
 - [x] **Decide: the "Swap a pick" sheet shows a saved price to 4 dp** — found in 298, older than it, read
   in the code and not seen on a screen: with six picks in, each row of the sheet reads
@@ -3983,7 +3985,7 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: the three sites. **Sonnet 5.5 · high. API-carrying: one `/ship-prod` with 304 and
   305 on Mon 28 Dec after 10:00 UK (the owner, 27 Dec).**
 
-- [ ] **Batch 303 — A stronger sign-in for the site admin only** — specified from
+- [x] **Batch 303 — A stronger sign-in for the site admin only** ✅ 2026-12-30 — specified from
   `02-security-privacy.md`: SP286-05.
 
   Owner decision (2026-12-24): the site-admin role gets a PIN of 6 or more digits. Members keep
@@ -3994,7 +3996,15 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: the site-admin PIN rule. **Opus 5.5 · high. API-carrying: released only after
   Sat 16 Jan.**
 
-  Owner decision, 29 Dec 2026 (10:37 UTC): go.
+  Owner decision, 29 Dec 2026 (10:37 UTC): go. Brought forward by the owner on 30 Dec (10:23:07 UTC):
+  "Release it today".
+
+  Outcome (30 Dec): live on both services and the web as `63fb0fc`, no migration. 6 to 12 digits for the site
+  admin; the account's admin and league-admin routes answer 403 until it is chosen. Members, league admins and
+  registration keep exactly four.
+
+  - [ ] Decide: `AGENTS.md` still says every PIN has four digits. It is a protected file, so the change needs the
+    owner's approval. Found in 303.
 
 - [x] **Batch 304 — Corrections stop reporting a reserve change that never happens** ✅ 2026-12-28 —
   specified from `05-settlement-data.md`: SX289-04.
