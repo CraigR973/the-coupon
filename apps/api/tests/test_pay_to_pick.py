@@ -63,6 +63,7 @@ from src.models.notification import (
 from src.models.pick import Pick
 from src.models.profile import Profile, UserRole
 from src.models.season_calendar import SeasonCalendar
+from src.routers import payments as payments_router
 from src.services.betfair import (
     SAMPLE_EPL_EVENT_ID,
     SAMPLE_EPL_ID,
@@ -1310,6 +1311,17 @@ async def _balances(client: AsyncClient, league: League, admin: Profile) -> dict
     return {row["player_id"]: row["balance_pence"] for row in body["balances"]}
 
 
+#: The date the API really uses, read before the fixture below sets an earlier one.
+REAL_MOVABLE_FROM = payments_router.MOVABLE_FROM
+
+
+@pytest.fixture(autouse=True)
+def _payments_of_any_date_move(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The top-up here is dated before `MOVABLE_FROM`, and most cases are about the move
+    itself. The two cases about the date put the real one back (Batch 322)."""
+    monkeypatch.setattr(payments_router, "MOVABLE_FROM", datetime(2026, 1, 1))
+
+
 async def _top_up_world(world: World) -> tuple[Profile, Profile, Profile, League, LedgerEntry]:
     """The owner tops up through the link in a league they play in, booked as their own."""
     async with AsyncSessionLocal() as db:
@@ -1433,6 +1445,64 @@ async def test_the_payments_screen_lists_top_ups_booked_to_an_admin_and_which_mo
     assert moved.status_code == 201, moved.text
     after = (await client.get(base, headers=_auth(owner))).json()["top_ups"]
     assert [(row["id"], row["moved"]) for row in after] == [(str(top_up.id), True)]
+
+
+def _dated(league: League, player: Profile, when: datetime) -> LedgerEntry:
+    entry = _cash(league, player, FEE)
+    entry.occurred_at = when
+    return entry
+
+
+async def test_payments_up_to_the_last_hand_correction_are_not_listed(
+    client_and_fake: tuple[AsyncClient, FakeBetfair],
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Batch 322: one put right by hand looks like any other, so none of them is offered."""
+    client, _fake = client_and_fake
+    owner, _member_e, _member_k, league, _top_up = await _top_up_world(world)
+    last_minute = _dated(league, owner, datetime(2026, 11, 25, 23, 59, 59))
+    first = _dated(league, owner, datetime(2026, 11, 26))
+    await _record(league, last_minute, first)
+    monkeypatch.setattr(payments_router, "MOVABLE_FROM", REAL_MOVABLE_FROM)
+
+    body = (
+        await client.get(f"/api/v1/leagues/{league.slug}/payments", headers=_auth(owner))
+    ).json()
+
+    assert [row["id"] for row in body["top_ups"]] == [str(first.id)]
+    # Only the list is shorter: all three still count towards the balance.
+    assert {row["player_id"]: row["balance_pence"] for row in body["balances"]}[
+        str(owner.id)
+    ] == 3 * FEE
+
+
+async def test_a_payment_up_to_the_last_hand_correction_does_not_move(
+    client_and_fake: tuple[AsyncClient, FakeBetfair],
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Batch 322: a page opened earlier may still show the button, so the API refuses too."""
+    client, _fake = client_and_fake
+    owner, member_e, _member_k, league, _top_up = await _top_up_world(world)
+    last_minute = _dated(league, owner, datetime(2026, 11, 25, 23, 59, 59))
+    first = _dated(league, owner, datetime(2026, 11, 26))
+    await _record(league, last_minute, first)
+    monkeypatch.setattr(payments_router, "MOVABLE_FROM", REAL_MOVABLE_FROM)
+    before = await _balances(client, league, owner)
+    base = f"/api/v1/leagues/{league.slug}/payments"
+
+    refused = await client.post(
+        f"{base}/{last_minute.id}/move", json={"player_id": str(member_e.id)}, headers=_auth(owner)
+    )
+
+    assert (refused.status_code, refused.json()["detail"]) == (404, "Payment not found")
+    assert await _balances(client, league, owner) == before
+    assert len(await _entries(league.id)) == 3
+    moved = await client.post(
+        f"{base}/{first.id}/move", json={"player_id": str(member_e.id)}, headers=_auth(owner)
+    )
+    assert moved.status_code == 201, moved.text
 
 
 async def test_a_move_is_refused_where_it_cannot_apply_and_writes_nothing(

@@ -4424,6 +4424,20 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
 
   Outcome (30 Dec): live as `e5e7c64`, no migration.
 
+- [ ] **Batch 322 — Old payments put right by hand are not offered for a move** — found while releasing 307; the
+  owner approved the fix on 30 Dec 2026.
+
+  Work:
+  - Payments up to 25 Nov 2026, the day of the last hand correction to a site admin, are neither listed under
+    "Top-ups booked to an admin" nor movable. Moving one already put right would count its money twice.
+  - Balances, the ledger and every screen's wording stay as they are. No migration.
+
+  Verification:
+  - An API test for the list and one for the refusal, at the last second of 25 Nov and the first of 26 Nov.
+  - No existing test line is removed or changed.
+
+  Scope boundary: that date. A real top-up from before it is moved by hand, with two adjustments. **API-carrying.**
+
 - [ ] **An iPad's installed app may read the browser's line** — found in 320. iPadOS asks for desktop pages by
   default, under a Mac's user agent, so the hint's iPhone and iPad check would miss it and the member would
   read "Open your browser settings and allow notifications for this site.", as before 320. Not checked on an

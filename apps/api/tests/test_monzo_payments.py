@@ -81,6 +81,7 @@ from src.payments_service.settings import (
     monzo_settings,
     monzo_settings_problems,
 )
+from src.routers import payments as payments_router
 from src.services.monzo_link import link_failing
 from tests.site_admin_pin import pin_hash_for
 
@@ -2392,6 +2393,13 @@ async def _admin_top_up(setup: Setup) -> tuple[dict[str, Any], LedgerEntry]:
     (entry,) = await _entries(setup)
     assert entry.player_id == setup.admin.id
     return paid, entry
+
+
+@pytest.fixture(autouse=True)
+def _payments_of_any_date_move(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The payments here are dated before `MOVABLE_FROM`, and these cases are about the move
+    itself. The real date has its own cases in `test_pay_to_pick.py` (Batch 322)."""
+    monkeypatch.setattr(payments_router, "MOVABLE_FROM", datetime(2026, 1, 1))
 
 
 async def _move(setup: Setup, entry_id: Any, to: Profile) -> httpx.Response:

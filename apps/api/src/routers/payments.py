@@ -128,6 +128,13 @@ class TopUp(BaseModel):
 #: How many of the newest payments booked to a site admin the screen lists.
 TOP_UPS_LISTED = 20
 
+#: The first moment, in UTC, from which a payment can be moved (Batch 322). Before Batch 307
+#: a top-up was put right by hand, with an adjustment that does not name the payment, so
+#: nothing here can tell which were done. The last such correction to a site admin was on
+#: 25 November 2026: every payment up to that day is neither listed nor movable, because
+#: moving one already put right would count its money twice.
+MOVABLE_FROM = datetime(2026, 11, 26)
+
 
 class SeasonPot(BaseModel):
     season: int
@@ -434,6 +441,7 @@ async def _top_ups(db: AsyncSession, league: League) -> list[TopUp]:
     """The newest payments booked to a site admin, and whether each has been moved.
 
     One Monzo has since declined is left out: its money never arrived, so nobody is owed it.
+    So is one from before `MOVABLE_FROM`, which may have been put right by hand.
     """
     reversing = aliased(LedgerEntry)
     reversed_since = exists().where(
@@ -448,6 +456,7 @@ async def _top_ups(db: AsyncSession, league: League) -> list[TopUp]:
                 LedgerEntry.league_id == league.id,
                 LedgerEntry.kind == LedgerKind.payment,
                 Profile.role == UserRole.admin,
+                LedgerEntry.occurred_at >= MOVABLE_FROM,
                 ~reversed_since,
             )
             .order_by(LedgerEntry.occurred_at.desc(), LedgerEntry.id)
@@ -671,7 +680,8 @@ async def move_payment(
 
     A payment moves once, and the row lock makes a second press wait for the first and then
     be refused. Moving the same money on again acts on the payment this writes. One Monzo has
-    since declined cannot move: its money never arrived, and it is already taken off.
+    since declined cannot move: its money never arrived, and it is already taken off. Nor can
+    one from before `MOVABLE_FROM`, which may have been put right by hand.
     """
     league = await get_league_or_404(slug, db)
     entry = (
@@ -681,6 +691,7 @@ async def move_payment(
                 LedgerEntry.id == entry_id,
                 LedgerEntry.league_id == league.id,
                 LedgerEntry.kind == LedgerKind.payment,
+                LedgerEntry.occurred_at >= MOVABLE_FROM,
             )
             .with_for_update()
         )
