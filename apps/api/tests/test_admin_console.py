@@ -355,15 +355,15 @@ async def test_a_league_admin_cannot_open_a_site_admins_pin_claim_window(
     assert (await _reload(target.id)).pin_hash is not None
     assert await _live_session_count(target.id) == 1
 
-    # The same target remains resettable through the site console, which owns privileged
-    # account recovery and is deliberately unchanged — and is now where every reset happens.
+    # Nor through the site console, where every member's reset happens: since Batch 321 it
+    # refuses a site admin's account, and the runbook is the way back.
     reset = await client.post(
         f"/api/v1/admin/players/{target.id}/reset-pin",
         headers=_auth(site_operator),
     )
-    assert reset.status_code == 200, reset.text
-    assert (await _reload(target.id)).pin_hash is None
-    assert await _live_session_count(target.id) == 0
+    assert reset.status_code == 409, reset.text
+    assert (await _reload(target.id)).pin_hash is not None
+    assert await _live_session_count(target.id) == 1
 
 
 async def test_a_league_admin_cannot_reset_an_admin_of_another_league(
