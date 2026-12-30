@@ -517,7 +517,7 @@ async def test_033_reserve_round_trips_on_a_populated_database(scratch: AsyncEng
     await migrate("032")
     shape_032 = schema_shape()
     before = await history(scratch)
-    await migrate()
+    await migrate("033")
     async with scratch.connect() as conn:
         assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "033"
         assert await conn.scalar(
@@ -527,7 +527,7 @@ async def test_033_reserve_round_trips_on_a_populated_database(scratch: AsyncEng
     await downgrade("032")
     assert schema_shape() == shape_032
     assert await history(scratch) == before
-    await migrate()
+    await migrate("033")
     async with scratch.begin() as conn:
         # A reserve receipt alone must stop the downgrade. Foreign keys are switched off
         # for this one scratch transaction only, so the row needs no game behind it.
@@ -547,3 +547,44 @@ async def test_033_reserve_round_trips_on_a_populated_database(scratch: AsyncEng
     assert schema_shape() == shape_033
     async with scratch.connect() as conn:
         assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "033"
+
+
+@pytest.mark.asyncio
+async def test_034_job_runs_round_trip_on_a_populated_database(scratch: AsyncEngine) -> None:
+    """Batch 296: 034 adds ``job_runs`` and lets a site-wide inbox copy name no league.
+
+    Up and down on a populated database leaves every league's history as it was, and the
+    downgrade restores 033's exact schema, removing only the rows 034's code can write.
+    """
+    await migrate("031")
+    await seed_031(scratch)
+    await migrate("033")
+    shape_033 = schema_shape()
+    before = await history(scratch)
+    await migrate("034")
+    async with scratch.begin() as conn:
+        assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "034"
+        assert await conn.scalar(
+            text("SELECT relforcerowsecurity FROM pg_class WHERE relname = 'job_runs'")
+        )
+        await conn.execute(
+            text("INSERT INTO job_runs (job, started_at_utc) VALUES ('warmup', now())")
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO member_notifications (id, user_id, league_id, kind, title, body, url) "
+                "SELECT gen_random_uuid(), id, NULL, 'job_overdue', 't', 'b', '/admin' "
+                "FROM profiles LIMIT 1"
+            )
+        )
+        with pytest.raises(DBAPIError):
+            async with conn.begin_nested():
+                await conn.execute(
+                    text(
+                        "INSERT INTO job_runs (job, started_at_utc, result) "
+                        "VALUES ('warmup', now(), 'ok')"
+                    )
+                )
+    await downgrade("033")
+    assert schema_shape() == shape_033
+    assert await history(scratch) == before

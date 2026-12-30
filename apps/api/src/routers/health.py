@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.database import AsyncSessionLocal
+from src.services import job_records
 
 router = APIRouter(prefix="/api/v1/health", tags=["health"])
 
@@ -73,3 +74,29 @@ async def ready(response: Response) -> dict[str, str]:
         response.status_code = 503
         return {"status": "not_ready", "db": "unreachable"}
     return {"status": "ready", "db": "ok", "migration": migration}
+
+
+@router.get("/scheduler")
+async def scheduler_health(response: Response) -> dict[str, object]:
+    """Whether the scheduler is alive, for the owner's uptime monitor. Batch 296.
+
+    503 when no job has started for 20 minutes (the scheduler has stopped), when any job
+    has been silent for twice its interval, or when the weekly backup has not worked for
+    8 days. ``overdue`` names the silent jobs.
+    """
+    now = job_records._utc_now()
+    try:
+        async with AsyncSessionLocal() as session:
+            state = await job_records.scheduler_state(session, now)
+    except Exception:
+        log.warning("scheduler health check failed — db unreachable")
+        response.status_code = 503
+        return {"status": "unknown", "newest_run_age_seconds": None, "overdue": []}
+    age = (
+        int((now - state.newest_start).total_seconds()) if state.newest_start is not None else None
+    )
+    overdue = state.overdue_jobs
+    if state.stale or overdue:
+        response.status_code = 503
+        return {"status": "stale", "newest_run_age_seconds": age, "overdue": overdue}
+    return {"status": "ok", "newest_run_age_seconds": age, "overdue": overdue}

@@ -63,6 +63,8 @@ from src.payments_service.ingest import (
     a_league_lacks_its_pot,
     a_top_up_was_recognised,
     account_holders,
+    declined_update,
+    earlier_links,
     filing,
     league_pot_refs,
     learn_pots,
@@ -72,6 +74,7 @@ from src.payments_service.ingest import (
     pot_top_up,
     record_link_payment,
     record_top_up,
+    reverse_declined_payment,
     transaction_shape,
 )
 from src.payments_service.monzo import (
@@ -353,10 +356,11 @@ class PaymentsReader:
 
     @staticmethod
     async def _league_links(db: AsyncSession) -> set[str]:
+        """Every link a payment may count through: each league's, and its earlier ones."""
         rows = await db.scalars(
             select(League.monzo_link_id).where(League.monzo_link_id.is_not(None))
         )
-        return {link for link in rows if link}
+        return {link for link in rows if link} | set(await earlier_links(db))
 
     async def _register_webhooks(self, access_token: str, account_ids: list[str]) -> None:
         url = self.settings.webhook_url
@@ -426,6 +430,15 @@ class PaymentsReader:
                             for transaction in await self._client.transactions(
                                 access_token, account_id, _rfc3339(since)
                             ):
+                                declined = declined_update(transaction)
+                                if declined is not None:
+                                    # Batch 300: a recorded payment Monzo later declined.
+                                    reversal = await reverse_declined_payment(
+                                        db, *declined, now=started
+                                    )
+                                    if reversal is not None:
+                                        recorded[reversal] = recorded.get(reversal, 0) + 1
+                                    continue
                                 payment = link_payment(transaction)
                                 if payment is not None:
                                     if payment.link_id in links:
@@ -519,6 +532,11 @@ class PaymentsReader:
                         transaction = await self._webhook_transaction(
                             access_token, transaction_id, connection.counting_since
                         )
+                    declined = declined_update(transaction)
+                    if declined is not None:
+                        reversal = await reverse_declined_payment(db, *declined, now=self._now())
+                        if reversal is not None:
+                            recorded[reversal] = 1
                     payment = link_payment(transaction)
                     filed = filing(transaction) if payment is None else None
                     top_up = pot_top_up(transaction) if payment is None else None

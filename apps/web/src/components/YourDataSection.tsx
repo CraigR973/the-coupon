@@ -4,7 +4,8 @@ import { Download, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, apiFetch } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
-import { PinInput } from './PinInput';
+import { useLongPinChoice } from '../hooks/useLongPinChoice';
+import { PinEntry } from './PinEntry';
 
 /**
  * A member's own data: take a copy of it, or delete the account (Batch 136).
@@ -21,6 +22,7 @@ export function YourDataSection() {
   const [downloading, setDownloading] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pin, setPin] = useState('');
+  const pinChoice = useLongPinChoice();
   const [deleting, setDeleting] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -46,7 +48,7 @@ export function YourDataSection() {
 
   async function deleteAccount(e: React.FormEvent) {
     e.preventDefault();
-    if (pin.length !== 4) return;
+    if (pin.length < 4) return;
     setDeleting(true);
     setRefusal(null);
     try {
@@ -103,7 +105,7 @@ export function YourDataSection() {
             </p>
             <div className="space-y-1">
               <p className="text-sm font-sans text-text-primary">Enter your PIN to confirm</p>
-              <PinInput value={pin} onChange={setPin} maxLength={4} label="Confirm PIN" />
+              <PinEntry value={pin} onChange={setPin} choice={pinChoice} label="Confirm PIN" />
             </div>
             {refusal && (
               <p role="alert" className="text-sm font-sans text-error">
@@ -113,7 +115,7 @@ export function YourDataSection() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="submit"
-                disabled={pin.length !== 4 || deleting}
+                disabled={pin.length < 4 || deleting}
                 // Error *text* on the plain surface, not white on an error fill and not on a red
                 // tint: white on the dark theme's --error is 3.76:1 and --error-ink on a 10%
                 // tint is 4.30:1 in the light theme, both under AA. On the surface it is 5.02:1

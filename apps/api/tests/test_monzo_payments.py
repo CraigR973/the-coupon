@@ -41,7 +41,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from src.auth import create_access_token, hash_pin
+from src.auth import create_access_token
 from src.main import app as api_app
 from src.models.league import League, LeaguePrivacy
 from src.models.league_membership import LeagueMemberRole, LeagueMembership
@@ -82,6 +82,7 @@ from src.payments_service.settings import (
     monzo_settings_problems,
 )
 from src.services.monzo_link import link_failing
+from tests.site_admin_pin import pin_hash_for
 
 _API = Path(__file__).resolve().parents[1]
 _ROOT = _API.parents[1]
@@ -328,7 +329,9 @@ class Setup:
 async def _profile(world: World, name: str, role: UserRole = UserRole.player) -> Profile:
     async with world.sessions() as db:
         profile = Profile(
-            display_name=f"{name}-{uuid.uuid4().hex[:8]}", pin_hash=hash_pin(PIN), role=role
+            display_name=f"{name}-{uuid.uuid4().hex[:8]}",
+            pin_hash=pin_hash_for(role, PIN),
+            role=role,
         )
         db.add(profile)
         await db.commit()
@@ -2295,3 +2298,77 @@ async def test_a_401_on_the_third_recovery_page_refreshes_once_and_retries(setup
     assert [path for method, path in calls if method == "POST"] == ["/oauth2/token"]
     assert [e.monzo_transaction_id for e in await _entries(setup)] == [paid["id"]]
     assert (await _connection(setup)).last_error is None
+
+
+# ── Batch 300: an earlier link, and a payment Monzo later declines, through the reader ──
+
+
+async def _change_the_link(setup: Setup) -> tuple[str, str]:
+    """A site admin replaces the league's payment link through the app. Returns old, new."""
+    old, new = setup.league.monzo_link_id, _link()
+    assert old is not None
+    async with AsyncClient(transport=ASGITransport(app=api_app), base_url="http://test") as api:
+        changed = await api.patch(
+            f"/api/v1/leagues/{setup.league.slug}",
+            headers=_auth(setup.admin),
+            json={"monzo_link_id": new},
+        )
+    assert changed.status_code == 200, changed.text
+    return old, new
+
+
+async def test_a_payment_through_the_replaced_link_is_read_and_waits(setup: Setup) -> None:
+    await _connect(setup)
+    jamie = setup.members[1]
+    await _map(setup, jamie, monzo_user_id="user_00009Jamie")
+    old, new = await _change_the_link(setup)
+    setup.fake.add(app_payment("tx_00009OldRead", old))
+    setup.fake.add(app_payment("tx_00009New", new))
+    named = app_payment("tx_00009OldHook", old)
+    setup.fake.add(named)
+    answered = await _webhook(setup, {"type": "transaction.created", "data": named})
+    assert answered.status_code == 200
+    for minutes in (5, 10):
+        setup.clock.at = NOW + timedelta(minutes=minutes)
+        assert (await setup.reader.catch_up()).outcome == ReadOutcome.read
+
+    booked = {entry.monzo_transaction_id: entry.player_id for entry in await _entries(setup)}
+    assert booked == {"tx_00009OldRead": None, "tx_00009OldHook": None, "tx_00009New": jamie.id}
+
+
+@pytest.mark.parametrize("by_webhook", [False, True], ids=["regular-read", "webhook"])
+async def test_a_payment_declined_after_it_counted_is_taken_off_once(
+    setup: Setup, by_webhook: bool
+) -> None:
+    await _connect(setup)
+    jamie = setup.members[1]
+    await _map(setup, jamie, monzo_user_id="user_00009Jamie")
+    assert setup.league.monzo_link_id is not None
+    paid = app_payment("tx_00009Declined", setup.league.monzo_link_id)
+    waiting = app_payment("tx_00009Waiting", setup.league.monzo_link_id, user="user_00009New")
+    kept = app_payment("tx_00009Kept", setup.league.monzo_link_id)
+    for transaction in (paid, waiting, kept):
+        setup.fake.add(transaction)
+    setup.clock.at = NOW + timedelta(minutes=5)
+    await setup.reader.catch_up()
+    assert len(await _entries(setup)) == 3
+
+    paid["decline_reason"] = waiting["decline_reason"] = "OTHER"
+    if by_webhook:
+        for transaction in (paid, waiting, paid):
+            event = {"type": "transaction.updated", "data": transaction}
+            assert (await _webhook(setup, event)).status_code == 200
+    for minutes in (10, 15):
+        setup.clock.at = NOW + timedelta(minutes=minutes)
+        assert (await setup.reader.catch_up()).outcome == ReadOutcome.read
+
+    entries = await _entries(setup)
+    assert {
+        (entry.monzo_transaction_id, entry.kind, entry.player_id, entry.amount_pence)
+        for entry in entries
+    } == {
+        ("tx_00009Declined", LedgerKind.payment, jamie.id, FEE),
+        ("rev_tx_00009Declined", LedgerKind.adjustment, jamie.id, -FEE),
+        ("tx_00009Kept", LedgerKind.payment, jamie.id, FEE),
+    }
+    assert len(entries) == 3

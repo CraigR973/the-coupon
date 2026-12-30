@@ -123,6 +123,8 @@ INBOX_KIND_CATEGORY = {
     "game_corrected": "results",
     "result_corrected": "results",
     "payment_queued": "payment_queue",
+    # Batch 300: the same site admins' queue, when a recorded payment is reversed.
+    "payment_reversed": "payment_queue",
     "monzo_link_down": "monzo_link",
     "monzo_link_recovered": "monzo_link",
     "monzo_approval_due": "monzo_link",
@@ -131,6 +133,14 @@ INBOX_KIND_CATEGORY = {
     # discovery alarms: no preference mutes its category, so only global mute, a muted
     # league and quiet hours hold it back.
     "odds_unavailable": "odds_alarm",
+    # Batch 296. The site admins' operations alarms. Site-wide, so their inbox copy names no
+    # league, and like the odds alarm no preference of their own mutes them.
+    "backup_failed": "ops_alarm",
+    "discovery_silence": "ops_alarm",
+    "tables_overdue": "ops_alarm",
+    "job_overdue": "ops_alarm",
+    "backup_overdue": "ops_alarm",
+    "dues_missing": "ops_alarm",
 }
 
 
@@ -140,11 +150,14 @@ def _kind_category(data: dict[str, Any] | None) -> str | None:
 
 
 def _inbox_details(data: dict[str, Any] | None, league_id: UUID | None) -> tuple[str, str] | None:
-    if league_id is None or data is None:
+    if data is None:
         return None
     kind = data.get("type")
     url = data.get("url")
     if not isinstance(kind, str) or kind not in INBOX_KIND_CATEGORY:
+        return None
+    # A league event is copied only with its league; an operations alarm is site-wide.
+    if league_id is None and INBOX_KIND_CATEGORY[kind] != "ops_alarm":
         return None
     if not isinstance(url, str) or not url.startswith("/") or url.startswith("//"):
         return None
@@ -175,7 +188,7 @@ def _record_inbox(
     session: AsyncSession,
     *,
     user_id: UUID,
-    league_id: UUID,
+    league_id: UUID | None,
     kind: str,
     title: str,
     body: str,
@@ -339,7 +352,6 @@ async def _prepare_notification(
 
     if inbox is not None:
         kind, url = inbox
-        assert league_id is not None
         _record_inbox(
             session,
             user_id=user_id,
@@ -444,7 +456,6 @@ async def prepare_collected_notifications(
         inbox = _inbox_details(intent.data, intent.league_id)
         if inbox is not None:
             kind, url = inbox
-            assert intent.league_id is not None
             _record_inbox(
                 session,
                 user_id=intent.user_id,

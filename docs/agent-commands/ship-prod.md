@@ -180,7 +180,7 @@ off, `api` and `payments` once it is on — without creating or deleting a resou
 deleting a variable. A plan that **creates** `payments` means the owner has not created it
 yet, or IaC did not match it by name; stop either way. Never pass
 `--show-values`, `--decrypt-variables`, or `--confirm-destructive`. Railway's
-TypeScript evaluator requires Node 22 or newer; the verified Node 24.21.0 runtime
+TypeScript evaluator requires Node 22 or newer; the verified Node 24.24.0 runtime
 satisfies that requirement:
 
 ```bash
@@ -190,7 +190,7 @@ RAILWAY_IAC_PLAN="$(mktemp /tmp/the-coupon-production-iac.XXXXXX.json)"
 RAILWAY_PROJECT_ID=e030ebe3-e7fc-43c9-9478-4e80cafaa126 \
 RAILWAY_ENVIRONMENT_ID=8f18cb49-5137-4557-900a-031bcab4ac38 \
 RAILWAY_SERVICE_ID=d59f4f17-3e7d-4b3b-bf40-30620150fa2f \
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+/opt/homebrew/bin/railway \
   config plan --file /Users/craigrobinson/the-coupon/.railway/railway.ts \
   --out "$RAILWAY_IAC_PLAN"
 ```
@@ -204,7 +204,7 @@ nvm use 24 --silent
 RAILWAY_PROJECT_ID=e030ebe3-e7fc-43c9-9478-4e80cafaa126 \
 RAILWAY_ENVIRONMENT_ID=8f18cb49-5137-4557-900a-031bcab4ac38 \
 RAILWAY_SERVICE_ID=d59f4f17-3e7d-4b3b-bf40-30620150fa2f \
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+/opt/homebrew/bin/railway \
   config apply --plan "$RAILWAY_IAC_PLAN" --yes
 rm "$RAILWAY_IAC_PLAN"
 ```
@@ -223,8 +223,8 @@ explicitly on every shipment or it goes stale and
 tiers:
 
 ```bash
-PATH="/Users/craigrobinson/.nvm/versions/node/v24.21.0/bin:$PATH" \
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
+/opt/homebrew/bin/railway \
   variables --set "RAILWAY_GIT_COMMIT_SHA=$(git -C /Users/craigrobinson/the-coupon rev-parse HEAD)" \
   --skip-deploys \
   --project e030ebe3-e7fc-43c9-9478-4e80cafaa126 \
@@ -247,9 +247,15 @@ Then run Railway from the repository root with every selector explicit.
 `git status --porcelain` immediately before this line, or uncommitted work ships
 to production:
 
+**Give the upload time on a slow line.** The archive is about 40 MB, and the CLI gives up
+after about 95 s by default: on a ~60 KB/s uplink on 22 Dec it failed six times that way,
+each leaving a `FAILED` deployment stuck at `SNAPSHOT_CODE` while production kept serving.
+`RAILWAY_HTTP_TIMEOUT=1500` (seconds) lets it wait, so set it on every upload:
+
 ```bash
-PATH="/Users/craigrobinson/.nvm/versions/node/v24.21.0/bin:$PATH" \
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+RAILWAY_HTTP_TIMEOUT=1500 \
+PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
+/opt/homebrew/bin/railway \
   up /Users/craigrobinson/the-coupon \
   --project e030ebe3-e7fc-43c9-9478-4e80cafaa126 \
   --environment 8f18cb49-5137-4557-900a-031bcab4ac38 \
@@ -260,13 +266,20 @@ PATH="/Users/craigrobinson/.nvm/versions/node/v24.21.0/bin:$PATH" \
 Poll for a terminal status with a delay between requests; a tight loop against
 the deployment API will rate-limit.
 
+**Record every failed upload.** An upload or build that fails leaves production unchanged,
+which is why such failures have gone unrecorded (seven of the last 60 API deployments by
+22 Dec, none named in STATUS). For each one, add to the shipment's STATUS line and
+`session-log.md` entry: the deployment id, the UTC time, the step it stopped at
+(`SNAPSHOT_CODE`, build, health check) and the error the CLI printed. Suspect this Mac's
+network before Railway: on 22 Dec the status page was green throughout.
+
 **When a deployment sits in `DEPLOYING` past its `healthcheckTimeout`, ask which
 step is stalled before touching anything.** `deployment list` reports only
 `DEPLOYING` and cannot localise it; the per-step breakdown can:
 
 ```bash
-PATH="/Users/craigrobinson/.nvm/versions/node/v24.21.0/bin:$PATH" \
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
+/opt/homebrew/bin/railway \
   api 'query E($id: String!) { deploymentEvents(id: $id, first: 10) { edges { node { step createdAt completedAt } } } }' \
   --variables '{"id":"<deployment-id>"}' --compact
 ```
@@ -293,8 +306,8 @@ environment, and service selectors until it is `SUCCESS`, or stop and roll
 back if it reaches a terminal failure:
 
 ```bash
-PATH="/Users/craigrobinson/.nvm/versions/node/v24.21.0/bin:$PATH" \
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
+/opt/homebrew/bin/railway \
   deployment list \
   --project e030ebe3-e7fc-43c9-9478-4e80cafaa126 \
   --environment 8f18cb49-5137-4557-900a-031bcab4ac38 \
@@ -380,7 +393,7 @@ its configured root, so passing `apps/web` as the upload root would incorrectly
 produce `apps/web/apps/web`.
 
 ```bash
-PATH="/Users/craigrobinson/.nvm/versions/node/v24.21.0/bin:/Users/craigrobinson/.nvm/versions/node/v20.20.2/bin:$PATH" \
+PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
 vercel deploy /Users/craigrobinson/the-coupon \
   --prod --yes --archive=tgz --format=json \
   --project prj_3h3OSNFDoPAySqTa9nVswUrMs0jJ \
@@ -416,7 +429,7 @@ with the previous application, stop and use a reviewed forward recovery plan.
 To restore the previous Vercel production deployment:
 
 ```bash
-PATH="/Users/craigrobinson/.nvm/versions/node/v24.21.0/bin:/Users/craigrobinson/.nvm/versions/node/v20.20.2/bin:$PATH" \
+PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
 vercel rollback <previous-vercel-deployment-id> --yes \
   --scope team_MVQMOaFtYHlwO5QVzSOZQ0Ud
 ```
@@ -424,8 +437,8 @@ vercel rollback <previous-vercel-deployment-id> --yes \
 To restore the previous Railway deployment:
 
 ```bash
-PATH="/Users/craigrobinson/.nvm/versions/node/v24.21.0/bin:$PATH" \
-/Users/craigrobinson/.nvm/versions/node/v20.20.2/lib/node_modules/@railway/cli/bin/railway \
+PATH="/Users/craigrobinson/.nvm/versions/node/v24.24.0/bin:$PATH" \
+/opt/homebrew/bin/railway \
   api \
   'mutation Rollback($id: String!) { deploymentRollback(id: $id) }' \
   --variables '{"id":"<previous-railway-deployment-id>"}' --compact

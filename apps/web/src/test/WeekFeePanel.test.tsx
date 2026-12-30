@@ -36,6 +36,16 @@ function strip(value: WeekFee, entry = "/leagues/league-a/weeks/week-a/fantasy")
 }
 
 describe("the week's payment strip", () => {
+  it("says in plain words when the £1 is owed, and names the credit (Batch 298)", () => {
+    strip(fee({ pooled_credit_pence: 250 }));
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(
+      screen.getByText(/owed for each Monday-to-Monday London week, whether or not you play/),
+    ).toBeVisible();
+    expect(screen.getByText(/Credit after your fees: £2\.50/)).toBeVisible();
+    expect(screen.queryByText(/participation|suspension|Pooled/)).toBeNull();
+  });
+
   it("offers Pay £1 for both games and folds the detail away until asked", () => {
     const { refresh } = strip(fee());
     const region = screen.getByRole("region", { name: "Payment for 28 Nov" });
@@ -47,10 +57,10 @@ describe("the week's payment strip", () => {
     );
     const details = screen.getByRole("button", { name: "Details" });
     expect(details).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByText(/Pooled credit after recorded fees/)).not.toBeVisible();
+    expect(screen.getByText(/Credit after your fees/)).not.toBeVisible();
     fireEvent.click(details);
     expect(details).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();
+    expect(screen.getByText(/Credit after your fees/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Check payment status" }));
     expect(refresh).toHaveBeenCalledTimes(1);
   });
@@ -73,7 +83,7 @@ describe("the week's payment strip", () => {
       "aria-expanded",
       "true",
     );
-    expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();
+    expect(screen.getByText(/Credit after your fees/)).toBeVisible();
     expect(region).toHaveFocus();
   });
 
@@ -93,7 +103,7 @@ describe("the week's payment strip", () => {
     expect(details).toHaveAttribute("aria-expanded", "true");
     expect(heading).not.toHaveClass("sr-only");
     expect(screen.getByText("One £1 a week covers both games.")).toBeVisible();
-    expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();
+    expect(screen.getByText(/Credit after your fees/)).toBeVisible();
   });
 
   it("shows a paid week's heading and detail when a #payment link lands on it", () => {
@@ -109,7 +119,7 @@ describe("the week's payment strip", () => {
     expect(screen.getByRole("heading", { name: "Payment for 28 Nov" })).not.toHaveClass(
       "sr-only",
     );
-    expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();
+    expect(screen.getByText(/Credit after your fees/)).toBeVisible();
     expect(region).toHaveFocus();
   });
 

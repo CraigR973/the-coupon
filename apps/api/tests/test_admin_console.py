@@ -36,7 +36,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-from src.auth import create_access_token, hash_pin, hash_token
+from src.auth import create_access_token, hash_token
 from src.database import AsyncSessionLocal
 from src.main import app
 from src.models.invite import Invite
@@ -56,6 +56,7 @@ from src.services.credentials import (
     PIN_SET_PUSH_TITLE,
     STAGE_RESET,
 )
+from tests.site_admin_pin import pin_hash_for
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set — Postgres-backed test"
@@ -81,7 +82,7 @@ async def _profile(role: UserRole = UserRole.player, pin: str = "8351") -> Profi
     async with AsyncSessionLocal() as session:
         profile = Profile(
             display_name=f"{role.value}-{uuid.uuid4().hex[:8]}",
-            pin_hash=hash_pin(pin),
+            pin_hash=pin_hash_for(role, pin),
             role=role,
         )
         session.add(profile)

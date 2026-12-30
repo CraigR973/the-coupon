@@ -27,6 +27,7 @@ import type { GameCard, LeagueGames } from './twoGameTypes';
  */
 export type HomeCardState =
   | 'pick_required'
+  | 'fantasy_open'
   | 'pick_submitted'
   | 'round_in_progress'
   | 'between_rounds';
@@ -55,6 +56,9 @@ export const HOME_CARD_STATE: Record<
   { label: string; variant: 'warning' | 'success' | 'default' | 'muted' }
 > = {
   pick_required: { label: 'Pick required', variant: 'warning' },
+  // Batch 299 (review UX290-03): Fantasy is optional (an empty slot only forgoes points), so a
+  // member short of six is told it is open, in a neutral colour, not warned.
+  fantasy_open: { label: 'Fantasy open', variant: 'default' },
   pick_submitted: { label: 'Pick submitted', variant: 'success' },
   round_in_progress: { label: 'Round in progress', variant: 'default' },
   between_rounds: { label: 'Between rounds', variant: 'muted' },
@@ -88,8 +92,13 @@ export interface TwoGameEntry {
  * on the same league (the week before the switch) counts exactly as it does elsewhere.
  */
 export interface TwoGameEntryFacts {
-  /** Open entries still missing the member's pick, soonest lock first. */
+  /**
+   * Open entries still missing a pick the member needs, soonest lock first: a Group pick or
+   * a legacy round's (Batch 299). Fantasy short of six is in `fantasy`, not here.
+   */
   needs: TwoGameEntry[];
+  /** Open Fantasy games short of six picks, soonest lock first (Batch 299). */
+  fantasy: TwoGameEntry[];
   /** Open entries the member has made, soonest lock first. */
   ready: TwoGameEntry[];
   /** Something has locked and is not final yet. */
@@ -100,18 +109,18 @@ export interface TwoGameEntryFacts {
 
 export function twoGameEntryFacts(league: LeagueGames, now = Date.now()): TwoGameEntryFacts {
   const needs: TwoGameEntry[] = [];
+  const fantasy: TwoGameEntry[] = [];
   const ready: TwoGameEntry[] = [];
   let inProgress = false;
   for (const card of league.games) {
     if (card.archived || card.entry_state === 'cancelled') continue;
     const locksAt = parseInstant(card.locks_at).getTime();
     if (card.entry_state === 'open' && now < locksAt) {
-      // Fantasy wants all six: an empty slot can only add points, never cost any.
-      const done =
-        card.game_kind === 'group'
-          ? !!card.my_entry?.pick
-          : (card.progress.slots_filled ?? 0) >= 6;
-      (done ? ready : needs).push({ locksAt: card.locks_at, destination: card.destination });
+      const entry = { locksAt: card.locks_at, destination: card.destination };
+      if (card.game_kind === 'group') (card.my_entry?.pick ? ready : needs).push(entry);
+      // Fantasy wants all six, but an empty slot only forgoes points, so it is never a
+      // required pick (Batch 299): it is open until six are in.
+      else ((card.progress.slots_filled ?? 0) >= 6 ? ready : fantasy).push(entry);
     } else if (now >= locksAt && !card.result.final) {
       inProgress = true;
     }
@@ -131,6 +140,7 @@ export function twoGameEntryFacts(league: LeagueGames, now = Date.now()): TwoGam
   const soonest = (a: TwoGameEntry, b: TwoGameEntry) =>
     parseInstant(a.locksAt).getTime() - parseInstant(b.locksAt).getTime();
   needs.sort(soonest);
+  fantasy.sort(soonest);
   ready.sort(soonest);
   const opensAt = league.next_game_opens_at;
   const upcoming =
@@ -139,6 +149,7 @@ export function twoGameEntryFacts(league: LeagueGames, now = Date.now()): TwoGam
       : undefined;
   return {
     needs,
+    fantasy,
     ready,
     inProgress,
     next:

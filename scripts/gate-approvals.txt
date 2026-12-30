@@ -1,0 +1,302 @@
+# Owner approvals for the quality guard (scripts/assert-quality-guardrails.sh). Batch 297.
+#
+# The guard reads this file from main, never from the branch it is judging, so a branch
+# cannot approve itself. Recording an approval is a commit to main that changes only this
+# file and the batch's BUILD_PLAN row, so it no longer edits a protected file and its own CI
+# run stays green. A batch branch that changes this file fails the guard.
+#
+# An approval commit must carry no "Coupon-Batch:" trailer. CI replays a push that has one as
+# that batch's own branch, and the guard refuses a batch branch that edits this file, so the
+# run would be red.
+#
+# Each approval also needs its BUILD_PLAN row open on main, carrying "**Gate maintenance
+# approved" or "**Oracle changes approved" and quoting every approved path in backticks.
+#
+# One approval per line, three fields separated by single spaces:
+#   gate <batch> <path>                a protected file that batch may change
+#   oracle-path <batch> <path>         a test file that batch may remove approved lines from
+#   oracle <batch> <path>|<line>       one exact removed line, trimmed (everything after the
+#                                      batch number, spaces included, is the fingerprint)
+# Blank lines and lines starting with # are ignored.
+
+gate 127 .github/workflows/ci.yml
+gate 127 scripts/ci-local.sh
+gate 127 apps/web/package.json
+gate 153 docs/agent-commands/phase-closeout.md
+gate 153 scripts/assert-quality-guardrails.sh
+gate 178 apps/web/vite.config.ts
+gate 198 scripts/assert-quality-guardrails.sh
+gate 198 scripts/ci-local.sh
+gate 198 scripts/check-closeout-safety.sh
+gate 198 docs/agent-commands/phase-closeout.md
+gate 199 docs/agent-commands/phase-closeout.md
+gate 199 .github/workflows/ci.yml
+gate 200 scripts/ci-local.sh
+gate 200 .github/workflows/ci.yml
+gate 201 scripts/check-closeout-safety.sh
+gate 201 docs/agent-commands/phase-closeout.md
+gate 202 apps/web/package.json
+gate 202 apps/web/vite.config.ts
+gate 202 apps/web/.eslintrc.cjs
+gate 202 apps/web/tsconfig.json
+gate 202 apps/web/tsconfig.node.json
+gate 202 apps/web/playwright.prod-bundle.config.ts
+gate 203 docs/agent-commands/phase-closeout.md
+gate 203 apps/api/pyproject.toml
+gate 203 scripts/check-deploy-drift.sh
+gate 204 scripts/check-closeout-safety.sh
+gate 204 docs/agent-commands/phase-closeout.md
+gate 207 scripts/check-deploy-drift.sh
+gate 229 .github/workflows/ci.yml
+oracle-path 173 apps/web/src/test/CouponSection.test.tsx
+oracle-path 173 apps/web/src/test/PickRow.test.tsx
+oracle 173 apps/web/src/test/CouponSection.test.tsx|expect(screen.getByText(/all legs won/i)).toBeTruthy();
+oracle 173 apps/web/src/test/CouponSection.test.tsx|expect(screen.getByText(/not all legs landed/i)).toBeTruthy();
+oracle 173 apps/web/src/test/CouponSection.test.tsx|it('shows what each leg scored', () => {
+oracle 173 apps/web/src/test/CouponSection.test.tsx|expect(screen.getByText('20 pts')).toBeTruthy();
+oracle 173 apps/web/src/test/CouponSection.test.tsx|expect(screen.getByText('0 pts')).toBeTruthy();
+oracle 173 apps/web/src/test/PickRow.test.tsx|expect(within(row).getByText('Won')).toBeTruthy();
+oracle 173 apps/web/src/test/PickRow.test.tsx|expect(within(row).getByText('20 pts')).toBeTruthy();
+oracle-path 175 apps/web/src/test/CurrentRoundPage.test.tsx
+oracle-path 175 apps/web/src/test/TopBar.test.tsx
+oracle-path 175 apps/web/e2e/coupon-flow.spec.ts
+oracle 175 apps/web/src/test/CurrentRoundPage.test.tsx|it('leads with the coupon while the member still holds no pick', async () => {
+oracle 175 apps/web/src/test/CurrentRoundPage.test.tsx|it('leads with the coupon once the pick is in and others are missing', async () => {
+oracle 175 apps/web/src/test/CurrentRoundPage.test.tsx|it('leads with the coupon before picks have even opened', async () => {
+oracle 175 apps/web/src/test/CurrentRoundPage.test.tsx|it('folds the legs away on first paint, so leading does not bury the slate', async () => {
+oracle 175 apps/web/src/test/CurrentRoundPage.test.tsx|it('leads with the completed coupon once every member has picked', async () => {
+oracle 175 apps/web/src/test/CurrentRoundPage.test.tsx|it('leads with the outcome once the round has settled', async () => {
+oracle 175 apps/web/src/test/CurrentRoundPage.test.tsx|expect(order()).toBe('coupon-first');
+oracle 175 apps/web/src/test/TopBar.test.tsx|it('adds extra iPhone safe-area clearance on the mobile header', () => {
+oracle 175 apps/web/src/test/TopBar.test.tsx|expect(header?.className).toContain('pt-[calc(env(safe-area-inset-top,0px)+1rem)]');
+oracle 175 apps/web/src/test/TopBar.test.tsx|expect(navRow?.className).toContain('h-16');
+oracle-path 176 apps/web/e2e/coupon-flow.spec.ts
+oracle 176 apps/web/e2e/coupon-flow.spec.ts|await expectDesktopColumns(standings.locator('> li').first(), standings.locator('> li').nth(1));
+oracle 176 apps/web/e2e/coupon-flow.spec.ts|expect(columns).toBe(2);
+oracle-path 177 apps/web/src/test/FootballPage.test.tsx
+oracle 177 apps/web/src/test/FootballPage.test.tsx|it('opens with every competition collapsed', async () => {
+oracle-path 179 apps/api/tests/test_admin_console.py
+oracle 179 apps/api/tests/test_admin_console.py|async def test_the_league_admin_reset_obeys_the_same_rule(client: AsyncClient) -> None:
+oracle 179 apps/api/tests/test_admin_console.py|assert response.status_code == 200, response.text
+oracle 179 apps/api/tests/test_admin_console.py|assert body["temp_pin"] is None, "no minted secret, and the field kept null for the deploy gap"
+oracle 179 apps/api/tests/test_admin_console.py|assert body["pin_cleared"] is True
+oracle 179 apps/api/tests/test_admin_console.py|assert body["sessions_revoked"] == 1
+oracle 179 apps/api/tests/test_admin_console.py|assert await _live_session_count(member.id) == 0
+oracle 179 apps/api/tests/test_admin_console.py|assert (await _reload(member.id)).pin_hash is None
+oracle 179 apps/api/tests/test_admin_console.py|assert refused.status_code == 403, refused.text
+oracle 179 apps/api/tests/test_admin_console.py|assert refused.json()["detail"] == "SITE_ADMIN_RESET_REQUIRED"
+oracle-path 181 apps/api/tests/test_league_display_name.py
+oracle-path 181 apps/api/tests/test_league_write_access.py
+oracle 181 apps/api/tests/test_league_display_name.py|assert accepted.status_code == 204, accepted.text
+oracle 181 apps/api/tests/test_league_display_name.py|assert again.status_code == 204, again.text
+oracle 181 apps/api/tests/test_league_display_name.py|assert allowed.status_code == 204, allowed.text
+oracle 181 apps/api/tests/test_league_display_name.py|assert await _override_of(league.id, impersonator.id) is None
+oracle 181 apps/api/tests/test_league_display_name.py|assert await _override_of(league.id, member.id) == "Gaffer"
+oracle 181 apps/api/tests/test_league_display_name.py|assert await _override_of(league.id, member.id) == "The Gaffer"
+oracle 181 apps/api/tests/test_league_display_name.py|assert await _override_of(league.id, member.id) is None
+oracle 181 apps/api/tests/test_league_display_name.py|assert claimed.status_code == 204, claimed.text
+oracle 181 apps/api/tests/test_league_display_name.py|assert cleared.status_code == 204, cleared.text
+oracle 181 apps/api/tests/test_league_display_name.py|assert first.status_code == 204
+oracle 181 apps/api/tests/test_league_display_name.py|assert refused.json()["detail"] == NAME_TAKEN_IN_LEAGUE
+oracle 181 apps/api/tests/test_league_display_name.py|assert refused.status_code == 409
+oracle 181 apps/api/tests/test_league_display_name.py|assert refused.status_code == 409, refused.text
+oracle 181 apps/api/tests/test_league_display_name.py|assert refused.status_code == 422, (repr(bad), refused.status_code, refused.text)
+oracle 181 apps/api/tests/test_league_display_name.py|async def test_a_free_name_is_accepted_and_stored_normalised(client: AsyncClient) -> None:
+oracle 181 apps/api/tests/test_league_display_name.py|async def test_an_override_colliding_with_another_members_name_is_refused(
+oracle 181 apps/api/tests/test_league_display_name.py|async def test_an_override_colliding_with_another_members_override_is_refused(
+oracle 181 apps/api/tests/test_league_display_name.py|async def test_clearing_the_override_still_works(client: AsyncClient) -> None:
+oracle 181 apps/api/tests/test_league_display_name.py|async def test_keeping_your_own_override_is_not_a_collision_with_yourself(
+oracle 181 apps/api/tests/test_league_display_name.py|async def test_the_charset_rules_are_the_registration_ones(client: AsyncClient) -> None:
+oracle 181 apps/api/tests/test_league_display_name.py|async def test_the_collision_check_ignores_case_and_padding(client: AsyncClient) -> None:
+oracle 181 apps/api/tests/test_league_display_name.py|async def test_the_same_name_is_free_in_a_different_league(client: AsyncClient) -> None:
+oracle 181 apps/api/tests/test_league_write_access.py|assert accepted.status_code == 204, accepted.text
+oracle 181 apps/api/tests/test_league_write_access.py|assert refused.status_code == 403, refused.text
+oracle 181 apps/api/tests/test_league_write_access.py|async def test_a_non_member_site_admin_is_refused_on_the_per_league_display_name(
+oracle 181 apps/api/tests/test_league_write_access.py|async def test_a_real_member_still_reaches_the_write_paths(client: AsyncClient) -> None:
+oracle-path 182 apps/web/src/test/csp.test.ts
+oracle 182 apps/web/src/test/csp.test.ts|expect(connect).toContain('https://api-production-0641.up.railway.app');
+oracle-path 188 apps/api/tests/test_cross_league_summary_cost.py
+oracle 188 apps/api/tests/test_cross_league_summary_cost.py|assert flat.count("GAMEWEEKS.") == 3, f"one projected column and two bounds: {flat}"
+oracle-path 190 apps/api/tests/test_request_budget.py
+oracle 190 apps/api/tests/test_request_budget.py|assert _pick_installation_limits()["day"] <= spare
+oracle 190 apps/api/tests/test_request_budget.py|assert _pick_installation_limits() == _pick_shared_limits()
+oracle-path 193 apps/api/tests/test_scheduler.py
+oracle 193 apps/api/tests/test_scheduler.py|assert str(live.trigger) == "cron[minute='*/10']"
+oracle 193 apps/api/tests/test_scheduler.py|"discover_fixtures": "cron[hour='6', minute='0']",
+oracle 193 apps/api/tests/test_scheduler.py|"refresh_slate": f"cron[hour='{settings.odds_refresh_slate_hours}', minute='0']",
+oracle 193 apps/api/tests/test_scheduler.py|"settle_gameweeks": "cron[hour='18,20,22', minute='0']",
+oracle 193 apps/api/tests/test_scheduler.py|"discover_full_catalogue": "cron[day_of_week='sun', hour='4', minute='0']",
+oracle 193 apps/api/tests/test_scheduler.py|"warm_odds_marker": "cron[hour='7', minute='0']",
+oracle-path 195 apps/web/src/test/RegisterPage.test.tsx
+oracle 195 apps/web/src/test/RegisterPage.test.tsx|it('refuses a mismatched confirmation without calling the API', async () => {
+oracle 195 apps/web/src/test/RegisterPage.test.tsx|it('refuses a name that is too short without calling the API', async () => {
+oracle 195 apps/web/src/test/RegisterPage.test.tsx|it('refuses a name with characters the login form cannot reproduce', async () => {
+oracle 195 apps/web/src/test/RegisterPage.test.tsx|expect(fetchMock).not.toHaveBeenCalled();
+oracle-path 203 apps/api/tests/test_request_budget.py
+oracle 203 apps/api/tests/test_request_budget.py|def test_no_number_of_leagues_can_exceed_the_installation_plan(leagues: int) -> None:
+oracle 203 apps/api/tests/test_request_budget.py|assert bounded <= installation
+oracle 203 apps/api/tests/test_request_budget.py|assert bounded <= HOURLY_LIMIT
+oracle 203 apps/api/tests/test_request_budget.py|assert unbounded > installation, "the premise: without the bucket this overshoots"
+oracle 203 apps/api/tests/test_request_budget.py|def test_no_number_of_leagues_can_exceed_the_installation_plan_across_a_day(
+oracle 203 apps/api/tests/test_request_budget.py|assert bounded <= _pick_installation_limits()["day"]
+oracle 203 apps/api/tests/test_request_budget.py|assert bounded <= DAILY_LIMIT
+oracle-path 208 apps/api/tests/test_payments_service.py
+oracle 208 apps/api/tests/test_payments_service.py|def test_the_payments_route_table_is_only_the_health_pair() -> None:
+oracle 208 apps/api/tests/test_payments_service.py|assert paths == {"/health", "/health/ready"}
+oracle-path 209 apps/api/tests/test_pay_to_pick.py
+oracle-path 209 apps/web/src/test/PayPanel.test.tsx
+oracle 209 apps/api/tests/test_pay_to_pick.py|async def test_the_round_payload_carries_the_fee_and_hides_the_link_until_confirmed(
+oracle 209 apps/web/src/test/PayPanel.test.tsx|it('offers the league’s payment link as a button once the member is confirmed 18+', () => {
+oracle 209 apps/web/src/test/PayPanel.test.tsx|it('asks for the one-time 18+ confirmation before any link is shown', () => {
+oracle 209 apps/web/src/test/PayPanel.test.tsx|expect(screen.getByRole('button', { name: /i’m 18 or over/i })).toBeTruthy();
+oracle 209 apps/web/src/test/PayPanel.test.tsx|it('records the confirmation and re-reads the round, which is what brings the link', async () => {
+oracle 209 apps/web/src/test/PayPanel.test.tsx|expect(posted[0]).toMatch(/\/api\/v1\/leagues\/2-1-hibs\/adult-confirmation$/);
+oracle 209 apps/web/src/test/PayPanel.test.tsx|expect(invalidate).toHaveBeenCalledWith({ queryKey: keys.gameweek.all('2-1-hibs') }),
+oracle-path 235 apps/web/src/test/FantasyPickSlip.test.tsx
+oracle-path 235 apps/web/src/test/FantasyWeekPage.test.tsx
+oracle-path 235 apps/web/src/test/GroupCouponLayout.test.tsx
+oracle-path 235 apps/web/e2e/two-game-fantasy.spec.ts
+oracle 235 apps/web/src/test/FantasyPickSlip.test.tsx|expect(screen.getByRole("button", { name: "Fill slot 3" })).toBeEnabled(),
+oracle 235 apps/web/src/test/FantasyPickSlip.test.tsx|expect(screen.getByRole("button", { name: "Replace slot 6" })).toBeEnabled(),
+oracle 235 apps/web/src/test/FantasyPickSlip.test.tsx|expect(screen.getByRole("region", { name: "Choose fixture for slot 3" })).toBeTruthy();
+oracle 235 apps/web/src/test/FantasyPickSlip.test.tsx|expect(screen.getByRole("region", { name: "Fantasy fixtures" })).toBeTruthy();
+oracle 235 apps/web/src/test/FantasyPickSlip.test.tsx|expect(write.mock.calls[0][0]).toBe(`${gamePath(target)}/slots/3`);
+oracle 235 apps/web/src/test/FantasyPickSlip.test.tsx|expect(write.mock.calls[1][0]).toBe(`${gamePath(target)}/slots/1`);
+oracle 235 apps/web/src/test/FantasyPickSlip.test.tsx|it("points the fixture list at one slot from Fill slot until Done", async () => {
+oracle 235 apps/web/src/test/FantasyWeekPage.test.tsx|expect(
+oracle 235 apps/web/src/test/FantasyWeekPage.test.tsx|expect(screen.getByRole("button", { name: "Fill slot 1" })).toBeDisabled();
+oracle 235 apps/web/src/test/FantasyWeekPage.test.tsx|expect(screen.getByRole("button", { name: "Fill slot 1" })).toBeEnabled(),
+oracle 235 apps/web/src/test/FantasyWeekPage.test.tsx|expect(screen.getByRole("button", { name: "Fill slot 2" })).toBeEnabled();
+oracle 235 apps/web/src/test/GroupCouponLayout.test.tsx|expect(write).toHaveBeenCalledTimes(1);
+oracle-path 238 apps/web/src/test/GroupCouponLayout.test.tsx
+oracle 238 apps/web/src/test/GroupCouponLayout.test.tsx|it("folds the competitions, the first open, counting the games already picked", async () => {
+oracle-path 243 apps/web/src/test/DashboardPage.test.tsx
+oracle-path 243 apps/web/src/test/coupon.test.ts
+oracle-path 243 apps/web/e2e/two-game-fantasy.spec.ts
+oracle 243 apps/web/src/test/DashboardPage.test.tsx|expect(hero.textContent).toContain('2 leagues, one clear view of every round');
+oracle 243 apps/web/src/test/coupon.test.ts|expect(formatCombinedOdds(999_999.99)).toBe('999999.99');
+oracle-path 244 apps/web/src/test/FantasyPickSlip.test.tsx
+oracle-path 244 apps/web/src/test/gameSwitch.test.ts
+oracle 244 apps/web/src/test/FantasyPickSlip.test.tsx|expect(within(weeks).getByRole("link", { name: "28 Nov · Open" })).toHaveAttribute(
+oracle 244 apps/web/src/test/gameSwitch.test.ts|it("lists every current week of one game, oldest first, for the week strip", () => {
+oracle 244 apps/web/src/test/gameSwitch.test.ts|expect(currentWeeks(games, "fantasy").map((value) => value.week_label)).toEqual([
+oracle 244 apps/web/src/test/gameSwitch.test.ts|it("passes over a game the member has already played for one they have not", () => {
+oracle-path 245 apps/web/src/test/FantasyPickSlip.test.tsx
+oracle-path 245 apps/web/src/test/GroupCouponLayout.test.tsx
+oracle-path 245 apps/web/src/test/typeVoice.test.ts
+oracle 245 apps/web/src/test/FantasyPickSlip.test.tsx|it("starts every competition folded when the week has more than one", async () => {
+oracle 245 apps/web/src/test/FantasyPickSlip.test.tsx|expect(first).toHaveAttribute("aria-expanded", "false");
+oracle 245 apps/web/src/test/FantasyPickSlip.test.tsx|expect(second).toHaveAttribute("aria-expanded", "false");
+oracle 245 apps/web/src/test/FantasyPickSlip.test.tsx|expect(screen.queryByRole("button", { name: /^Choose Home 1 to win/ })).toBeNull();
+oracle 245 apps/web/src/test/GroupCouponLayout.test.tsx|it("starts every competition folded, counting the games already picked", async () => {
+oracle 245 apps/web/src/test/GroupCouponLayout.test.tsx|expect(screen.queryByRole("button", { name: "Choose Home 3 to win" })).toBeNull();
+oracle 245 apps/web/src/test/GroupCouponLayout.test.tsx|expect(screen.queryByRole("button", { name: "Choose Home 4 to win" })).toBeNull();
+oracle 245 apps/web/src/test/GroupCouponLayout.test.tsx|expect(choice("Choose Home 4 to win")).toBeEnabled();
+oracle-path 249 apps/web/src/test/GroupCouponLayout.test.tsx
+oracle-path 249 apps/web/src/test/GroupRefreshFailure.test.tsx
+oracle-path 249 apps/web/src/test/FantasyPickSlip.test.tsx
+oracle-path 249 apps/web/src/test/FantasyWeekPage.test.tsx
+oracle-path 249 apps/web/e2e/two-game-group.spec.ts
+oracle-path 249 apps/web/e2e/two-game-fantasy.spec.ts
+oracle 249 apps/web/src/test/GroupCouponLayout.test.tsx|expect(status()).toHaveTextContent("2 of 4 contributed · 2 missing contributors.");
+oracle 249 apps/web/src/test/GroupCouponLayout.test.tsx|expect(status()).toHaveTextContent("Your saved contribution: Home 2");
+oracle 249 apps/web/src/test/GroupCouponLayout.test.tsx|expect(status()).toHaveTextContent("Your saved contribution: Home 3");
+oracle 249 apps/web/src/test/GroupCouponLayout.test.tsx|expect(status()).toHaveTextContent("Your saved contribution: Draw"),
+oracle 249 apps/web/src/test/GroupCouponLayout.test.tsx|expect(screen.queryByRole("button", { name: "Copy text" })).toBeNull();
+oracle 249 apps/web/src/test/GroupCouponLayout.test.tsx|expect(status()).toHaveTextContent("1 of 4 contributed · 3 missing contributors.");
+oracle 249 apps/web/src/test/FantasyWeekPage.test.tsx|expect(first).toHaveTextContent("Pending results · 0 points");
+oracle-path 259 apps/web/src/test/FantasyPickSlip.test.tsx
+oracle-path 259 apps/web/src/test/GroupCouponLayout.test.tsx
+oracle 259 apps/web/src/test/FantasyPickSlip.test.tsx|it("starts every competition open under its header, with a chip to jump to each", async () => {
+oracle 259 apps/web/src/test/GroupCouponLayout.test.tsx|it("starts every competition open, counting the games already picked", async () => {
+oracle-path 264 apps/web/src/test/FootballPage.test.tsx
+oracle 264 apps/web/src/test/FootballPage.test.tsx|it('opens the first competition and leaves every other one collapsed', async () => {
+oracle-path 269 apps/api/tests/test_fotmob_health.py
+oracle 269 apps/api/tests/test_fotmob_health.py|assert await notify_football_provider_trouble(session, second) is True
+oracle 269 apps/api/tests/test_fotmob_health.py|assert len(await _degraded_rows(session)) == 2
+oracle-path 270 apps/api/tests/test_two_game_reads.py
+oracle 270 apps/api/tests/test_two_game_reads.py|assert all(set(member) == summary for member in card["members"])
+oracle 270 apps/api/tests/test_two_game_reads.py|assert alices_fixture not in json.dumps(card["members"])
+oracle-path 272 apps/web/src/test/PlayerProfilePage.test.tsx
+oracle-path 272 apps/web/src/test/FantasyMemberPicks.test.tsx
+oracle-path 272 apps/web/src/test/HomeTwoGames.test.tsx
+oracle 272 apps/web/src/test/PlayerProfilePage.test.tsx|it('sends "How each week went" to this league\'s results', async () => {
+oracle 272 apps/web/src/test/PlayerProfilePage.test.tsx|expect(link.getAttribute('href')).toBe('/leagues/the-coupon/predictions/results');
+oracle 272 apps/web/src/test/FantasyMemberPicks.test.tsx|expect(within(totals).getByText("Bob: 44 points · Waiting for results").closest("details")).toBeNull();
+oracle 272 apps/web/src/test/HomeTwoGames.test.tsx|expect(within(last).getAllByRole('link')).toHaveLength(2);
+oracle-path 275 apps/web/src/test/FootballPage.test.tsx
+oracle-path 275 apps/web/src/test/footballResults.test.ts
+oracle 275 apps/web/src/test/FootballPage.test.tsx|it('names every result-bearing day in the strip, oldest to newest', async () => {
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(dayChips().map((chip) => chip.getAttribute('data-date'))).toEqual([
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(screen.queryByTestId('result-day-carousel')).toBeNull();
+oracle 275 apps/web/src/test/FootballPage.test.tsx|it('hides the carousel when there is only one day to move between', async () => {
+oracle 275 apps/web/src/test/FootballPage.test.tsx|it('walks back and forward through the days with the browser buttons', async () => {
+oracle 275 apps/web/src/test/FootballPage.test.tsx|it('steps to the previous day and back to the next', async () => {
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-next')).toBeDisabled();
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-previous')).not.toBeDisabled();
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-previous')).toBeDisabled();
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-next')).not.toBeDisabled();
+oracle 275 apps/web/src/test/FootballPage.test.tsx|it('marks one day current and makes only that one tabbable', async () => {
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-2026-05-02').getAttribute('aria-label')).toBe(
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(screen.getByTestId('result-day-2026-04-25').getAttribute('aria-label')).toBe(
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(document.activeElement).toBe(screen.getByTestId('result-day-2026-04-25'));
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(document.activeElement).toBe(screen.getByTestId('result-day-2026-05-02'));
+oracle 275 apps/web/src/test/FootballPage.test.tsx|it('holds every day control above the 44px touch floor', async () => {
+oracle 275 apps/web/src/test/FootballPage.test.tsx|it('scrolls a season of days inside the strip rather than widening the page', async () => {
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(chips).toHaveLength(28);
+oracle 275 apps/web/src/test/FootballPage.test.tsx|expect(football.some((url) => url.endsWith('/api/v1/football/results'))).toBe(true);
+oracle 275 apps/web/src/test/footballResults.test.ts|describe('resolveResultDay', () => {
+oracle 275 apps/web/src/test/footballResults.test.ts|it('defaults to the latest day we hold', () => {
+oracle 275 apps/web/src/test/footballResults.test.ts|expect(resolveResultDay(days, undefined)?.date).toBe('2026-05-02');
+oracle 275 apps/web/src/test/footballResults.test.ts|it('opens the day a link names', () => {
+oracle 275 apps/web/src/test/footballResults.test.ts|expect(resolveResultDay(days, '2026-04-25')?.date).toBe('2026-04-25');
+oracle 275 apps/web/src/test/footballResults.test.ts|it('falls back to the latest day for a date with no results, or no date at all', () => {
+oracle 275 apps/web/src/test/footballResults.test.ts|expect(resolveResultDay(days, '2026-04-26')?.date).toBe('2026-05-02');
+oracle 275 apps/web/src/test/footballResults.test.ts|expect(resolveResultDay(days, 'banana')?.date).toBe('2026-05-02');
+oracle 275 apps/web/src/test/footballResults.test.ts|it('has nothing to resolve before any results are held', () => {
+oracle 275 apps/web/src/test/footballResults.test.ts|expect(resolveResultDay([], '2026-05-02')).toBeUndefined();
+oracle-path 280 apps/web/src/test/LoginPage.test.tsx
+oracle 280 apps/web/src/test/LoginPage.test.tsx|expect(screen.getByText(/one pick\. one coupon\. every saturday/i)).toBeTruthy();
+oracle-path 295 apps/api/tests/test_odds_api.py
+oracle 295 apps/api/tests/test_odds_api.py|assert {o.outcome for o in settlement.outcomes if o.won} == {Outcome.AWAY, Outcome.YES}
+gate 297 AGENTS.md
+gate 297 apps/web/package.json
+gate 297 docs/agent-commands/phase-closeout.md
+gate 297 scripts/assert-quality-guardrails.sh
+gate 297 scripts/ci-local.sh
+oracle-path 297 apps/api/tests/test_dependency_floors.py
+oracle-path 297 apps/api/tests/test_osv_critical_gate.py
+oracle 297 apps/api/tests/test_dependency_floors.py|def test_the_cryptography_ceiling_is_a_wheel_decision_not_a_security_one() -> None:
+oracle 297 apps/api/tests/test_dependency_floors.py|assert _pin("cryptography") <= (48, 0, 1)
+oracle 297 apps/api/tests/test_osv_critical_gate.py|assert "--exceptions .github/osv-critical-exceptions.json" in text
+oracle 297 apps/api/tests/test_osv_critical_gate.py|def test_the_committed_exceptions_file_reads_and_every_entry_expires() -> None:
+oracle 297 apps/api/tests/test_osv_critical_gate.py|assert data["exceptions"], "an empty list belongs in a deleted file, not a kept one"
+oracle 297 apps/api/tests/test_osv_critical_gate.py|assert entry["id"] and entry["package"] and entry["reason"]
+oracle 297 apps/api/tests/test_osv_critical_gate.py|assert len(entry["until"]) == 10 and entry["until"][4] == "-"
+oracle-path 299 apps/web/src/test/home.test.ts
+oracle-path 299 apps/web/src/test/homeGames.test.ts
+oracle 299 apps/web/src/test/home.test.ts|it('names all four states', () => {
+oracle 299 apps/web/src/test/homeGames.test.ts|it('waits on a missing group pick and on any empty fantasy slot, soonest lock first', () => {
+oracle-path 298 apps/web/src/test/AboutPage.test.tsx
+oracle-path 298 apps/web/src/test/FantasyPickSlip.test.tsx
+oracle-path 298 apps/web/src/test/FantasyReserve.test.tsx
+oracle-path 298 apps/web/src/test/MemberWeeksPage.test.tsx
+oracle-path 298 apps/web/src/test/OwnerCorrections.test.tsx
+oracle-path 298 apps/web/src/test/WeekFeePanel.test.tsx
+oracle 298 apps/web/src/test/AboutPage.test.tsx|expect(screen.getByText(/pay your £1 for the week before you pick in either/i)).toBeTruthy();
+oracle 298 apps/web/src/test/FantasyPickSlip.test.tsx|expect(price("Choose Home 1 to win at 2.1500")).toHaveAttribute(
+oracle 298 apps/web/src/test/FantasyReserve.test.tsx|expect(screen.getByRole("button", { name: "Choose Home 7 to win at 2.1500" })).toBeEnabled(),
+oracle 298 apps/web/src/test/MemberWeeksPage.test.tsx|expect(within(round).getByRole("link", { name: "Legacy round" })).toHaveAttribute("href", august.destination);
+oracle 298 apps/web/src/test/OwnerCorrections.test.tsx|expect(within(history).getByRole('link', { name: 'Legacy round · 14 Nov 2026' })).toHaveAttribute('href', legacy.destination);
+oracle 298 apps/web/src/test/WeekFeePanel.test.tsx|expect(screen.getByText(/Pooled credit after recorded fees/)).not.toBeVisible();
+oracle 298 apps/web/src/test/WeekFeePanel.test.tsx|expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();
+oracle-path 316 apps/web/src/test/OwnerCorrections.test.tsx
+oracle-path 316 apps/web/e2e/two-game-fantasy.spec.ts
+oracle-path 316 apps/web/e2e/two-game-group.spec.ts
+oracle 316 apps/web/src/test/OwnerCorrections.test.tsx|expect(old.getByText('£1.00 per legacy round · Paid through this round')).toBeVisible();
+oracle 316 apps/web/src/test/OwnerCorrections.test.tsx|expect(screen.getByText('£1.00 per legacy round · £2.50 owed through this round')).toBeVisible();
+oracle 316 apps/web/src/test/OwnerCorrections.test.tsx|expect(screen.getByText('No legacy entry fee required.')).toBeVisible();
+oracle 316 apps/web/e2e/two-game-fantasy.spec.ts|await expect(legacyCard).toContainText("£1.00 per legacy round · Paid through this round");
+oracle 316 apps/web/e2e/two-game-group.spec.ts|.getByRole("link", { name: "Open this legacy week", exact: true })
+gate 317 apps/web/package.json
+gate 317 scripts/assert-quality-guardrails.sh

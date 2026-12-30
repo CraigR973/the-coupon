@@ -10,7 +10,7 @@ import {
   storeTokens,
   type StoredPlayer,
 } from '../lib/tokens';
-import { API_BASE, PIN_NOT_SET, refreshStoredSession } from '../lib/api';
+import { API_BASE, PIN_NOT_SET, fetchPinRule, refreshStoredSession } from '../lib/api';
 import { forgetLeagueContext } from '../lib/leagueRecency';
 
 interface AuthState {
@@ -38,6 +38,8 @@ interface AuthContextValue extends AuthState {
   /** Update a subset of the stored player (e.g. after avatar upload). */
   updatePlayer: (patch: Partial<StoredPlayer>) => void;
   unlockStoredSession: (pin: string) => Promise<void>;
+  /** Ask the API again whether this account still has to choose a longer PIN (Batch 303). */
+  refreshPinRule: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -79,6 +81,7 @@ function playerFromApiResponse(data: {
     timezone: string;
     odds_format?: string;
     avatar_url?: string | null;
+    must_choose_longer_pin?: boolean;
   };
 }): StoredPlayer {
   return {
@@ -88,6 +91,7 @@ function playerFromApiResponse(data: {
     timezone: data.player.timezone,
     oddsFormat: data.player.odds_format === 'fractional' ? 'fractional' : 'decimal',
     avatarUrl: data.player.avatar_url ?? null,
+    mustChooseLongerPin: data.player.must_choose_longer_pin,
   };
 }
 
@@ -261,6 +265,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  /**
+   * Batch 303. Signing in says whether this account must choose a longer PIN, but a phone
+   * already signed in was never told. So a site admin's phone asks when it opens and when it
+   * comes back to the front, until the API has said the PIN is fine. Nobody else's asks.
+   *
+   * The answer is taken whole, missing included: an API from before the rule does not send the
+   * field, and must leave this account as it always was rather than stuck behind the screen.
+   */
+  const signedInId = state.player?.id;
+  const refreshPinRule = useCallback(async () => {
+    const me = await fetchPinRule();
+    if (me && me.id === getStoredPlayer()?.id) {
+      updatePlayer({ mustChooseLongerPin: me.must_choose_longer_pin });
+    }
+  }, [updatePlayer]);
+  const pinRuleUnsettled =
+    state.player?.role === 'admin' &&
+    state.player.mustChooseLongerPin !== false &&
+    !state.sessionUnlockRequired;
+  useEffect(() => {
+    if (!signedInId || !pinRuleUnsettled) return;
+    const ask = () => {
+      if (document.visibilityState !== 'hidden') void refreshPinRule();
+    };
+    ask();
+    document.addEventListener('visibilitychange', ask);
+    return () => document.removeEventListener('visibilitychange', ask);
+  }, [signedInId, pinRuleUnsettled, refreshPinRule]);
+
   const unlockStoredSession = useCallback(async (pin: string) => {
     if (!lockedPlayer) return;
 
@@ -314,12 +347,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Batch 165. The spread built a new object on every render of this provider, which
   // wraps the entire app — so every `useAuth` consumer re-rendered whether or not
-  // anything about the session had changed. All five functions are already `useCallback`,
+  // anything about the session had changed. All six functions are already `useCallback`,
   // so the only moving part is `state` itself, which is what a consumer actually cares
   // about.
   const value = useMemo(
-    () => ({ ...state, login, register, logout, updatePlayer, unlockStoredSession }),
-    [state, login, register, logout, updatePlayer, unlockStoredSession],
+    () => ({
+      ...state,
+      login,
+      register,
+      logout,
+      updatePlayer,
+      unlockStoredSession,
+      refreshPinRule,
+    }),
+    [state, login, register, logout, updatePlayer, unlockStoredSession, refreshPinRule],
   );
 
   return (

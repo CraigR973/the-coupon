@@ -52,6 +52,7 @@ from src.services.weekly_fees import bill_all
 from tests import test_two_game_fantasy as entries
 from tests import test_two_game_settlement as settlement
 from tests import two_game_test_store as stores
+from tests.site_admin_pin import pin_hash_for
 
 baseline_db_engine = stores.baseline_db_engine
 result_store = stores.result_store
@@ -116,7 +117,9 @@ async def hibs(db_engine, monkeypatch):
     sessions = async_sessionmaker(db_engine, expire_on_commit=False)
     tag = uuid.uuid4().hex
     async with sessions() as db, db.begin():
-        admin = Profile(display_name=f"Owner {tag}", pin_hash="x", role=UserRole.admin)
+        admin = Profile(
+            display_name=f"Owner {tag}", pin_hash=pin_hash_for(UserRole.admin), role=UserRole.admin
+        )
         members = [Profile(display_name=f"Member {i} {tag}", pin_hash="x") for i in range(3)]
         db.add_all([admin, *members])
         await db.flush()
@@ -204,7 +207,9 @@ async def hibs(db_engine, monkeypatch):
 async def site_admin(f) -> Profile:
     async with f.sessions() as db, db.begin():
         admin = Profile(
-            display_name=f"Site admin {uuid.uuid4().hex}", pin_hash="x", role=UserRole.admin
+            display_name=f"Site admin {uuid.uuid4().hex}",
+            pin_hash=pin_hash_for(UserRole.admin),
+            role=UserRole.admin,
         )
         db.add(admin)
     return admin

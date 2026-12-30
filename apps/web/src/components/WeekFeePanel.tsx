@@ -143,8 +143,8 @@ export function WeekFeePanel({
       >
         {!owed && note}
         <p className="text-sm text-text-secondary">
-          £1 is owed each Monday-to-Monday London week, regardless of
-          participation, fixtures or suspension. Payments clear the oldest fees
+          £1 is owed for each Monday-to-Monday London week, whether or not you
+          play, even in a week with no games. Payments clear the oldest fees
           first.
         </p>
         <p className="text-sm">
@@ -165,7 +165,7 @@ export function WeekFeePanel({
           </ul>
         )}
         <p className="text-sm">
-          Pooled credit after recorded fees: {money(fee.pooled_credit_pence)}.
+          Credit after your fees: {money(fee.pooled_credit_pence)}.
         </p>
       </div>
     </section>

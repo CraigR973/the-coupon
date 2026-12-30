@@ -44,6 +44,7 @@ from src.services.weekly_fees import (
     track_join,
 )
 from tests import test_weekly_fees as fee_tests
+from tests.site_admin_pin import pin_hash_for
 from tests.test_weekly_fees import W0, W1, W2, W3, dues, fantasy, seed
 
 db = fee_tests.db
@@ -71,7 +72,9 @@ async def test_delayed_queued_fake_payment_counts_only_after_unchanged_assignmen
         entry_id = entry.id
     async with sessions() as db, db.begin():
         admin = Profile(
-            display_name=f"Billing admin {uuid.uuid4().hex}", pin_hash="x", role=UserRole.admin
+            display_name=f"Billing admin {uuid.uuid4().hex}",
+            pin_hash=pin_hash_for(UserRole.admin),
+            role=UserRole.admin,
         )
         db.add(admin)
         await db.flush()

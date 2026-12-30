@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { GameIntents, type GameIntent } from "../lib/gameIntents";
+import { CONFIRMED_NOTICE_MS, GameIntents, type GameIntent } from "../lib/gameIntents";
 import { ApiError, NetworkError } from "../lib/api";
 import type { GameEntry, GameTarget } from "../lib/twoGameTypes";
 const target: GameTarget = {
@@ -263,5 +263,107 @@ describe("addressed deferred operations", () => {
     engine.choose(target, 1, choice, 0);
     await settled(engine, "confirmed");
     expect(changed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Batch 298: a saved-pick notice clears itself", () => {
+  it("shows 'Saved choice confirmed.' for about 3 seconds, then leaves the tile", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let current = entry(0);
+      const engine = new GameIntents("alice", {
+        member: () => "alice",
+        read: async () => current,
+        write: async (_path, body) => {
+          current = entry(1, body.operation_id);
+          return current;
+        },
+      });
+      engine.choose(target, 1, choice, 0);
+      await settled(engine, "confirmed");
+      expect(engine.getSnapshot()[0].message).toBe("Saved choice confirmed.");
+      vi.advanceTimersByTime(CONFIRMED_NOTICE_MS - 100);
+      expect(engine.getSnapshot()).toHaveLength(1);
+      vi.advanceTimersByTime(200);
+      expect(engine.getSnapshot()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts the 3 seconds again for a newer confirmation on the same slot", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let current = entry(0);
+      const engine = new GameIntents("alice", {
+        member: () => "alice",
+        read: async () => current,
+        write: async (_path, body) => {
+          current = entry(current.revision + 1, body.operation_id);
+          return current;
+        },
+      });
+      engine.choose(target, 1, choice, 0);
+      await settled(engine, "confirmed");
+      vi.advanceTimersByTime(CONFIRMED_NOTICE_MS - 1_000);
+      engine.choose(target, 1, { ...choice, outcome: "AWAY" }, 1);
+      await settled(engine, "confirmed");
+      // Past the first notice's 3 seconds, the newer one is still up.
+      vi.advanceTimersByTime(1_500);
+      expect(engine.getSnapshot()).toHaveLength(1);
+      vi.advanceTimersByTime(CONFIRMED_NOTICE_MS);
+      expect(engine.getSnapshot()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never clears an error by itself", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const engine = new GameIntents("alice", {
+        member: () => "alice",
+        read: async () => entry(0),
+        write: async () => {
+          throw new ApiError(409, "Refused", { code: "PRICE_MOVED" });
+        },
+      });
+      engine.choose(target, 1, choice, 0);
+      await settled(engine, "refused");
+      vi.advanceTimersByTime(CONFIRMED_NOTICE_MS * 10);
+      expect(engine.getSnapshot()).toHaveLength(1);
+      expect(engine.getSnapshot()[0].message).toBe("Refused");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never clears a newer choice made on the same slot", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let current = entry(0);
+      const hold = deferred<void>();
+      let writes = 0;
+      const engine = new GameIntents("alice", {
+        member: () => "alice",
+        read: async () => current,
+        write: async (_path, body) => {
+          writes += 1;
+          if (writes === 2) await hold.promise;
+          current = entry(current.revision + 1, body.operation_id);
+          return current;
+        },
+      });
+      engine.choose(target, 1, choice, 0);
+      await settled(engine, "confirmed");
+      engine.choose(target, 1, { ...choice, outcome: "AWAY" }, 1);
+      vi.advanceTimersByTime(CONFIRMED_NOTICE_MS + 100);
+      expect(engine.getSnapshot()).toHaveLength(1);
+      expect(engine.getSnapshot()[0].body.outcome).toBe("AWAY");
+      hold.resolve();
+      await settled(engine, "confirmed");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

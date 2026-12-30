@@ -43,7 +43,7 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Skeleton } from '../components/ui/skeleton';
 import { cn } from '../lib/utils';
-import { useExpiry } from '@/hooks/useExpiry';
+import { useExpiry, useRedrawAt } from '@/hooks/useExpiry';
 import { Countdown } from '@/components/Countdown';
 import { ResultLateLine } from '@/components/ResultLateLine';
 
@@ -57,6 +57,8 @@ const PICKABLE: ReadonlySet<GameweekStatus> = new Set(['scheduled', 'open']);
 
 type HomeAction =
   | { kind: 'pick'; count: number; slug: string; league: string; at: string; to: string }
+  // Batch 299: no required pick, but a Fantasy game is open and short of six.
+  | { kind: 'fantasy'; slug: string; league: string; at: string; to: string }
   | {
       kind: 'upcoming';
       slug: string;
@@ -136,6 +138,24 @@ function homeActionFor(
       count: needsPick.length,
       slug: first.slug,
       league: first.league,
+      at: first.at,
+      to: first.to,
+    };
+  }
+
+  const fantasyOpen = facts
+    .flatMap(({ league, facts: { fantasy } }) =>
+      fantasy.length > 0
+        ? [{ league, at: fantasy[0]!.locksAt, to: fantasy[0]!.destination }]
+        : [],
+    )
+    .sort((a, b) => parseInstant(a.at).getTime() - parseInstant(b.at).getTime());
+  if (fantasyOpen.length > 0) {
+    const first = fantasyOpen[0]!;
+    return {
+      kind: 'fantasy',
+      slug: first.league.slug,
+      league: first.league.name,
       at: first.at,
       to: first.to,
     };
@@ -471,7 +491,9 @@ function HomeHero({
               <p className="font-sans text-base font-semibold leading-snug text-text-primary">
                 {action.kind === 'pick'
                   ? `${action.count} ${action.count === 1 ? 'league needs' : 'leagues need'} a pick`
-                  : action.openPicksReady
+                  : action.kind === 'fantasy'
+                    ? 'Fantasy open'
+                    : action.openPicksReady
                     ? 'All open picks are in'
                     : action.kind === 'upcoming'
                       ? 'Nothing needs you yet'
@@ -484,7 +506,12 @@ function HomeHero({
                 >
                   <span>
                     {action.league}{' '}
-                    {action.kind === 'pick' ? 'locks' : 'opens'} in{' '}
+                    {action.kind === 'fantasy'
+                      ? 'Fantasy locks'
+                      : action.kind === 'pick'
+                        ? 'locks'
+                        : 'opens'}{' '}
+                    in{' '}
                     <Countdown target={action.at} format={formatCountdown} />
                   </span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -773,22 +800,32 @@ function isUpcoming(card: GameCard, now: number): boolean {
  * and a chip or link caught mid-fade reads as a contrast failure.
  */
 function TwoGameLeagueCard({ league, entry }: { league: LeagueGames; entry?: PerLeagueSummary }) {
-  const facts = twoGameEntryFacts(league);
-  const deadline = facts.needs[0] ?? facts.ready[0];
-  // Re-draw at the boundary the state hangs on: the soonest lock, else the next opening.
-  useExpiry(deadline?.locksAt ?? facts.next?.opensAt ?? FAR_PAST);
+  const now = Date.now();
+  const { week, nextFantasy, legacyInPlay } = homeWeek(league);
+  const games = week ? [week.fantasy, week.group].filter((card): card is GameCard => !!card) : [];
+  const oldRounds = legacyInPlay ? league.legacy_rounds.filter((card) => !card.archived) : [];
+  // Batch 316: the chip speaks only of the week on the card (or the old round still in play).
+  // Read from every week, it said "Fantasy open" from Saturday noon, meaning next week's,
+  // above a row saying this week's Fantasy was locked. Next week's has its own line below.
+  const onCard = twoGameEntryFacts({ ...league, games, legacy_rounds: oldRounds }, now);
+  const { next } = twoGameEntryFacts(league, now);
+  // Re-draw at every lock or opening the chip, the clock and the rows depend on.
+  useRedrawAt([
+    ...games.flatMap((card) => [card.opens_at, card.locks_at]),
+    ...oldRounds.flatMap((round) => [round.picks_open_at, round.locks_at]),
+    next?.opensAt,
+  ]);
   const state: HomeCardState =
-    facts.needs.length > 0
+    onCard.needs.length > 0
       ? 'pick_required'
-      : facts.ready.length > 0
+      : onCard.fantasy.length > 0
+        ? 'fantasy_open'
+        : onCard.ready.length > 0
         ? 'pick_submitted'
-        : facts.inProgress
+        : onCard.inProgress
           ? 'round_in_progress'
           : 'between_rounds';
   const { label: stateLabel, variant: stateVariant } = HOME_CARD_STATE[state];
-  const { week, nextFantasy, legacyInPlay } = homeWeek(league);
-  const now = Date.now();
-  const games = week ? [week.fantasy, week.group].filter((card): card is GameCard => !!card) : [];
   const fee = games[0]?.fee;
   const open = games
     .filter((card) => isOpenNow(card, now))
@@ -835,16 +872,14 @@ function TwoGameLeagueCard({ league, entry }: { league: LeagueGames; entry?: Per
           <Badge variant={stateVariant} className="transition-none">
             {stateLabel}
           </Badge>
-          <WeekClock open={open} upcoming={upcoming} games={games} next={facts.next} />
+          <WeekClock open={open} upcoming={upcoming} games={games} next={next} now={now} />
           {games.some((card) => card.result.late) && <ResultLateLine />}
         </div>
         {legacyInPlay ? (
           <ul className="space-y-3">
-            {league.legacy_rounds
-              .filter((card) => !card.archived)
-              .map((card) => (
-                <LegacyRoundItem key={card.week_id} card={card} serverNow={league.server_now} />
-              ))}
+            {oldRounds.map((card) => (
+              <LegacyRoundItem key={card.week_id} card={card} serverNow={league.server_now} />
+            ))}
           </ul>
         ) : (
           games.length > 0 && (
@@ -940,21 +975,31 @@ function FeeChip({ fee }: { fee: GameCard['fee'] }) {
  * The deadline that matters next, large: the soonest open game's lock with the other open
  * game's lock beside it; else the soonest opening; else, once the week is locked, its
  * results so far; else the next week's opening (Batch 243).
+ *
+ * Batch 299: only a game the member has not finished leads with its lock. A Group pick
+ * already in, or six Fantasy picks, no longer counts down as if something were due.
+ *
+ * Batch 314 (owner, 28 Dec 2026): with every open game finished and nothing locked yet, the
+ * card says the picks are in and when each open game locks. It comes before the next opening,
+ * because the Group may not be open yet, and there are no results to report before a lock.
  */
 function WeekClock({
   open,
   upcoming,
   games,
   next,
+  now,
 }: {
   open: GameCard[];
   upcoming: GameCard[];
   games: GameCard[];
   next: { opensAt: string } | null;
+  now: number;
 }) {
-  const lead = open[0];
+  const lead = open.find((card) => !finishedEntry(card));
   if (lead) {
-    const other = open[1] ?? upcoming[0];
+    const rest = open.filter((card) => card !== lead);
+    const other = rest[0] ?? upcoming[0];
     return (
       <div className="min-w-0">
         <p className="font-sans text-sm text-text-secondary">{GAME_NAME[lead.game_kind]} locks in</p>
@@ -964,10 +1009,20 @@ function WeekClock({
         <p className="font-sans text-xs text-text-muted">
           {formatInstant(lead.locks_at, 'Europe/London', 'EEE HH:mm')}
           {other &&
-            (open[1]
+            (rest[0]
               ? ` · ${GAME_NAME[other.game_kind]} locks at ${formatInstant(other.locks_at, 'Europe/London', 'HH:mm')}`
               : ` · ${GAME_NAME[other.game_kind]} opens ${formatInstant(other.opens_at, 'Europe/London', 'EEE HH:mm')}`)}
         </p>
+      </div>
+    );
+  }
+  if (open.length > 0 && !games.some((card) => hasLocked(card, now))) {
+    return (
+      <div className="min-w-0 space-y-1">
+        <p className="font-sans text-base font-semibold leading-snug text-text-primary">
+          All open picks are in. You can change them until the lock.
+        </p>
+        <p className="font-sans text-xs text-text-muted">{open.map(lockLine).join(' · ')}</p>
       </div>
     );
   }
@@ -1005,6 +1060,25 @@ function WeekClock({
     );
   }
   return null;
+}
+
+/** Whether a game has locked, by the API's word or this device's clock. */
+function hasLocked(card: GameCard, now: number): boolean {
+  return card.entry_state === 'locked' || parseInstant(card.locks_at).getTime() <= now;
+}
+
+/** When an open game locks, UK time, in the owner's words for each game (Batch 314). */
+function lockLine(card: GameCard): string {
+  return card.game_kind === 'fantasy'
+    ? `Fantasy locks ${formatInstant(card.locks_at, 'Europe/London', 'EEE HH:mm')}`
+    : `Saturday Group locks at ${formatInstant(card.locks_at, 'Europe/London', 'HH:mm')}`;
+}
+
+/** Whether the member has done everything an open game asks: a Group pick, or six Fantasy. */
+function finishedEntry(card: GameCard): boolean {
+  return card.game_kind === 'group'
+    ? !!card.my_entry?.pick
+    : (card.progress.slots_filled ?? 0) >= 6;
 }
 
 /** The one button a week card offers: whatever needs the member soonest (Batch 243). */

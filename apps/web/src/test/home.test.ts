@@ -44,9 +44,10 @@ describe('homeCardState', () => {
     expect(homeCardState({ ...OPEN, notOpenYet: true, mine: true })).toBe('between_rounds');
   });
 
-  it('names all four states', () => {
+  it('names all five states', () => {
     expect(Object.keys(HOME_CARD_STATE)).toEqual([
       'pick_required',
+      'fantasy_open',
       'pick_submitted',
       'round_in_progress',
       'between_rounds',

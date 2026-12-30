@@ -79,8 +79,72 @@ WEAK_PINS = frozenset(
 
 
 def is_weak_pin(pin: str) -> bool:
-    """True when a PIN is common enough that it is effectively no PIN at all."""
-    return pin in WEAK_PINS
+    """True when a PIN is common enough that it is effectively no PIN at all.
+
+    Four digits are judged by :data:`WEAK_PINS` alone. A longer PIN (Batch 303) is refused
+    for its shape, because the same short list at six to twelve digits would be endless: one
+    digit or a short block repeated (``111111``, ``121212``, ``123123``), or a straight run,
+    each digit once or doubled up (``123456``, ``890123``, ``112233``). ``lib/pin.ts`` keeps
+    the same rule so the web can say so before an attempt is spent.
+    """
+    if len(pin) == 4:
+        return pin in WEAK_PINS
+    size = len(pin)
+    for block in range(1, size // 2 + 1):
+        if pin[block:] == pin[:-block]:
+            return True
+        heads = pin[::block]
+        if "".join(digit * block for digit in heads) == pin and _is_straight_run(heads):
+            return True
+    return False
+
+
+def _is_straight_run(digits: str) -> bool:
+    """Every step up by one, or every step down by one, with 9 and 0 next to each other."""
+    steps = {(int(after) - int(before)) % 10 for before, after in zip(digits, digits[1:])}
+    return steps in ({1}, {9})
+
+
+# ---------------------------------------------------------------------------
+# How long a PIN is, by role (Batch 303)
+# ---------------------------------------------------------------------------
+
+#: The site admin's account records money and resets other people's PINs, so its PIN is
+#: longer than a member's (owner, 24 and 29 Dec 2026). League admins are members here.
+SITE_ADMIN_PIN_MIN = 6
+SITE_ADMIN_PIN_MAX = 12
+
+SITE_ADMIN_PIN_REFUSED = "This account's PIN needs 6 to 12 digits."
+MEMBER_PIN_REFUSED = "Choose a 4-digit PIN."
+WEAK_PIN_REFUSED = "That PIN is too common — choose one that is not a run or a repeat."
+
+#: How a stored hash says "this PIN met the site admin's rule when it was set".
+#:
+#: ``2a`` and ``2b`` name the same algorithm, and this library verifies both identically.
+#: Every PIN has always been hashed as ``2b``, so ``2a`` is free to carry one fact beside the
+#: credential it describes: no column to add, and nothing that can drift from the hash,
+#: because replacing the hash replaces the fact. The cost is deliberately the same one. A
+#: different cost would make this account's sign-in take a different time from everybody
+#: else's, which would tell a stranger which account it is.
+_PIN_ROUNDS = 12
+_LONG_PIN_PREFIX = "2a"
+_LONG_PIN_MARKER = f"${_LONG_PIN_PREFIX}${_PIN_ROUNDS}$"
+
+
+def pin_refusal(role: UserRole, pin: str) -> str | None:
+    """Why ``pin`` may not be set on an account with this role, or ``None`` when it may."""
+    if role == UserRole.admin:
+        if not _is_site_admin_length(pin):
+            return SITE_ADMIN_PIN_REFUSED
+    elif len(pin) != 4 or not pin.isdecimal():
+        return MEMBER_PIN_REFUSED
+    return WEAK_PIN_REFUSED if is_weak_pin(pin) else None
+
+
+def _is_site_admin_length(pin: str) -> bool:
+    return (
+        pin.isascii() and pin.isdecimal() and SITE_ADMIN_PIN_MIN <= len(pin) <= SITE_ADMIN_PIN_MAX
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -89,7 +153,38 @@ def is_weak_pin(pin: str) -> bool:
 
 
 def hash_pin(pin: str) -> str:
-    return bcrypt.hashpw(pin.encode(), bcrypt.gensalt()).decode()
+    return bcrypt.hashpw(pin.encode(), bcrypt.gensalt(_PIN_ROUNDS)).decode()
+
+
+def hash_pin_for(role: UserRole, pin: str) -> str:
+    """Hash a PIN being set on an account, marking a site admin's that meets the longer rule.
+
+    The mark is earned by the PIN, not by the role: a short PIN on a site admin's account
+    (the bootstrap seed writes one) is hashed like anybody's, and the account is then asked
+    for a longer one.
+    """
+    if role == UserRole.admin and _is_site_admin_length(pin):
+        salt = bcrypt.gensalt(_PIN_ROUNDS, prefix=_LONG_PIN_PREFIX.encode())
+        return bcrypt.hashpw(pin.encode(), salt).decode()
+    return hash_pin(pin)
+
+
+def must_choose_longer_pin(user: Profile) -> bool:
+    """True for a site admin whose stored PIN is not known to meet the longer rule.
+
+    The one place this is decided. It fails closed: no hash, or any hash without the marker,
+    counts as short. Always false for everybody else.
+    """
+    if user.role != UserRole.admin:
+        return False
+    return user.pin_hash is None or not user.pin_hash.startswith(_LONG_PIN_MARKER)
+
+
+def refuse_short_site_admin_pin(user: Profile) -> None:
+    """Turn a site admin away from anything the role allows until their PIN is long enough."""
+    if must_choose_longer_pin(user):
+        log.info("site admin refused — longer PIN not chosen yet", user_id=str(user.id))
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=SITE_ADMIN_PIN_REFUSED)
 
 
 def verify_pin(pin: str, hashed: str | None) -> bool:
@@ -214,6 +309,7 @@ async def require_admin(
 ) -> Profile:
     if user.role != UserRole.admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
+    refuse_short_site_admin_pin(user)
     return user
 
 

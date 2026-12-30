@@ -38,7 +38,7 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import exists, select, update
+from sqlalchemy import exists, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -165,6 +165,10 @@ class Recorded(StrEnum):
     before_pot_known = "before_pot_known"
     #: A top-up into a pot that no one league's link names. Batch 214.
     not_a_league_pot = "not_a_league_pot"
+    #: A payment through a league's earlier link, queued for the owner. Batch 300.
+    earlier_link = "earlier_link"
+    #: A recorded payment Monzo later marked declined, now reversed. Batch 300.
+    reversed = "reversed"
 
 
 def _link_id(transaction: Mapping[str, Any]) -> str | None:
@@ -514,15 +518,64 @@ async def _write_payment(
     return written is not None
 
 
+#: A league's earlier payment links, from the audit row a site admin's link change writes
+#: (``routers/leagues.py``: ``league_updated`` with ``monzo_link_id: {from, to}``). Batch 300:
+#: no column is needed, because every change through the app is already recorded there. The
+#: newest change wins, the league must still be live, and a link that is now any league's
+#: current link belongs to that league instead.
+_EARLIER_LINKS = text(
+    """
+    SELECT DISTINCT ON (a.changes->'monzo_link_id'->>'from')
+        a.changes->'monzo_link_id'->>'from' AS link_id,
+        a.target_id AS league_id
+    FROM audit_log a
+    JOIN leagues l ON l.id = a.target_id AND l.deleted_at IS NULL
+    WHERE a.action_type = 'league_updated'
+      AND a.target_table = 'leagues'
+      AND a.changes ? 'monzo_link_id'
+      AND a.changes->'monzo_link_id'->>'from' IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM leagues current
+          WHERE current.monzo_link_id = a.changes->'monzo_link_id'->>'from'
+      )
+    ORDER BY a.changes->'monzo_link_id'->>'from', a.timestamp DESC
+    """
+)
+
+
+async def earlier_links(db: AsyncSession) -> dict[str, uuid.UUID]:
+    """Each earlier payment link a live league used, and that league. Batch 300."""
+    rows = await db.execute(_EARLIER_LINKS)
+    return {str(row.link_id): row.league_id for row in rows if row.link_id}
+
+
 async def record_link_payment(
     db: AsyncSession, payment: LinkPayment, *, counting_since: datetime
 ) -> Recorded:
-    """Write one link payment to its league's ledger, once. The caller commits."""
+    """Write one link payment to its league's ledger, once. The caller commits.
+
+    Batch 300: a payment through a league's earlier link is written too, always unassigned,
+    so it waits in "Waiting to be matched" for the owner, and the payment-queued notice
+    tells the site admins. It used to be dropped without a word.
+    """
     if payment.occurred_at < counting_since:
         return Recorded.before_counting
     league_id = await db.scalar(select(League.id).where(League.monzo_link_id == payment.link_id))
     if league_id is None:
-        return Recorded.not_a_league_link
+        earlier = (await earlier_links(db)).get(payment.link_id)
+        if earlier is None:
+            return Recorded.not_a_league_link
+        written = await _write_payment(
+            db,
+            earlier,
+            None,
+            transaction_id=payment.transaction_id,
+            amount_pence=payment.amount_pence,
+            occurred_at=payment.occurred_at,
+            payer_user_id=payment.payer_user_id,
+            payer_name=payment.payer_name,
+        )
+        return Recorded.earlier_link if written else Recorded.duplicate
     player_id = await _member_for(db, league_id, payment.payer_user_id, payment.payer_name)
     written = await _write_payment(
         db,
@@ -537,6 +590,62 @@ async def record_link_payment(
     if not written:
         return Recorded.duplicate
     return Recorded.matched if player_id is not None else Recorded.queued
+
+
+#: The prefix a reversing entry's Monzo id carries: the original's id behind it is what
+#: makes a reversal happen at most once, however often the declined update is read.
+REVERSAL_PREFIX = "rev_"
+
+
+def declined_update(transaction: Mapping[str, Any]) -> tuple[str, str] | None:
+    """The transaction id and reason, when Monzo now marks a transaction declined."""
+    transaction_id = _transaction_id(transaction)
+    reason = transaction.get("decline_reason")
+    if transaction_id is None or not isinstance(reason, str) or not reason:
+        return None
+    return transaction_id, reason[:60]
+
+
+async def reverse_declined_payment(
+    db: AsyncSession, transaction_id: str, reason: str, *, now: datetime
+) -> Recorded | None:
+    """Undo a recorded link payment that Monzo has since declined. Batch 300 (MN288-03).
+
+    A payment already a member's gets one reversing adjustment, keyed to the original, so
+    reading the declined update again writes nothing. One still waiting to be matched never
+    counted for anyone, so it leaves the queue. ``None`` when nothing was recorded for it,
+    which is the usual answer: most declined transactions were never payments here. The
+    caller commits.
+    """
+    original = await db.scalar(
+        select(LedgerEntry).where(
+            LedgerEntry.monzo_transaction_id == transaction_id,
+            LedgerEntry.kind == LedgerKind.payment,
+        )
+    )
+    if original is None:
+        return None
+    if original.player_id is None:
+        await db.delete(original)
+        return Recorded.reversed
+    written = await db.scalar(
+        insert(LedgerEntry)
+        .values(
+            id=uuid.uuid4(),
+            league_id=original.league_id,
+            player_id=original.player_id,
+            kind=LedgerKind.adjustment,
+            amount_pence=-original.amount_pence,
+            monzo_transaction_id=f"{REVERSAL_PREFIX}{transaction_id}"[:64],
+            payer_monzo_user_id=original.payer_monzo_user_id,
+            payer_name=original.payer_name,
+            occurred_at=now,
+            note=f"Reversed: Monzo declined this payment after it was recorded ({reason}).",
+        )
+        .on_conflict_do_nothing(constraint="uq_ledger_entries_monzo_transaction")
+        .returning(LedgerEntry.id)
+    )
+    return Recorded.reversed if written is not None else Recorded.duplicate
 
 
 async def _learn(

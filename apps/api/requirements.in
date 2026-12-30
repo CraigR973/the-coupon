@@ -67,38 +67,23 @@ pillow==13.0.0
 # GHSA-r6ph-v2qm-q3c2 — missing prime-order subgroup validation in `load_der_public_key`
 # and `EllipticCurvePublicNumbers.public_key()`. Authenticated input, so bounded, but real.
 #
-# 48.0.1 is chosen, not the newest, and the reason is wheels rather than caution:
+# What each bump since then fixed:
 #
-#   46.0.5  fixes the SECT-curve subgroup attack (the reachable one, above)
-#   46.0.7  fixes a buffer overflow on non-contiguous buffers into Hash.update
-#   48.0.1  ships an OpenSSL without the 2026-06-09 advisory statically linked
-#   49.0.0  X.509 path-building blowup (CVE-2026-69249, GHSA-jwv3-5hgf-82ww) — this app
-#           validates no chains
-#   49.0.0  wildcard-SAN escape in `cryptography.x509.verification` (CVE-2026-69248,
-#           GHSA-m2h6-j472-rp4c) — same, no chain validation here
+#   46.0.5  the SECT-curve subgroup attack (the reachable one, above)
+#   46.0.7  a buffer overflow on non-contiguous buffers into Hash.update
+#   48.0.1  an OpenSSL without the 2026-06-09 advisory, statically linked in the wheel
+#   49.0.0  X.509 path-building blowup (CVE-2026-69249, GHSA-jwv3-5hgf-82ww) and the
+#           wildcard-SAN escape (CVE-2026-69248, GHSA-m2h6-j472-rp4c); this app validates
+#           no chains
 #   50.0.0  PKCS#7 EnvelopedData Bleichenbacher oracle (CVE-2026-69247,
-#           GHSA-g6cj-pr64-35w5) — this app decrypts no PKCS#7
+#           GHSA-g6cj-pr64-35w5); this app decrypts no PKCS#7
 #
-# Re-audited 2026-08-26 (docs/review/2026-08-26/04-operations.md, OPS-07): same three
-# CVEs, same disposition. If the macOS-wheel gap ever closes (or a Rust toolchain
-# becomes acceptable in CI), 49.0.0+ clears all three at once.
+# Batch 59 stopped at 48.0.1 because it was the last release with a macOS wheel an Intel
+# Mac can install. **Batch 297 lifts that** (owner decision, 2026-12-28): the Mac that runs
+# the local gate is Apple silicon now, and 49.0.0 onwards publishes arm64 macOS wheels. So
+# this is one pin again, the same version on the gate, in CI and in production. An Intel Mac
+# has no wheel for it and would need a Rust toolchain.
 #
-# Re-verified 2026-09-24 against OSV (Batch 142, from SEC-21): exactly these three affect
-# 48.0.1. `apps/api/src` imports `cryptography` nowhere; its only callers are pywebpush's
-# VAPID signing and payload encryption, which touch neither X.509 verification nor
-# PKCS#7. Held at 48.0.1 by owner decision (2026-09-22), for the macOS wheel.
-#
-# Batch 208 adds the first direct use: the payments service seals the Monzo tokens with
-# `cryptography.fernet` (AES-CBC + HMAC-SHA256). That touches neither X.509 verification
-# nor PKCS#7 either, so the disposition above stands.
-#
-# So 48.0.1 clears everything reachable. It is also the last version publishing a macOS
-# `universal2` wheel, which installs on Intel as well as Apple silicon; 49 and 50 publish
-# no macOS wheel at all and would need a Rust toolchain to build on the local gate. The
-# old comment said there was no Intel wheel above 46.0.3 — there is no *x86_64-tagged*
-# one, but universal2 carries an x86_64 slice and installs fine.
-cryptography==48.0.1
-#
-# Batch 292 left this pin alone. Its row asked for 50.0.2, but the ceiling test in
-# tests/test_dependency_floors.py records the owner's macOS-wheel decision, and changing it
-# needs the owner's approval. None of the three advisories is critical or reachable here.
+# This library also seals the stored Monzo tokens (`payments_service/crypto.py`, Fernet), so
+# any bump must still open what the version before it sealed, and a rollback the reverse.
+cryptography==50.0.2

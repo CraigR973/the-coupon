@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useGameIntents } from "../hooks/useGameIntents";
+import { useGameIntent } from "../hooks/useGameIntents";
 import { intentKey } from "../lib/gameIntents";
 import type { GameTarget } from "../lib/twoGameTypes";
 import { Button } from "./ui/button";
@@ -16,11 +16,8 @@ export function GameIntentStatus({
    */
   compact?: boolean;
 }) {
-  const { engine, intents } = useGameIntents();
   const key = intentKey(target, slot);
-  const intent = intents.find(
-    (value) => intentKey(value.target, value.slot) === key,
-  );
+  const { engine, intent } = useGameIntent(key);
   if (!intent) return null;
   if (compact && intent.phase === "confirmed")
     return (

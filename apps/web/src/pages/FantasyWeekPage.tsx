@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../contexts/AuthContext";
 import { useGameRoute } from "../hooks/useGameRoute";
-import { useGameIntents, useGameNavigation } from "../hooks/useGameIntents";
+import { useGameNavigation, useStandingIntents } from "../hooks/useGameIntents";
 import { useExpiry } from "../hooks/useExpiry";
 import { useShortlist } from "../hooks/useShortlist";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
@@ -110,7 +110,9 @@ function FantasyWeek({ target }: { target: GameTarget }) {
   const oddsFormat: OddsFormat = player?.oddsFormat ?? "decimal";
   const leagues = useGameNavigation();
   const client = useQueryClient();
-  const { engine, intents } = useGameIntents();
+  // Batch 298: confirmed saves are left to their own notices, so one clearing after 3 s
+  // does not redraw every fixture and price.
+  const { engine, intents } = useStandingIntents();
   const online = useOnlineStatus();
   const [swap, setSwap] = useState<PendingSwap | null>(null);
   // Batch 259 (owner, 28 Nov 2026): every competition starts folded, as Batch 238 had them,

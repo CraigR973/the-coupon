@@ -16,9 +16,8 @@ changes beyond the batch, or if the batch row is already ticked.
    `feat/*`, `fix/*`, or `chore/*`, and the worktree contains only the intended
    batch changes.
 2. Run or confirm the complete `/batch-verify N` gate — which means
-   `scripts/ci-local.sh`, not pytest on its own. Without a database that suite is
-   `800 passed, 550 skipped` (2026-09-29) and the skips are the pick flow, settlement and the
-   scheduler; step 10 below pushes `main`, and Vercel deploys the web app from it, so a
+   `scripts/ci-local.sh`, not pytest on its own. Without a database that suite skips
+   every Postgres-backed test, among them the pick flow, settlement and the scheduler; step 10 below pushes `main`, and Vercel deploys the web app from it, so a
    batch can reach members without the core of the game having run. Record the
    backend and frontend test counts printed by the gate; the close-out report and
    session-log entry must name both counts, not merely say "green". A green gate

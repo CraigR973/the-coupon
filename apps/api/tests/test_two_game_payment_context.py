@@ -20,6 +20,7 @@ from src.services.two_game_storage import london_utc
 from tests import test_two_game_fantasy as entries
 from tests import test_two_game_reads as reads
 from tests import two_game_test_store as stores
+from tests.site_admin_pin import pin_hash_for
 
 baseline_db_engine = stores.baseline_db_engine
 result_store = stores.result_store
@@ -45,6 +46,7 @@ async def queued_assignment(f, monkeypatch, *, amount=100):
         # One penny already present +99p newly assigned clears the current £1 only.
         admin = await db.get(Profile, f.players[0].id)
         admin.role = UserRole.admin
+        admin.pin_hash = pin_hash_for(UserRole.admin)
         f.players[0].role = UserRole.admin
         payment = LedgerEntry(
             league_id=f.league.id,

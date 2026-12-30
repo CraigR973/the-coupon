@@ -96,6 +96,11 @@ export interface ApiFetchOptions extends RequestInit {
   timeoutMs?: number;
   /** Bind deferred writes to their originating member, including refresh/retry. */
   expectedMemberId?: string;
+  /**
+   * A 401 whose `detail` is this is the answer to the request, not an expired session: raise
+   * it as an `ApiError` instead of refreshing, asking again and then signing the member out.
+   */
+  answer401?: string;
 }
 
 let refreshPromise: Promise<void> | null = null;
@@ -228,7 +233,7 @@ export async function apiFetch<T>(
   requireMember(expectedMemberId);
 
   const accessToken = getAccessToken();
-  const { timeoutMs, expectedMemberId: requestedMemberId, ...init } = options;
+  const { timeoutMs, expectedMemberId: requestedMemberId, answer401, ...init } = options;
   void requestedMemberId;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -260,6 +265,10 @@ export async function apiFetch<T>(
   // path it takes today.
   if (resp.status === 401) {
     requireMember(expectedMemberId);
+    if (answer401 !== undefined) {
+      const body = await resp.json().catch(() => null);
+      if (body?.detail === answer401) throw new ApiError(401, answer401);
+    }
     try {
       if (!refreshPromise) refreshPromise = silentRefresh().finally(() => { refreshPromise = null; });
       await refreshPromise;
@@ -286,6 +295,44 @@ export async function apiFetch<T>(
   const result = await responseValue<T>(resp);
   requireMember(expectedMemberId);
   return result;
+}
+
+/** The API's `detail` for a wrong current PIN on a change. */
+const CURRENT_PIN_WRONG = 'Current PIN is incorrect';
+
+/**
+ * Change the signed-in member's PIN, for the site admin's longer one (Batch 303).
+ *
+ * The API answers a mistyped current PIN with a 401. Read as an expired session it would be
+ * sent twice, spending two of the three tries an hour on one slip, and then sign them out.
+ */
+export function changePin(currentPin: string, newPin: string): Promise<void> {
+  return apiFetch<void>('/api/v1/auth/me/pin', {
+    method: 'PUT',
+    body: JSON.stringify({ current_pin: currentPin, new_pin: newPin }),
+    answer401: CURRENT_PIN_WRONG,
+  });
+}
+
+/**
+ * What the API says about the signed-in account's PIN, or null when it does not say.
+ *
+ * Asked in the background, so it never ends a session: a refusal here is left for the next
+ * request the member actually makes, which `apiFetch` answers as it always has.
+ */
+export async function fetchPinRule(): Promise<{
+  id: string;
+  must_choose_longer_pin?: boolean;
+} | null> {
+  try {
+    await ensureFreshToken();
+    const resp = await sendRequest(`${API_BASE}/api/v1/auth/me`, {
+      headers: { Authorization: `Bearer ${getAccessToken()}` },
+    });
+    return resp.ok ? await resp.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

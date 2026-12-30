@@ -76,9 +76,9 @@ const SHORT: Record<string, string> = {
  * section and laid the prices out two to a line, so about one and a half fitted a phone.
  *
  * A tap saves at once, into the slot the page names for it. The accessible names are the
- * six-slot screen's ("Choose Home 1 to win at 2.1500"), so the price a member hears is
- * the exact decimal the save sends. Both-teams-to-score prices, where a fixture has them,
- * take a second line of two.
+ * six-slot screen's ("Choose Home 1 to win at 2.15"), with the price as the tile shows it
+ * (Batch 298); the save still sends the API's exact decimal. Both-teams-to-score prices,
+ * where a fixture has them, take a second line of two.
  */
 export function FantasyFixtureCard({
   fixture,
@@ -267,7 +267,8 @@ function PriceButton({
       disabled={!canChoose && !mine}
       aria-disabled={!actionable && !removable}
       aria-pressed={mine}
-      aria-label={`Choose ${fantasyRunner(fixture, outcome)} at ${odds}`}
+      // Batch 298: the name reads the price as the tile shows it, not the API's 4 dp.
+      aria-label={`Choose ${fantasyRunner(fixture, outcome)} at ${formatOdds(Number(odds), oddsFormat)}`}
       onClick={() => {
         if (actionable) onChoose(market, outcome, odds);
         else if (removable) onRemove?.();

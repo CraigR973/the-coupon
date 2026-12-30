@@ -57,7 +57,7 @@ describe('About & scoring rules', () => {
 
     expect(await screen.findByRole('heading', { name: 'Group pick (locks Sat 14:30)' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Fantasy picks (locks Sat 12:00)' })).toBeTruthy();
-    expect(screen.getByText(/pay your £1 for the week before you pick in either/i)).toBeTruthy();
+    expect(screen.getByText(/pay what you owe, including any earlier weeks, before you pick in either/i)).toBeTruthy();
     expect(screen.getByText(/one match, one member/i)).toBeTruthy();
     expect(screen.getByText(/each winner scores price × 10/i)).toBeTruthy();
     expect(screen.getByText(/nobody sees your picks until 12:00/i)).toBeTruthy();
@@ -109,6 +109,23 @@ describe('the old pick screen guide', () => {
 });
 
 describe('the Fantasy reserve rules (Batch 284)', () => {
+  it('says what the prize is, in the money card’s words (Batch 298)', async () => {
+    games(league('2-1-hibs', true));
+    renderAbout();
+
+    expect(await screen.findByRole('heading', { name: 'Prize' })).toBeTruthy();
+    expect(screen.getByText(/it all goes to the season’s winner, and a tie splits it/i)).toBeTruthy();
+    expect(screen.getByText(/never holds or moves money/i)).toBeTruthy();
+  });
+
+  it('keeps the prize paragraph to the weekly-fee format', async () => {
+    games(league('legacy', false));
+    renderAbout();
+
+    expect(await screen.findByRole('heading', { name: 'How it works' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Prize' })).toBeNull();
+  });
+
   it('adds the reserve rules once a week takes a reserve', async () => {
     games({
       ...league('2-1-hibs', true),

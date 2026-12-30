@@ -71,12 +71,20 @@ const defaultPorts: Ports = {
   changed: () => undefined,
 };
 
+/**
+ * Batch 298: how long a "Saved choice confirmed." or "Pick removed." notice stays on its
+ * tile. Six saves used to leave six notices to dismiss one at a time; the tile itself now
+ * shows the saved pick, so the notice only has to be seen.
+ */
+export const CONFIRMED_NOTICE_MS = 3_000;
+
 /** One immutable operation per exact target/slot. Route remounts cannot own this queue. */
 export class GameIntents {
   private values = new Map<string, GameIntent>();
   private listeners = new Set<() => void>();
   private running = new Set<string>();
   private snapshot: GameIntent[] = [];
+  private standing: GameIntent[] = [];
   private active = true;
   private generation = 0;
   private ports: Ports;
@@ -93,6 +101,13 @@ export class GameIntents {
     };
   };
   getSnapshot = () => this.snapshot;
+  /**
+   * Batch 298: the choices that still bear on what can be picked, so every one but a
+   * confirmed save. The list is the same object until one of those changes, so a screen
+   * reading it is not drawn again when a saved-pick notice leaves.
+   */
+  getStanding = () => this.standing;
+  get = (key: string) => this.values.get(key);
   activate = () => {
     this.active = true;
   };
@@ -104,6 +119,12 @@ export class GameIntents {
   };
   private emit() {
     this.snapshot = [...this.values.values()];
+    const standing = this.snapshot.filter((value) => value.phase !== "confirmed");
+    if (
+      standing.length !== this.standing.length ||
+      standing.some((value, index) => value !== this.standing[index])
+    )
+      this.standing = standing;
     this.listeners.forEach((listener) => listener());
   }
   private current(key: string, intent: GameIntent, generation: number) {
@@ -125,6 +146,17 @@ export class GameIntents {
     if (!this.current(key, intent, generation)) return;
     this.values.set(key, { ...intent, phase, message, refusal });
     this.emit();
+    if (phase === "confirmed") {
+      const operation = intent.body.operation_id;
+      setTimeout(() => {
+        const shown = this.values.get(key);
+        // Only this confirmation clears itself: a newer choice on the slot keeps its notice.
+        if (shown?.phase === "confirmed" && shown.body.operation_id === operation) {
+          this.values.delete(key);
+          this.emit();
+        }
+      }, CONFIRMED_NOTICE_MS);
+    }
   }
   choose(
     target: GameTarget,

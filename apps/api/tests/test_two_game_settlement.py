@@ -39,6 +39,7 @@ from src.services.two_game_storage import london_utc
 from src.services.weekly_fees import financial_locks
 from tests import test_two_game_fantasy as entry_tests
 from tests import two_game_test_store as result_store_fixtures
+from tests.site_admin_pin import pin_hash_for
 
 baseline_db_engine = result_store_fixtures.baseline_db_engine
 result_store = result_store_fixtures.result_store
@@ -451,7 +452,9 @@ async def admin_correction(f, monkeypatch, *, fixture=0, home=0, away=2):
     monkeypatch.setattr(admin, "_now", f.source.clock)
     async with f.sessions() as db, db.begin():
         await db.execute(
-            update(Profile).where(Profile.id == f.players[0].id).values(role=UserRole.admin)
+            update(Profile)
+            .where(Profile.id == f.players[0].id)
+            .values(role=UserRole.admin, pin_hash=pin_hash_for(UserRole.admin))
         )
     f.players[0].role = UserRole.admin
     return await f.request(
@@ -1035,7 +1038,9 @@ async def site_admin(f, monkeypatch):
     monkeypatch.setattr(admin, "_now", f.source.clock)
     async with f.sessions() as db, db.begin():
         await db.execute(
-            update(Profile).where(Profile.id == f.players[0].id).values(role=UserRole.admin)
+            update(Profile)
+            .where(Profile.id == f.players[0].id)
+            .values(role=UserRole.admin, pin_hash=pin_hash_for(UserRole.admin))
         )
     f.players[0].role = UserRole.admin
 
