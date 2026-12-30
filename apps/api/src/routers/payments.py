@@ -24,9 +24,10 @@ from typing import Annotated, Literal
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.auth import AdminUser, CurrentUser
 from src.database import get_db
@@ -43,7 +44,9 @@ from src.services.dues import (
     league_balances,
     league_money,
     member_balance,
+    moved_marker,
     normalise_payer_name,
+    reversal_key,
     season_pot,
 )
 from src.services.football_provider import current_season
@@ -428,7 +431,15 @@ async def payments_overview(
 
 
 async def _top_ups(db: AsyncSession, league: League) -> list[TopUp]:
-    """The newest payments booked to a site admin, and whether each has been moved."""
+    """The newest payments booked to a site admin, and whether each has been moved.
+
+    One Monzo has since declined is left out: its money never arrived, so nobody is owed it.
+    """
+    reversing = aliased(LedgerEntry)
+    reversed_since = exists().where(
+        reversing.monzo_transaction_id
+        == func.left(reversal_key("") + LedgerEntry.monzo_transaction_id, 64)
+    )
     rows = (
         await db.execute(
             select(LedgerEntry, Profile)
@@ -437,12 +448,13 @@ async def _top_ups(db: AsyncSession, league: League) -> list[TopUp]:
                 LedgerEntry.league_id == league.id,
                 LedgerEntry.kind == LedgerKind.payment,
                 Profile.role == UserRole.admin,
+                ~reversed_since,
             )
             .order_by(LedgerEntry.occurred_at.desc(), LedgerEntry.id)
             .limit(TOP_UPS_LISTED)
         )
     ).all()
-    markers = {_moved_marker(entry.id): entry.id for entry, _ in rows}
+    markers = {moved_marker(entry.id): entry.id for entry, _ in rows}
     moved: set[uuid.UUID] = set()
     if markers:
         notes = await db.scalars(
@@ -629,13 +641,8 @@ async def assign_payment(
 _STATUS_ORDER = {"owes": 0, "paid_up": 1, "credit": 2}
 
 
-def _moved_marker(entry_id: uuid.UUID) -> str:
-    """What both entries of a move say, so the pair can be traced to the payment it moved."""
-    return f"payment {entry_id}"
-
-
 def _move_note(lead: str, entry_id: uuid.UUID, note: str | None) -> str:
-    text = f"{lead}, {_moved_marker(entry_id)}"
+    text = f"{lead}, {moved_marker(entry_id)}"
     return (f"{text}: {note}" if note else text)[:500]
 
 
@@ -663,7 +670,8 @@ async def move_payment(
     two balances change.
 
     A payment moves once, and the row lock makes a second press wait for the first and then
-    be refused. Moving the same money on again acts on the payment this writes.
+    be refused. Moving the same money on again acts on the payment this writes. One Monzo has
+    since declined cannot move: its money never arrived, and it is already taken off.
     """
     league = await get_league_or_404(slug, db)
     entry = (
@@ -683,13 +691,19 @@ async def move_payment(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PAYMENT_NOT_ASSIGNED)
     if entry.player_id == body.player_id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PAYMENT_ALREADY_THEIRS)
+    if entry.monzo_transaction_id is not None and await db.scalar(
+        select(LedgerEntry.id).where(
+            LedgerEntry.monzo_transaction_id == reversal_key(entry.monzo_transaction_id)
+        )
+    ):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
     await _require_member_row(db, league, body.player_id)
     already = await db.scalar(
         select(LedgerEntry.id)
         .where(
             LedgerEntry.league_id == league.id,
             LedgerEntry.kind == LedgerKind.adjustment,
-            LedgerEntry.note.contains(_moved_marker(entry.id)),
+            LedgerEntry.note.contains(moved_marker(entry.id)),
         )
         .limit(1)
     )

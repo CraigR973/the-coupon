@@ -101,6 +101,20 @@ def normalise_payer_name(name: str) -> str:
     return " ".join(re.sub(r"[\W_]+", " ", plain.casefold()).split())
 
 
+def moved_marker(entry_id: uuid.UUID) -> str:
+    """What both entries of a move say, so the pair can be traced to the payment it moved."""
+    return f"payment {entry_id}"
+
+
+def reversal_key(transaction_id: str) -> str:
+    """The Monzo id a reversing entry carries: the original's behind a prefix, so it is unique.
+
+    That is what makes a reversal happen at most once, however often the declined update is
+    read, and how a payment that has been reversed is recognised.
+    """
+    return f"rev_{transaction_id}"[:64]
+
+
 # ── Recording dues ─────────────────────────────────────────────────────────────
 
 

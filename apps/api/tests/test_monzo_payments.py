@@ -2372,3 +2372,87 @@ async def test_a_payment_declined_after_it_counted_is_taken_off_once(
         ("tx_00009Kept", LedgerKind.payment, jamie.id, FEE),
     }
     assert len(entries) == 3
+
+
+# ── Batch 307 with Batch 300: a payment moved to its member, then declined ─────
+
+
+async def _admin_top_up(setup: Setup) -> tuple[dict[str, Any], LedgerEntry]:
+    """The site admin plays in the league and pays through the link, booked as their own."""
+    async with setup.world.sessions() as db:
+        db.add(LeagueMembership(league_id=setup.league.id, player_id=setup.admin.id))
+        await db.commit()
+    await _connect(setup)
+    await _map(setup, setup.admin, monzo_user_id=OWNER)
+    assert setup.league.monzo_link_id is not None
+    paid = app_payment("tx_00009TopUp", setup.league.monzo_link_id, user=OWNER)
+    setup.fake.add(paid)
+    setup.clock.at = NOW + timedelta(minutes=5)
+    await setup.reader.catch_up()
+    (entry,) = await _entries(setup)
+    assert entry.player_id == setup.admin.id
+    return paid, entry
+
+
+async def _move(setup: Setup, entry_id: Any, to: Profile) -> httpx.Response:
+    async with AsyncClient(transport=ASGITransport(app=api_app), base_url="http://test") as api:
+        return await api.post(
+            f"/api/v1/leagues/{setup.league.slug}/payments/{entry_id}/move",
+            headers=_auth(setup.admin),
+            json={"player_id": str(to.id)},
+        )
+
+
+async def _held(setup: Setup) -> dict[uuid.UUID | None, int]:
+    held: dict[uuid.UUID | None, int] = {}
+    for entry in await _entries(setup):
+        held[entry.player_id] = held.get(entry.player_id, 0) + entry.amount_pence
+    return held
+
+
+@pytest.mark.parametrize("moves", [1, 2])
+async def test_a_moved_payment_declined_later_comes_off_whoever_holds_it_now(
+    setup: Setup, moves: int
+) -> None:
+    paid, entry = await _admin_top_up(setup)
+    entry_id: Any = entry.id
+    for member in setup.members[:moves]:
+        moved = await _move(setup, entry_id, member)
+        assert moved.status_code == 201, moved.text
+        entry_id = moved.json()["moved_in"]["id"]
+    holder = setup.members[moves - 1]
+    assert (await _held(setup))[holder.id] == FEE
+
+    paid["decline_reason"] = "OTHER"
+    for minutes in (10, 15):
+        setup.clock.at = NOW + timedelta(minutes=minutes)
+        await setup.reader.catch_up()
+
+    assert set((await _held(setup)).values()) == {0}, "nobody gains or loses by a bounced payment"
+    (reversal,) = (
+        e for e in await _entries(setup) if e.monzo_transaction_id == "rev_tx_00009TopUp"
+    )
+    assert (reversal.player_id, reversal.amount_pence) == (holder.id, -FEE)
+
+
+async def test_a_declined_payment_is_neither_listed_nor_movable(setup: Setup) -> None:
+    paid, entry = await _admin_top_up(setup)
+
+    async def listed() -> list[str]:
+        async with AsyncClient(transport=ASGITransport(app=api_app), base_url="http://test") as api:
+            overview = await api.get(
+                f"/api/v1/leagues/{setup.league.slug}/payments", headers=_auth(setup.admin)
+            )
+        assert overview.status_code == 200, overview.text
+        return [row["id"] for row in overview.json()["top_ups"]]
+
+    assert await listed() == [str(entry.id)]
+    paid["decline_reason"] = "OTHER"
+    setup.clock.at = NOW + timedelta(minutes=10)
+    await setup.reader.catch_up()
+    written = len(await _entries(setup))
+
+    assert await listed() == []
+    refused = await _move(setup, entry.id, setup.members[1])
+    assert refused.status_code == 404, refused.text
+    assert len(await _entries(setup)) == written
