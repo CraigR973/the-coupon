@@ -1371,6 +1371,24 @@ owner on launch day, 2026-10-17.
   Owner decision, 29 Dec 2026 (10:37 UTC): go, with migration 036 for the new login's own row rules. The owner
   creates the two logins and points one Railway setting at the new one, after the Monzo re-approval.
 
+  Owner decision, 31 Dec 2026, 10:23 UTC: release all six (301, 306, 308, 309, 318, 211) together today, instead of from 18 Jan.
+
+  One push carries all six batches and the guard judges it under this batch's number, so their approvals are
+  recorded here. The exact lines are listed under 306, 308 and 309 above or below.
+
+  **Gate maintenance approved (owner, 31 Dec 2026, 10:23 UTC):** it may change `apps/api/tests/conftest.py`, three lines, a rename only (309).
+
+  **Oracle changes approved (owner, 29 Dec 2026 for 306 and 31 Dec 2026, 10:23 UTC for 308 and 309):** 44 different lines,
+  52 copies, in these files and no other:
+  - `apps/api/tests/test_config.py`
+  - `apps/api/tests/test_fantasy_european_leagues.py`
+  - `apps/api/tests/test_fotmob_health.py`
+  - `apps/api/tests/test_odds_api_football.py`
+  - `apps/api/tests/test_scheduler.py`
+  - `apps/api/tests/test_slate_verification.py`
+  - `apps/api/tests/test_two_game_payment_context.py`
+  - `apps/web/e2e/coupon-flow.spec.ts`
+
 - [x] **Batch 212 — Members cannot see the prize fund's targets, or who has paid** ✅ 2026-10-17
   — raised on launch day (owner, 2026-10-17). Members see the season pot on the standings
   page and their own position on the round's pay panel, nothing else. The organiser's
@@ -3978,6 +3996,8 @@ The repo is public, so committed text uses roles and counts only.
   New titles on the Activity screen: "Cash payment recorded", "Cash paid out", "Balance adjusted",
   "Payment matched to a member" and "Fixtures refreshed".
 
+  Owner decision, 31 Dec 2026, 10:23 UTC: release all six (301, 306, 308, 309, 318, 211) together today, instead of from 18 Jan.
+
 - [x] **Batch 302 — Errors that say "failed" after the work saved** ✅ 2026-12-28 — specified from
   `01-code-architecture.md`: CR285-01 (proved).
 
@@ -4142,6 +4162,26 @@ The repo is public, so committed text uses roles and counts only.
   five jobs stop, a league started in the old format would never lock or settle. Approved to go from
   `apps/api/tests/test_scheduler.py`: 13 different lines, 15 removals. Built on a local branch.
 
+  Owner decision, 31 Dec 2026, 10:23 UTC: release all six (301, 306, 308, 309, 318, 211) together today, instead of from 18 Jan.
+
+  The 14 different lines approved on 29 Dec 2026, recorded under Batch 211, whose number the push carries:
+  - `apps/api/tests/test_scheduler.py`
+    - `assert (`
+    - `assert all(`
+    - `assert job is not None`
+    - `assert len(fired) == 8, f"fired {len(fired)} times in eight hours: {hours}"`
+    - `assert len(hours) == len(set(hours)), f"it fired twice in one hour: {hours}"`
+    - `assert next_fires == {`
+    - `assert reminders is not None`
+    - `assert settings.odds_refresh_slate_hours in str(job.trigger)`
+    - `assert str(reminders.trigger.timezone) != "Europe/London"`
+    - `def test_a_round_locking_in_the_repeated_hour_is_reminded_exactly_once() -> None:`
+    - `def test_the_late_slate_pass_schedule_is_a_setting_rather_than_a_literal() -> None:`
+    - `def test_the_lock_sweep_stays_before_opening_and_settlement() -> None:`
+    - `def test_the_reminder_fires_in_every_utc_hour_across_the_fall_back() -> None:`
+  - `apps/api/tests/test_two_game_payment_context.py`
+    - `assert "Legacy round for 14 Nov: paid." in context.standing`
+
 - [x] **Batch 307 — Reassign an owner top-up in one step** ✅ 2026-12-30 — specified from
   `04-money-ledger.md`: MN288-04. Today, money the owner tops up for a member books as the
   owner's own, and it has needed three hand repairs so far.
@@ -4180,6 +4220,12 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: league creation and that message. The wording is the owner's. **Opus · high.
   API-carrying: the same `/ship-prod` as 306.**
 
+  The owner approved (31 Dec 2026, 10:23 UTC) replacing exactly these three lines, recorded under Batch 211:
+  - `apps/web/e2e/coupon-flow.spec.ts`
+    - `await expect(alice.getByText('No coupon this week yet')).toBeVisible();`
+    - `await expect(newCard).toContainText('No coupon published yet');`
+    - `await expect(newCard.getByText('Between rounds')).toBeVisible();`
+
 - [ ] **Batch 309 — Retire the two old football adapters** — split from 306; the owner approved the work on
   29 Dec 2026 (10:37 UTC), but not yet its removed test lines.
 
@@ -4196,6 +4242,43 @@ The repo is public, so committed text uses roles and counts only.
 
   Scope boundary: the two adapters and what only they use. **Opus · high. API-carrying: after 306, and the
   owner confirms the provider setting on Railway first.**
+
+  The owner approved (31 Dec 2026, 10:23 UTC), recorded under Batch 211: `apps/api/tests/conftest.py` follows the tracker's new name; two whole
+  test files go with the adapters, `apps/api/tests/test_fotmob.py` (23 tests) and
+  `apps/api/tests/test_api_football.py` (26 tests); and these 27 different lines (33 copies), and no other:
+  - `apps/api/tests/test_config.py`
+    - `assert "football-api-key-long-enough" in values`
+  - `apps/api/tests/test_fantasy_european_leagues.py`
+    - `assert await provider.league_id_for(CompetitionKey(slug=slug, name=name)) == league_id`
+    - `async def test_fotmob_finds_each_top_flight_in_its_own_country() -> None:`
+  - `apps/api/tests/test_fotmob_health.py`
+    - `assert alert is not None and alert.endpoint == LEAGUES`
+    - `assert alert is not None and alert.trouble is FotMobTrouble.blind_cross_check`
+    - `assert alert is not None and alert.trouble is FotMobTrouble.blocked`
+    - `assert alert is not None and alert.trouble is FotMobTrouble.unreachable`
+    - `assert alert.trouble is FotMobTrouble.blind_cross_check`
+    - `assert alert.trouble is FotMobTrouble.blocked`
+    - `assert alert.trouble is FotMobTrouble.unreachable`
+    - `assert checked.ends(FotMobTrouble.blind_cross_check, source=None, endpoint=None) is True`
+    - `assert fotmob_health.take_alert() is None`
+    - `assert fotmob_health.take_recovery() == _answered(("FotMob", LEAGUES))`
+    - `assert fotmob_health.take_recovery() == _answered(checked=True)`
+    - `assert fotmob_health.take_recovery() is None`
+    - `assert notify.await_args.args[1].trouble is FotMobTrouble.blind_cross_check`
+    - `assert notify.await_args.args[1].trouble is FotMobTrouble.blocked`
+    - `assert read.ends(FotMobTrouble.blind_cross_check, source=None, endpoint=None) is False`
+  - `apps/api/tests/test_odds_api_football.py`
+    - `assert (alert.trouble, alert.source) == (FotMobTrouble.blocked, "odds-api.io")`
+    - `assert fotmob_health.consecutive_failures == 0`
+    - `assert fotmob_health.consecutive_failures == 1`
+    - `assert fotmob_health.take_alert() is None`
+    - `assert recovery.ends(FotMobTrouble.blocked, source="FotMob", endpoint="/api/data/leagues")`
+  - `apps/api/tests/test_scheduler.py`
+    - `assert max(hours) < DEFAULT_LOCK_HOUR, "a pass after the lock cannot firm up a card"`
+    - `assert not (DEFAULT_LOCK_HOUR - 1 <= hour <= DEFAULT_LOCK_HOUR), (`
+    - `def test_the_late_slate_pass_is_clear_of_the_lock_hour() -> None:`
+  - `apps/api/tests/test_slate_verification.py`
+    - `assert fotmob_health.take_alert() is None`
 
 Batches 310 and 311 were added on 2026-12-27, when the project moved to a new Mac. That day the
 owner also moved Releases B and C up: 295 and then 296 are each released as soon as they are ready
@@ -4368,6 +4451,9 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   an exact list before close-out.
 
   Scope boundary: the notice. **Sonnet · high. API-carrying: rides with 306's or 309's `/ship-prod`.**
+
+  The owner approved (31 Dec 2026, 10:23 UTC) removing two whole test files: `apps/api/tests/test_rename_notice.py` (18 tests)
+  and `apps/web/src/test/RenameNotice.test.tsx` (6 tests).
 
 - [ ] **Batch 319 — Final tables over the summer** — the owner approved it on 29 Dec 2026 (10:37 UTC). The label's
   wording goes to them in May.
