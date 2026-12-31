@@ -1465,10 +1465,10 @@ test('members claim unique picks, then lock and settle the combined coupon', asy
   await alice.goto('/');
   await expect(alice.getByTestId('home-league-cards').locator('> li')).toHaveCount(2);
   const newCard = alice.getByTestId('home-card-work-league');
-  await expect(newCard).toContainText('No coupon published yet');
+  await expect(newCard).toContainText("This league hasn't started yet.");
   await expect(newCard).toContainText('of 1');
   // Two leagues, two states, from each league's own summary rather than a shared week.
-  await expect(newCard.getByText('Between rounds')).toBeVisible();
+  await expect(newCard.getByText('Between rounds')).toHaveCount(0);
   await expect(alice.getByTestId('home-card-the-coupon').getByText('Between rounds')).toBeVisible();
   await alice.screenshot({ path: join(ARTIFACT_DIR, 'home-multi-league.png'), fullPage: true });
   for (const theme of ['dark', 'light'] as const) {
@@ -1485,7 +1485,7 @@ test('members claim unique picks, then lock and settle the combined coupon', asy
   // than the seeded league's settled card.
   await newCard.getByRole('button').click();
   await expect(alice).toHaveURL('/leagues/work-league/predictions');
-  await expect(alice.getByText('No coupon this week yet')).toBeVisible();
+  await expect(alice.getByText("This league hasn't started yet.", { exact: true })).toBeVisible();
 
   // The paths this batch replaced still land, through the league now bound.
   await alice.goto('/predictions');
