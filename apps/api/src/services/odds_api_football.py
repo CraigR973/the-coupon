@@ -22,6 +22,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, time, timedelta
 
+from src.services.football_health import football_health
 from src.services.football_provider import (
     CompetitionKey,
     FootballDataAPIError,
@@ -32,7 +33,6 @@ from src.services.football_provider import (
     TeamRef,
     season_for,
 )
-from src.services.fotmob_health import fotmob_health
 from src.services.odds_provider import (
     OddsProvider,
     OddsProviderError,
@@ -118,12 +118,14 @@ class OddsApiFootballData(FootballDataProvider):
         except OddsProviderError as exc:
             self._failed(None, str(exc))
             raise FootballDataAPIError(str(exc)) from exc
-        fotmob_health.request_succeeded(source=SOURCE, endpoint=ENDPOINT)
+        football_health.request_succeeded(source=SOURCE, endpoint=ENDPOINT)
         return results
 
     @staticmethod
     def _failed(status: int | None, reason: str) -> None:
-        fotmob_health.request_failed(status=status, reason=reason, source=SOURCE, endpoint=ENDPOINT)
+        football_health.request_failed(
+            status=status, reason=reason, source=SOURCE, endpoint=ENDPOINT
+        )
 
 
 def _as_match(competition: CompetitionKey, past: PastResult) -> MatchResult:

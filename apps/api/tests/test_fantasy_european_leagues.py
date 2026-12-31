@@ -2,10 +2,8 @@
 
 Owner decision, 26 Nov 2026: Fantasy also plays the Spanish, Italian, German and French top
 flights, for every two-game league and with no switch; Group and legacy rounds stay British.
-The slugs and FotMob identities here are the live ones: the slugs read from odds-api.io's
-catalogue on 2026-11-11 and its 28 Nov census on 2026-11-26, the FotMob ids and country codes
-from its catalogue the same night — including the three same-named leagues in other countries
-that make the country scope matter.
+The slugs here are the live ones, read from odds-api.io's catalogue on 2026-11-11 and its
+28 Nov census on 2026-11-26.
 
 The database-backed halves — the census linking Fantasy, Group and legacy rounds, and the
 Fantasy read and save — sit with their harnesses in ``test_two_game_discovery.py`` and
@@ -25,8 +23,6 @@ from src.services.competitions import (
     is_fantasy_only,
     plays_competition,
 )
-from src.services.football_provider import CompetitionKey
-from src.services.fotmob import FotMobProvider
 from src.services.odds_api import OddsApiProvider
 from src.services.odds_provider import OddsProviderAPIError
 
@@ -154,43 +150,4 @@ async def test_an_incomplete_european_event_is_skipped_and_never_fails_the_page(
     provider = _census([british], calls)
     with pytest.raises(OddsProviderAPIError, match="UK census event is incomplete"):
         await provider.fetch_census_page(SATURDAY)
-    await provider.close()
-
-
-# ── FotMob, for each club's table position and form ───────────────────────────
-
-#: Read from FotMob's live catalogue on 2026-11-26: each name exists in another country too.
-EUROPE_CATALOGUE = {
-    "leagues": [
-        {"ccode": "ESP", "leagues": [{"id": 87, "name": "LaLiga"}]},
-        {"ccode": "ITA", "leagues": [{"id": 55, "name": "Serie A"}]},
-        {"ccode": "GER", "leagues": [{"id": 54, "name": "Bundesliga"}]},
-        {"ccode": "FRA", "leagues": [{"id": 53, "name": "Ligue 1"}]},
-        {"ccode": "ECU", "leagues": [{"id": 246, "name": "Serie A"}]},
-        {"ccode": "AUT", "leagues": [{"id": 38, "name": "Bundesliga"}]},
-        {"ccode": "ALG", "leagues": [{"id": 516, "name": "Ligue 1"}]},
-    ]
-}
-
-
-@pytest.mark.asyncio
-async def test_fotmob_finds_each_top_flight_in_its_own_country() -> None:
-    def handle(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/api/data/allLeagues":
-            return httpx.Response(200, json=EUROPE_CATALOGUE)
-        return httpx.Response(404, json={"error": "not found"})
-
-    provider = FotMobProvider(
-        client=httpx.AsyncClient(
-            base_url="https://www.fotmob.com", transport=httpx.MockTransport(handle)
-        )
-    )
-    expected = {
-        LALIGA: ("Spain - LaLiga", "87"),
-        SERIE_A: ("Italy - Serie A", "55"),
-        BUNDESLIGA: ("Germany - Bundesliga", "54"),
-        LIGUE_1: ("France - Ligue 1", "53"),
-    }
-    for slug, (name, league_id) in expected.items():
-        assert await provider.league_id_for(CompetitionKey(slug=slug, name=name)) == league_id
     await provider.close()

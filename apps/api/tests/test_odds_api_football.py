@@ -17,6 +17,7 @@ import httpx
 import pytest
 
 from src.config import FootballDataProviderName, settings
+from src.services.football_health import FootballTrouble, football_health
 from src.services.football_provider import (
     CompetitionKey,
     FootballDataAPIError,
@@ -25,7 +26,6 @@ from src.services.football_provider import (
     MatchState,
 )
 from src.services.football_session import build_football_provider
-from src.services.fotmob_health import FotMobTrouble, fotmob_health
 from src.services.odds_api import DEFAULT_BASE_URL, OddsApiProvider
 from src.services.odds_api_football import OddsApiFootballData
 from src.services.odds_cache import CachingOddsProvider
@@ -220,9 +220,9 @@ async def test_a_refusal_stops_the_run_and_tells_the_admins_what_was_said(status
     with pytest.raises(FootballDataRefused):
         await _read(LEAGUE_ONE, lambda _: httpx.Response(status, json=body))
 
-    alert = fotmob_health.take_alert()
+    alert = football_health.take_alert()
     assert alert is not None
-    assert (alert.trouble, alert.source) == (FotMobTrouble.blocked, "odds-api.io")
+    assert (alert.trouble, alert.source) == (FootballTrouble.blocked, "odds-api.io")
     assert alert.detail == (
         f"odds-api.io answered {status}. Historical data is only available on our paid plans"
     )
@@ -232,15 +232,15 @@ async def test_a_rate_limit_stops_the_run_without_an_alert() -> None:
     with pytest.raises(FootballDataRefused):
         await _read(LEAGUE_ONE, lambda _: httpx.Response(429))
 
-    assert fotmob_health.consecutive_failures == 1
-    assert fotmob_health.take_alert() is None
+    assert football_health.consecutive_failures == 1
+    assert football_health.take_alert() is None
 
 
 async def test_one_unreadable_answer_is_one_competitions_failure() -> None:
     with pytest.raises(FootballDataAPIError):
         await _read(LEAGUE_ONE, lambda _: httpx.Response(404))
 
-    assert fotmob_health.consecutive_failures == 1
+    assert football_health.consecutive_failures == 1
 
 
 async def test_our_own_allowance_running_out_is_not_the_sources_fault() -> None:
@@ -251,16 +251,16 @@ async def test_our_own_allowance_running_out_is_not_the_sources_fault() -> None:
     with pytest.raises(FootballDataRefused, match="category_day"):
         await _source(Spent("test-key")).fetch_results(LEAGUE_ONE, 2026, since=date(2026, 11, 19))
 
-    assert fotmob_health.consecutive_failures == 0
+    assert football_health.consecutive_failures == 0
 
 
 async def test_a_good_read_ends_an_outage_another_source_opened() -> None:
     """Which is how the admins hear that the football data FotMob stopped is back."""
     await _read(LEAGUE_ONE)
 
-    recovery = fotmob_health.take_recovery()
+    recovery = football_health.take_recovery()
     assert recovery is not None
-    assert recovery.ends(FotMobTrouble.blocked, source="FotMob", endpoint="/api/data/leagues")
+    assert recovery.ends(FootballTrouble.blocked, source="FotMob", endpoint="/api/data/leagues")
 
 
 def test_the_setting_builds_this_source(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -135,7 +135,7 @@ def similarity(left: str, right: str, *, allow_subset: bool = True) -> float:
     Division South", yet its two words are a subset of that one's five. Scored with the
     bonus it wins at :data:`SUBSET_SCORE` while the correct entry sits below
     :data:`MATCH_THRESHOLD` — a confident wrong answer no margin can catch, because there
-    is no runner-up to be close to. See :meth:`ApiFootballProvider.league_id_for`.
+    is no runner-up to be close to.
     """
     if not left or not right:
         return 0.0

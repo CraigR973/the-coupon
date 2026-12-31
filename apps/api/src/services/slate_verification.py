@@ -9,8 +9,8 @@ reached members' cards, and one member's pick had to be returned by hand.
 That is not a bug in :func:`~src.services.gameweek.sync_slate`. Its void filter is honest
 about what it knows: it acts on the odds provider's own word, and the odds provider never
 said the word. The missing ingredient is a **second opinion**, which is what this module
-adds — FotMob already ships in production for tables and results, needs no key, and did
-know.
+adds. FotMob gave it until 4 Dec 2026 and did know. Since Batch 309 removed that adapter no
+live source gives one: production reads the odds source's own results, which this skips.
 
 **Two things make a fixture off, not one.**
 
@@ -31,7 +31,7 @@ fixture off a live card and returns a member's pick — strictly worse than the 
 would be preventing, because the member did nothing wrong and may not re-pick in time. So
 every uncertainty leaves the fixture exactly as the odds provider gave it:
 
-* the competition is one FotMob does not carry (it has no NI Championship 1, and eight of
+* the competition is one the source does not carry (FotMob had no NI Championship 1, and eight of
   that Saturday's fixtures were unverifiable by any source available);
 * neither club name matches confidently — deliberately using
   :mod:`src.services.team_matching`, whose alias layer knows "RC Warwick" is "Racing Club
@@ -51,13 +51,13 @@ from datetime import date
 
 import structlog
 
+from src.services.football_health import football_health
 from src.services.football_provider import (
     CompetitionKey,
     FixtureState,
     FootballDataProvider,
     season_for,
 )
-from src.services.fotmob_health import fotmob_health
 from src.services.odds_provider import UK_TZ, Slate, SlateFixture
 from src.services.team_matching import PAIR_THRESHOLD, pair_score
 
@@ -176,17 +176,17 @@ async def verify_slate(slate: Slate, football: FootballDataProvider | None) -> t
 
     # Batch 101. Failing open is the safety property above, and it is also silent: a card
     # nothing could be checked against looks exactly like a card that was fine. This is
-    # the FotMob dependency that decides whether a member's pick is valid, so a wholly
+    # the football-data dependency that decides whether a member's pick is valid, so a wholly
     # blind pass says so — separately from request health, because a source that answers
     # 200 and carries none of our competitions fails nothing while verifying nothing.
     if unverifiable == len(slate.fixtures):
-        fotmob_health.cross_check_saw_nothing(
+        football_health.cross_check_saw_nothing(
             starts_on=slate.starts_on, fixtures=len(slate.fixtures)
         )
     else:
         # Batch 269. The only thing that ends a "fixtures went unchecked" outage: a source
         # answering is not the same as a card it could check.
-        fotmob_health.cross_check_verified()
+        football_health.cross_check_verified()
 
     if not voided:
         return slate, 0

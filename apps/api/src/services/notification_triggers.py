@@ -30,8 +30,8 @@ from src.rate_limit import consume_durable_limit
 from src.services.discovery_health import DiscoveryHealth
 from src.services.dues import format_pence, owed_to_pick
 from src.services.football_data import CONTEXT_MAX_AGE
+from src.services.football_health import FootballAlert, FootballRecovery, FootballTrouble
 from src.services.football_provider import CompetitionKey
-from src.services.fotmob_health import FotMobAlert, FotMobRecovery, FotMobTrouble
 from src.services.gameweek import (
     NotificationTarget,
     RoundProgress,
@@ -133,7 +133,7 @@ _OUTAGE_LOCK_KEY = 930269
 class FootballOutage:
     """The outage still open: what opened it, and when. Batch 269."""
 
-    trouble: FotMobTrouble
+    trouble: FootballTrouble
     source: str | None
     endpoint: str | None
     opened_at: datetime
@@ -191,14 +191,14 @@ async def open_football_outage(session: AsyncSession) -> FootballOutage | None:
     if row is None or changes.get(OUTAGE_KEY) != "opened":
         return None
     return FootballOutage(
-        trouble=FotMobTrouble(changes["trouble"]),
+        trouble=FootballTrouble(changes["trouble"]),
         source=changes.get("source"),
         endpoint=changes.get("endpoint"),
         opened_at=row.timestamp,
     )
 
 
-async def notify_football_provider_trouble(session: AsyncSession, alert: FotMobAlert) -> bool:
+async def notify_football_provider_trouble(session: AsyncSession, alert: FootballAlert) -> bool:
     """Record that the football data source has bitten, and tell the admins once. Batch 101.
 
     Returns whether anything was written. ``False`` is the normal answer during an outage
@@ -310,9 +310,9 @@ async def notify_tables_overdue(
     return sent > 0
 
 
-def _back_detail(outage: FootballOutage, recovery: FotMobRecovery, span: timedelta) -> str:
+def _back_detail(outage: FootballOutage, recovery: FootballRecovery, span: timedelta) -> str:
     how_long = _how_long(span)
-    if outage.trouble is FotMobTrouble.blind_cross_check:
+    if outage.trouble is FootballTrouble.blind_cross_check:
         return f"Fixtures are being checked before lock again, after {how_long}."
     refused = outage.source or "The football data source"
     others = sorted({source for source, _ in recovery.answered if source != outage.source})
@@ -326,12 +326,12 @@ def _back_detail(outage: FootballOutage, recovery: FotMobRecovery, span: timedel
 
 
 async def notify_football_provider_recovered(
-    session: AsyncSession, recovery: FotMobRecovery
+    session: AsyncSession, recovery: FootballRecovery
 ) -> OutageAfterRecovery:
     """End the open outage if this is the read that ends it, and tell the admins. Batch 269.
 
     One row and one push, "Football data is back", saying how long it was out. What counts
-    as the end is :meth:`FotMobRecovery.ends`: the endpoint that refused answering, or
+    as the end is :meth:`FootballRecovery.ends`: the endpoint that refused answering, or
     another source, or a cross-check that verified a fixture after an unchecked card.
     """
     await _lock_football_outages(session)

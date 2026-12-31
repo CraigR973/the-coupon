@@ -16,6 +16,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from src.services.football_health import football_health
 from src.services.football_provider import (
     CompetitionKey,
     FixtureState,
@@ -23,7 +24,6 @@ from src.services.football_provider import (
     LeagueTable,
     MatchResult,
 )
-from src.services.fotmob_health import fotmob_health
 from src.services.odds_provider import Slate, SlateFixture, is_void_status
 from src.services.slate_verification import VOID_STATUS, verify_slate
 
@@ -250,7 +250,7 @@ async def test_the_odds_source_is_never_a_second_opinion_on_itself():
     assert count == 0
     assert verified is slate
     assert football.asked == []
-    assert fotmob_health.take_alert() is None
+    assert football_health.take_alert() is None
 
 
 # ── Not fooled by a season's other listings ────────────────────────────────────

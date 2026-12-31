@@ -18,9 +18,8 @@ competition is identified in this codebase by the **odds** provider's slug — t
 calls the same competition is the adapter's problem, not the caller's, and an adapter that
 cannot resolve it returns ``None`` rather than guessing.
 
-Unlike the odds port there is no session lifecycle beyond ``close``: both implementations
-are key-authenticated, and the one thing a session bought on the Exchange (keep-alive) has
-no analogue here.
+Unlike the odds port there is no session lifecycle beyond ``close``: the one thing a session
+bought on the Exchange (keep-alive) has no analogue here.
 
 **The read path never calls a provider.** Ingestion writes ``teams`` / ``matches`` /
 ``standings``; every screen reads those tables. That is deliberate — putting
@@ -32,11 +31,10 @@ Implementations:
 
 * :class:`~src.services.odds_api_football.OddsApiFootballData` — the odds provider's own past
   results, with no tables (Batch 273, ADR 0010).
-* :class:`~src.services.fotmob.FotMobProvider` — FotMob (ADR 0007).
-* :class:`~src.services.api_football.ApiFootballProvider` — API-Football (api-sports.io).
 * :class:`~src.services.fake_football.FakeFootballData` — canned data for tests/staging.
 
-See ``docs/adr/0003-api-football-as-the-football-data-provider.md``.
+API-Football (ADR 0003) and FotMob (ADR 0007) were removed by Batch 309. The clubs and
+matches FotMob left in the store are still its rows, under its ids.
 """
 
 from __future__ import annotations
@@ -55,10 +53,6 @@ _SEASON_ROLLOVER_MONTH = 7
 
 class FootballDataError(Exception):
     """Base error for any football-data provider failure."""
-
-
-class FootballDataAuthError(FootballDataError):
-    """Authentication failed, or an operation was attempted without a usable key."""
 
 
 class FootballDataAPIError(FootballDataError):
@@ -92,7 +86,7 @@ class MatchState(StrEnum):
 
     ``POSTPONED`` and ``CANCELLED`` are kept apart because they mean different things to
     a reader: a postponed match will be played on some other night, and a cancelled one
-    will not. FotMob raises one flag for both and names the difference only in prose, so
+    will not. A source may raise one flag for both and name the difference only in prose, so
     the adapter is where that reading happens.
     """
 
@@ -242,7 +236,7 @@ class FixtureState(BaseModel):
 
     ``cancelled`` is the provider's own postponement flag. It has to be carried
     separately from ``kickoff_utc`` because a postponed match keeps its *original*
-    kick-off in FotMob's payload — the date alone cannot tell a postponement from a
+    kick-off in a provider's payload — the date alone cannot tell a postponement from a
     healthy fixture, which is exactly how two Premiership games survived a date-only
     cross-check and stayed pickable (Batch 64).
     """
@@ -322,8 +316,8 @@ class FootballDataProvider(ABC):
         Deliberately **not** abstract, and defaulting to "I don't know". The one caller
         (:mod:`src.services.slate_verification`) treats an empty list as *no opinion* and
         leaves the card exactly as the odds provider gave it, so a provider that cannot
-        answer this costs nothing beyond the cross-check it does not get. Only the FotMob
-        adapter overrides it; api-football's free plan refuses the current season outright.
+        answer this costs nothing beyond the cross-check it does not get. No live source
+        answers it since Batch 309 removed FotMob's adapter.
 
         Returns an empty list — never raises — for a competition it does not carry.
         """
@@ -342,11 +336,9 @@ class FootballDataProvider(ABC):
 
         Non-abstract and defaulting to "I don't know", the same shape as
         :meth:`fetch_fixture_states` and :meth:`fetch_live_scores` above, and for the
-        same reason: only the FotMob adapter can answer it in one request, and a
-        provider that cannot must cost nothing beyond the fixtures it does not supply.
-        api-football pages its results and charges per page, so answering this from
-        there would spend a daily allowance on data the caller did not ask for; the
-        caller falls back to :meth:`fetch_results` when this returns empty.
+        same reason: a provider that cannot answer it in one request must cost nothing
+        beyond the fixtures it does not supply. The caller falls back to
+        :meth:`fetch_results` when this returns empty.
 
         Returns an empty list — never raises — for a competition it does not carry.
         """
@@ -358,9 +350,9 @@ class FootballDataProvider(ABC):
         """Matches currently being played, with the score so far (Batch 72).
 
         Non-abstract and defaulting to "I don't know", for the same reason
-        :meth:`fetch_fixture_states` is: only the FotMob adapter can answer it, and a
-        provider that cannot must cost nothing beyond the live scores it does not
-        supply. The caller renders the round without them rather than erroring.
+        :meth:`fetch_fixture_states` is: a provider that cannot answer it must cost
+        nothing beyond the live scores it does not supply. The caller renders the round
+        without them rather than erroring.
 
         The results carry ``finished=False`` and a partial score, which is exactly what
         :class:`~src.models.match.Match` was shaped for — ``finished`` is the gate, not

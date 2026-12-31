@@ -8,8 +8,8 @@ pulls each competition's table and results, reconciles club names, and writes ``
 
 **Reads** (:func:`league_tables`, :func:`recent_results`, :func:`fixture_context`) touch
 only those tables. No screen, inline or otherwise, can cause an upstream request. That is
-not a nicety: API-Football's free plan allows 100 requests a *day* and 10 a minute, so a
-single member refreshing the pick screen could exhaust it before lunch.
+not a nicety: the source spends the allowance members' prices use, so a single member
+refreshing the pick screen could exhaust it before lunch.
 
 What gets ingested is decided by what is already on the card. The competitions are the
 distinct ``fixtures.competition_id`` values in the pool, which means the football data
@@ -665,10 +665,9 @@ async def sync_competition(
         report.table_rows = await sync_table(db, table)
 
     # The whole season when the source can hand it over in one request, the dated
-    # window when it cannot (Batch 110). FotMob publishes the season in the payload the
-    # table already came from, so taking all of it costs nothing upstream and is the
-    # only way the store learns about a match before it is played. api-football pages
-    # its results and answers this with nothing, so it keeps the window it was tuned for.
+    # window when it cannot (Batch 110). The whole season is the only way the store learns
+    # about a match before it is played; the odds source answers it with nothing, so it
+    # keeps the window.
     matches = await provider.fetch_season_matches(competition, season)
     if not matches:
         matches = await provider.fetch_results(competition, season, since=since, until=until)
@@ -739,7 +738,7 @@ async def sync_football_data(
     Batch 45 — what changed is that the *caller* can now see how much of the card was
     attempted, so total failure is distinguishable from an empty card. See
     :class:`FootballSweep`. ``competition_spacing_seconds`` spaces the scheduled sweep
-    below API-Football's 10-requests/minute cap; it is injected so tests can assert the
+    for a source with a per-minute cap; it is injected so tests can assert the
     cadence without waiting. The odds source is never made to wait (Batch 277): its limits
     are by the hour and the day, and the gaps only held a run, and an admin who pressed for
     one, for six minutes.

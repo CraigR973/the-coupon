@@ -85,6 +85,10 @@ The command exits non-zero when the job logs an internal failure.
 Running it again is safe: it repeats the same reads and stores the same rows. Admin → Sync runs
 the same job. A press counts as two of the 2 an hour and 3 a day that the provider jobs share.
 
+`FOOTBALL_DATA_PROVIDER` takes `oddsapi` or `none` (`fake` outside production). Since Batch 309
+`fotmob` and `apifootball` stop the app starting, with a message that says what to set. A
+rollback to an image from before then would still accept them.
+
 Do not run `football-backfill` with the odds source. It asks for the whole season at once and
 would stop at the daily cap.
 
@@ -92,9 +96,8 @@ would stop at the daily cap.
 
 Batch 11 split the two. `discover-fixtures` runs daily at 06:05 Europe/London and
 walks the next `SLATE_HORIZON_WEEKS` Saturdays (default 2) into `fixtures`, so a
-member picking on Tuesday already has a full card. `refresh-slate` is the later pass, at
-:05 past each hour `ODDS_REFRESH_SLATE_HOURS` names, every day, that catches postponements
-and kick-off changes.
+member picking on Tuesday already has a full card. `refresh-slate` catches postponements and
+kick-off changes; it belonged to the single-pick game, so since Batch 306 it runs only by hand.
 
 Neither job fetches odds. Prices are requested on demand and served from a cache
 whose ceiling tightens as lock approaches; the price a member is actually scored

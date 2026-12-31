@@ -33,16 +33,16 @@ def reset_rate_limits() -> None:
 
 
 @pytest.fixture(autouse=True)
-def reset_fotmob_health() -> None:
+def reset_football_health() -> None:
     """Clear Batch 101's consecutive-failure tracker between tests.
 
     It is a module singleton for the same reason ``football_session`` is — one client, one
     process — so a test that drives five failed requests would otherwise leave the next
     one starting from an alert already raised.
     """
-    from src.services.fotmob_health import fotmob_health
+    from src.services.football_health import football_health
 
-    fotmob_health.reset()
+    football_health.reset()
 
 
 DATABASE_URL = os.environ.get("DATABASE_URL")

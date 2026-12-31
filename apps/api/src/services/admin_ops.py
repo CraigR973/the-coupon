@@ -52,10 +52,9 @@ class ManualJob:
     """One scheduled job an admin may run now, with the price of running it.
 
     ``provider_requests`` is an estimate of the upstream calls a run makes against
-    odds-api.io's metered plan — ``0`` for a job that touches only the database, or only
-    FotMob, which needs no key and has no rate limit to protect. It is shown on the button
-    rather than discovered afterwards, because the cost of pressing it is exactly what an
-    admin cannot see from the outcome.
+    odds-api.io's metered plan — ``0`` for a job that touches only the database. It is
+    shown on the button rather than discovered afterwards, because the cost of pressing it
+    is exactly what an admin cannot see from the outcome.
     """
 
     key: str

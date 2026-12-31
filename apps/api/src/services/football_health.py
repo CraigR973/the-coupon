@@ -1,12 +1,10 @@
-"""When has FotMob "bitten"? — the trigger this product had no definition for.
+"""When is the football data in trouble? The trigger this product had no definition for.
 
-Batch 101, from FEAT-A07. FotMob's terms prohibit automated access. The owner took that
-knowingly and it stays revisitable; what was missing was the *revisit signal*. Three
-shipped features rest on it — Football Stats (Batches 46/51), the void-fixture
-cross-check that removes phantom fixtures before lock (Batch 64) and live in-play scores
-(Batch 72) — and TheSportsDB is named as the fallback with nothing tracking when to reach
-for it. The switch should be a decision somebody makes, not something discovered on a
-Saturday when the card breaks.
+Batch 101 wrote it for FotMob, whose terms prohibit automated access; it has refused the app
+since 4 Dec 2026, and Batch 309 removed it. What reads football data now is odds-api.io's past
+results and Wikipedia's tables (ADR 0010), and this module watches whichever source is in
+use, under the name the source gives itself. What rests on that data: Football Stats, the
+last five and league position on the cards, and settlement's own cross-check.
 
 **What counts, and what deliberately does not.**
 
@@ -28,7 +26,7 @@ Saturday when the card breaks.
 unverifiable fixture is left exactly as the odds provider gave it, because deleting a
 real fixture off a live card is worse than the phantom it would prevent. That is the
 right behaviour and it is also silent: a slate where **nothing** could be verified looks
-identical to a slate where everything was fine. It is the one FotMob dependency that
+identical to a slate where everything was fine. It is the one football-data dependency that
 decides whether a member's pick is valid, so it reports itself separately and loudly,
 however healthy the individual requests looked.
 
@@ -76,12 +74,8 @@ BLOCK_STATUSES = frozenset({401, 403, 451})
 #: run; nothing short of five in a row without a single success does.
 CONSECUTIVE_FAILURES_BEFORE_ALERT = 5
 
-#: Who answered or refused when an adapter does not say. FotMob is the one Batch 101
-#: instrumented; any other adapter names itself.
-DEFAULT_SOURCE = "FotMob"
 
-
-class FotMobTrouble(StrEnum):
+class FootballTrouble(StrEnum):
     """What kind of trouble, because the answer changes what the owner should do."""
 
     #: Refused. Revisit the provider decision — this is the one FEAT-A07 anticipated.
@@ -96,20 +90,21 @@ class FotMobTrouble(StrEnum):
 #: symptom. A refused source also leaves the cross-check with nothing to check (9 Dec 2026:
 #: 0 of 313 fixtures), and the refusal is the one the owner has to act on.
 _SEVERITY = {
-    FotMobTrouble.unreachable: 0,
-    FotMobTrouble.blind_cross_check: 1,
-    FotMobTrouble.blocked: 2,
+    FootballTrouble.unreachable: 0,
+    FootballTrouble.blind_cross_check: 1,
+    FootballTrouble.blocked: 2,
 }
 
 
 @dataclass(frozen=True)
-class FotMobAlert:
+class FootballAlert:
     """One thing worth telling somebody, with enough detail to act on it."""
 
-    trouble: FotMobTrouble
+    trouble: FootballTrouble
     detail: str
-    #: Who refused, and on which endpoint: a refusal ends when that endpoint answers.
-    source: str = DEFAULT_SOURCE
+    #: Who refused, and on which endpoint: a refusal ends when that endpoint answers. An
+    #: unchecked card has neither; no one source caused it.
+    source: str | None = None
     endpoint: str | None = None
 
     @property
@@ -120,19 +115,19 @@ class FotMobAlert:
         is a card that may be carrying fixtures nobody checked. Sustained unreachability
         is a real signal but not one that needs somebody's Saturday afternoon.
         """
-        return self.trouble is not FotMobTrouble.unreachable
+        return self.trouble is not FootballTrouble.unreachable
 
     @property
     def title(self) -> str:
         return {
-            FotMobTrouble.blocked: "Football data source refused",
-            FotMobTrouble.unreachable: "Football data source failing",
-            FotMobTrouble.blind_cross_check: "Fixtures went unchecked before lock",
+            FootballTrouble.blocked: "Football data source refused",
+            FootballTrouble.unreachable: "Football data source failing",
+            FootballTrouble.blind_cross_check: "Fixtures went unchecked before lock",
         }[self.trouble]
 
 
 @dataclass(frozen=True)
-class FotMobRecovery:
+class FootballRecovery:
     """What worked since the last collection, in a window with nothing loud. Batch 269."""
 
     #: ``(source, endpoint)`` for every read that answered.
@@ -140,14 +135,14 @@ class FotMobRecovery:
     #: Whether a cross-check verified at least one fixture.
     cross_check_verified: bool
 
-    def ends(self, trouble: FotMobTrouble, *, source: str | None, endpoint: str | None) -> bool:
+    def ends(self, trouble: FootballTrouble, *, source: str | None, endpoint: str | None) -> bool:
         """Whether this ends an outage that ``trouble`` from ``source``'s ``endpoint`` opened.
 
         A refusal ends when that endpoint answers, or when another source does. One
         recorded without an endpoint ends on any read from its source. An unchecked card
         ends only on a cross-check that verified something.
         """
-        if trouble is FotMobTrouble.blind_cross_check:
+        if trouble is FootballTrouble.blind_cross_check:
             return self.cross_check_verified
         return any(
             answered_source != source or endpoint is None or answered_endpoint == endpoint
@@ -155,7 +150,7 @@ class FotMobRecovery:
         )
 
 
-class FotMobHealth:
+class FootballHealth:
     """Consecutive-failure state for one process, and what it has to report.
 
     Not a metric — it answers two questions, "should somebody be told" and "is it over",
@@ -164,7 +159,7 @@ class FotMobHealth:
 
     def __init__(self) -> None:
         self._consecutive_failures = 0
-        self._pending: FotMobAlert | None = None
+        self._pending: FootballAlert | None = None
         self._answered: set[tuple[str, str | None]] = set()
         self._cross_check_verified = False
         self._loud_since_collected = False
@@ -183,9 +178,7 @@ class FotMobHealth:
     def consecutive_failures(self) -> int:
         return self._consecutive_failures
 
-    def request_succeeded(
-        self, *, source: str = DEFAULT_SOURCE, endpoint: str | None = None
-    ) -> None:
+    def request_succeeded(self, *, source: str, endpoint: str | None = None) -> None:
         self._consecutive_failures = 0
         self._answered.add((source, endpoint))
 
@@ -194,15 +187,15 @@ class FotMobHealth:
         *,
         status: int | None,
         reason: str,
-        source: str = DEFAULT_SOURCE,
+        source: str,
         endpoint: str | None = None,
     ) -> None:
         """Record one failed call. Raises nothing — the caller is already raising."""
         if status in BLOCK_STATUSES:
             self._consecutive_failures = 0
             self._raise_alert(
-                FotMobAlert(
-                    trouble=FotMobTrouble.blocked,
+                FootballAlert(
+                    trouble=FootballTrouble.blocked,
                     detail=f"{source} answered {status}. {reason}",
                     source=source,
                     endpoint=endpoint,
@@ -212,8 +205,8 @@ class FotMobHealth:
         self._consecutive_failures += 1
         if self._consecutive_failures >= CONSECUTIVE_FAILURES_BEFORE_ALERT:
             self._raise_alert(
-                FotMobAlert(
-                    trouble=FotMobTrouble.unreachable,
+                FootballAlert(
+                    trouble=FootballTrouble.unreachable,
                     detail=(
                         f"{self._consecutive_failures} consecutive failures, "
                         f"most recently: {reason}"
@@ -227,13 +220,13 @@ class FotMobHealth:
         """A non-empty slate of which not one fixture could be verified.
 
         Called by :func:`~src.services.slate_verification.verify_slate` and nowhere else.
-        Not derived from request failures on purpose: a competition FotMob simply does
+        Not derived from request failures on purpose: a competition the source simply does
         not carry answers ``200`` and returns nothing, so a slate can go entirely
         unverified without a single failed request.
         """
         self._raise_alert(
-            FotMobAlert(
-                trouble=FotMobTrouble.blind_cross_check,
+            FootballAlert(
+                trouble=FootballTrouble.blind_cross_check,
                 detail=(
                     f"None of the {fixtures} fixtures on the {starts_on} card could be "
                     "checked against the football data source, so the void cross-check "
@@ -250,7 +243,7 @@ class FotMobHealth:
         """
         self._cross_check_verified = True
 
-    def _raise_alert(self, candidate: FotMobAlert) -> None:
+    def _raise_alert(self, candidate: FootballAlert) -> None:
         """Keep the more serious of what is already pending and what has just happened.
 
         A collector may not arrive for ten minutes, and in that time a block should not be
@@ -264,19 +257,19 @@ class FotMobHealth:
         if pending is not None and _SEVERITY[pending.trouble] > _SEVERITY[candidate.trouble]:
             return
         log.warning(
-            "fotmob trouble",
+            "football data trouble",
             trouble=str(candidate.trouble),
             source=candidate.source,
             detail=candidate.detail,
         )
         self._pending = candidate
 
-    def take_alert(self) -> FotMobAlert | None:
+    def take_alert(self) -> FootballAlert | None:
         """The pending alert, cleared. Collected once, by whoever has a session."""
         alert, self._pending = self._pending, None
         return alert
 
-    def take_recovery(self) -> FotMobRecovery | None:
+    def take_recovery(self) -> FootballRecovery | None:
         """What worked since the last collection, if it could end an outage. Batch 269.
 
         ``None`` when nothing worked, when something loud happened in the same window (a
@@ -291,7 +284,7 @@ class FotMobHealth:
         self._loud_since_collected = False
         if loud or self._known_clear or not (answered or verified):
             return None
-        return FotMobRecovery(answered=answered, cross_check_verified=verified)
+        return FootballRecovery(answered=answered, cross_check_verified=verified)
 
     def mark_clear(self) -> None:
         """A collection found no outage open. Batch 269.
@@ -305,4 +298,4 @@ class FotMobHealth:
 
 #: One per process, alongside ``football_session``'s single client. Reset by
 #: ``tests/conftest.py`` between tests.
-fotmob_health = FotMobHealth()
+football_health = FootballHealth()

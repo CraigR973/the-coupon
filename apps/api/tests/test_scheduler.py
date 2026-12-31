@@ -343,34 +343,6 @@ def test_a_london_hourly_cron_would_have_skipped_one() -> None:
     assert len(fired) < 8
 
 
-# ── Batch 114: the late slate pass must not spend the pick hour ──────────────
-
-
-#: The default window's lock, in Europe/London — 15:00 kick-off less thirty minutes.
-#: Every league sets its own, but this is the one an unconfigured league plays and the
-#: one production's two leagues run on.
-DEFAULT_LOCK_HOUR = 14.5
-
-
-def test_the_late_slate_pass_is_clear_of_the_lock_hour() -> None:
-    """It was pinned at `9,13`, and 13:00 London is ninety minutes before a 14:30 lock.
-
-    That put ~30 provider requests into the hour members are hardest to serve, on a plan
-    whose whole hourly allowance is 100 — and by then most members have already picked, so
-    the freshness it bought was worth less than the quota it cost (owner decision,
-    2026-09-05). The pass still runs late enough to catch a postponement; it simply no
-    longer runs while the card is being picked over.
-    """
-    hours = [float(hour) for hour in settings.odds_refresh_slate_hours.split(",")]
-
-    for hour in hours:
-        assert not (DEFAULT_LOCK_HOUR - 1 <= hour <= DEFAULT_LOCK_HOUR), (
-            f"the slate pass at {hour:g}:00 falls inside the hour before a "
-            f"{DEFAULT_LOCK_HOUR:g} lock, which is the spend this batch removed"
-        )
-    assert max(hours) < DEFAULT_LOCK_HOUR, "a pass after the lock cannot firm up a card"
-
-
 # ---------------------------------------------------------------------------
 # Coupon domain jobs — wiring (own the tx + odds session, swallow errors)
 # ---------------------------------------------------------------------------

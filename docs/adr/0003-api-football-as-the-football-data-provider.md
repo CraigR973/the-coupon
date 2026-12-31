@@ -1,6 +1,8 @@
 # ADR 0003 — API-Football as the football-data provider
 
-Status: **accepted and implemented**, 2026-08-06. Scoped as Batch 16.
+Status: **accepted and implemented**, 2026-08-06. Scoped as Batch 16. The choice of provider
+was superseded by ADR 0007 and then ADR 0010, and Batch 309 removed the adapter: `apifootball`
+is no longer a setting, and the app refuses to start with it.
 
 ## Context
 

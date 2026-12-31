@@ -45,8 +45,8 @@ from src.services.backup_storage import (
 from src.services.competitions import played
 from src.services.discovery_health import discovery_health
 from src.services.football_data import backfill_season, season_or_default, sync_football_data
+from src.services.football_health import football_health
 from src.services.football_session import football_session
-from src.services.fotmob_health import fotmob_health
 from src.services.gameweek import (
     active_leagues,
     discover_fixtures,
@@ -302,7 +302,7 @@ async def run_prune_rate_limit_counters() -> bool:
 
 
 async def report_football_provider_health() -> bool:
-    """Raise whatever :mod:`src.services.fotmob_health` decided, if anything. Batch 101.
+    """Raise whatever :mod:`src.services.football_health` decided, if anything. Batch 101.
 
     Called at the end of every job that touches the football data source, because the
     tracker holds the verdict and only a job holds a session. Collecting it clears it, so
@@ -314,10 +314,10 @@ async def report_football_provider_health() -> bool:
 
     Swallows its own errors, like every other job here. An alert that fails to send must
     not turn a sweep that worked into a failed run; the ``log.warning`` in
-    :meth:`FotMobHealth._raise_alert` has already recorded what happened either way.
+    :meth:`FootballHealth._raise_alert` has already recorded what happened either way.
     """
-    alert = fotmob_health.take_alert()
-    recovery = fotmob_health.take_recovery()
+    alert = football_health.take_alert()
+    recovery = football_health.take_recovery()
     if alert is None and recovery is None:
         return False
     try:
@@ -330,7 +330,7 @@ async def report_football_provider_health() -> bool:
             )
             await session.commit()
         if after is not None and after is not OutageAfterRecovery.still_open:
-            fotmob_health.mark_clear()
+            football_health.mark_clear()
         if alert is not None and raised:
             log.error(
                 "football provider degraded — admins alerted"
@@ -1017,8 +1017,8 @@ async def run_sync_football_data() -> bool:
     On the same daily rhythm as fixture discovery and half an hour behind it, so the
     fixture pool it takes its competition list from is the one discovery just refreshed.
 
-    Bounded on purpose. API-Football's free plan allows 100 requests a *day* and 10 a
-    minute, so a run covers ``football_competitions_per_run`` competitions,
+    Bounded on purpose. It spends the allowance members' prices use, so a run covers
+    ``football_competitions_per_run`` competitions,
     least-recently-synced first, spaces each competition attempt, and asks for results
     over a window rather than a season. Nothing here is in the request path; the screens
     read what this job stores.
@@ -1317,7 +1317,7 @@ def create_scheduler() -> AsyncIOScheduler:
     # Every ten minutes, and almost always free: the job reads the database first and
     # returns without a request unless some league has a round in play. Ten minutes is
     # chosen against what it is for — a member glancing at a score during the round —
-    # rather than against a rate limit, because FotMob has none to protect.
+    # rather than against a rate limit.
     scheduler.add_job(
         run_live_scores,
         trigger="cron",

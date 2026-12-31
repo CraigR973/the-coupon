@@ -141,6 +141,31 @@ def test_football_data_from_the_odds_source_needs_the_odds_source(tmp_path: Path
         _build_betfair_settings(tmp_path, football_data_provider=FootballDataProviderName.oddsapi)
 
 
+@pytest.mark.parametrize("environment", list(Environment))
+@pytest.mark.parametrize("name", ["fotmob", "apifootball", " FotMob "])
+def test_a_football_source_the_app_no_longer_has_stops_it_starting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, environment: Environment
+) -> None:
+    """In every environment, from the variable itself, and saying what to set instead."""
+    monkeypatch.setenv("FOOTBALL_DATA_PROVIDER", name)
+    with pytest.raises(ValueError) as refused:
+        _build_settings(tmp_path, environment=environment)
+    said = str(refused.value)
+    assert f"FOOTBALL_DATA_PROVIDER is '{name.strip().lower()}'" in said
+    assert "Set it to 'oddsapi', or to 'none' for no football data." in said
+
+
+@pytest.mark.parametrize("name", ["oddsapi", "none"])
+def test_the_football_sources_that_remain_still_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """With the retired sources' other variables still set, as they may be on Railway."""
+    monkeypatch.setenv("FOOTBALL_DATA_PROVIDER", name)
+    monkeypatch.setenv("FOOTBALL_API_KEY", "left-behind-on-railway")
+    monkeypatch.setenv("ODDS_REFRESH_SLATE_HOURS", "9,11")
+    assert _build_settings(tmp_path).football_data_provider == FootballDataProviderName(name)
+
+
 def test_production_takes_tables_from_wikipedia_only_when_told_to(tmp_path: Path) -> None:
     """Batch 277. It needs no key, so switching it on can never stop the app starting."""
     assert _build_settings(tmp_path).football_tables_provider is FootballTablesProviderName.none
@@ -230,12 +255,12 @@ def test_secret_values_collects_every_configured_credential(tmp_path: Path) -> N
     settings = _build_settings(
         tmp_path,
         odds_api_key="odds-api-key-long-enough",
-        football_api_key="football-api-key-long-enough",
+        supabase_service_key="supabase-key-long-enough",
     )
     values = settings.secret_values()
 
     assert "odds-api-key-long-enough" in values
-    assert "football-api-key-long-enough" in values
+    assert "supabase-key-long-enough" in values
     assert "a" * 32 in values  # jwt_access_secret
     assert "b" * 32 in values  # jwt_refresh_secret
 
@@ -247,7 +272,7 @@ def test_secret_values_excludes_unset_and_short_values(tmp_path: Path) -> None:
     character boundary in the line. A very short one would blank out unrelated words
     that happen to contain it. Neither is a credential worth protecting anyway.
     """
-    settings = _build_settings(tmp_path, odds_api_key="short", football_api_key="")
+    settings = _build_settings(tmp_path, odds_api_key="short", supabase_service_key="")
     values = settings.secret_values()
 
     assert "" not in values
@@ -264,7 +289,7 @@ def test_secret_values_orders_longest_first(tmp_path: Path) -> None:
     settings = _build_settings(
         tmp_path,
         odds_api_key="shared-prefix-secret",
-        football_api_key="shared-prefix-secret-with-more",
+        supabase_service_key="shared-prefix-secret-with-more",
     )
     values = settings.secret_values()
 

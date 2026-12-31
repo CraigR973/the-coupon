@@ -1,17 +1,17 @@
 """Scores while a round is being played, and the two rules that bound them.
 
 Batch 72, and the only item on the post-launch list that is an enhancement rather than a
-defect. It is affordable because the source is already here: FotMob ships in production
-for tables, results and form, **needs no key and has no rate limit to protect**, and
-Batch 67 already built the fixture-to-match join a live score would be read through.
-Nothing new is contracted and no budget is spent.
+defect. It rested on FotMob, which needed no key and had no rate limit to protect, and on the
+fixture-to-match join Batch 67 built. FotMob has refused the app since 4 Dec 2026 and Batch
+309 removed its adapter, so no source answers :meth:`fetch_live_scores` now and a run that
+asks for one stores nothing.
 
 **Live scores are display only and must not touch settlement.** The odds provider settles
 picks, in market and outcome terms, through :func:`~src.services.scoring.settle_gameweek`.
 A second source that also moved ``Pick.status`` would be two authorities on one fact, and
-the failure mode is a member watching points be awarded and then withdrawn. FotMob may say
-what the score is; only ``EventSettlement`` says what a pick did. Nothing in this module
-writes to ``picks``, and a test asserts it.
+the failure mode is a member watching points be awarded and then withdrawn. A football
+source may say what the score is; only ``EventSettlement`` says what a pick did. Nothing in
+this module writes to ``picks``, and a test asserts it.
 
 **Polling belongs on the scheduler, bounded to leagues with a round actually in play.**
 Not on the request path — ``routers/football.py`` opens by describing that mistake, where

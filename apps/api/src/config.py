@@ -10,7 +10,7 @@ _PLACEHOLDER_SECRETS = {"change-me-access", "change-me-refresh"}
 _MIN_SECRET_LEN = 32
 #: Shortest value :meth:`Settings.secret_values` will hand the log redactor. Well below
 #: `_MIN_SECRET_LEN` because provider API keys are not held to the JWT secrets' length
-#: rule — odds-api.io and api-football both issue keys shorter than 32 characters.
+#: rule — odds-api.io issues keys shorter than 32 characters.
 _MIN_REDACTABLE_SECRET = 8
 
 
@@ -50,25 +50,26 @@ class FootballDataProviderName(StrEnum):
     """Which football-data source supplies tables, results and form (Batch 16).
 
     ``oddsapi`` is the odds provider's own past results (ADR 0010, Batch 273): results and
-    form, no tables, on the odds key and its allowance. ``apifootball`` is api-sports.io
-    (ADR 0003), whose free plan stops short of the current season. ``fotmob`` is FotMob
-    (ADR 0007), which has refused the app since December 2026; it needs **no key**, so the
-    production validator must not demand one for it.
+    form, no tables, on the odds key and its allowance.
     ``fake`` serves canned data and is forbidden in production. ``none`` is the default
     and turns *ingestion* off — the screens still read whatever is already in ``teams`` /
     ``matches`` / ``standings``, so an unconfigured deployment shows no football data
     rather than failing.
 
-    ``none`` rather than ``apifootball`` is the default deliberately: production is
-    already deployed and sealed, and defaulting to a provider whose key it does not hold
-    would stop it starting.
+    API-Football (ADR 0003) and FotMob (ADR 0007) were the other two until Batch 309;
+    naming either one stops the app starting (:data:`RETIRED_FOOTBALL_SOURCES`).
     """
 
     oddsapi = "oddsapi"
-    apifootball = "apifootball"
-    fotmob = "fotmob"
     fake = "fake"
     none = "none"
+
+
+#: What ``FOOTBALL_DATA_PROVIDER`` may no longer say, and why. Batch 309.
+RETIRED_FOOTBALL_SOURCES = {
+    "apifootball": "API-Football, whose free plan never carried the current season",
+    "fotmob": "FotMob, which has refused the app since 4 Dec 2026",
+}
 
 
 class FootballTablesProviderName(StrEnum):
@@ -99,6 +100,18 @@ class Settings(BaseSettings):
     # means no reserve anywhere, and a save to slot 7 is refused exactly as before. Set it
     # only to a week that has not opened yet, so no open week changes its rules.
     fantasy_reserve_from: date | None = None
+
+    @field_validator("football_data_provider", mode="before")
+    @classmethod
+    def _refuse_a_retired_football_source(cls, value: object) -> object:
+        """Say what to do about it, rather than start without football data. Batch 309."""
+        name = str(value).strip().lower()
+        if name in RETIRED_FOOTBALL_SOURCES:
+            raise ValueError(
+                f"FOOTBALL_DATA_PROVIDER is '{name}': {RETIRED_FOOTBALL_SOURCES[name]}. The app "
+                "no longer has that source. Set it to 'oddsapi', or to 'none' for no football data."
+            )
+        return value
 
     @field_validator("fantasy_reserve_from", mode="before")
     @classmethod
@@ -252,21 +265,6 @@ class Settings(BaseSettings):
     # daily budget in `tests/test_request_budget.py` is asserted with it included.
     odds_isolation_requests: int = 2
 
-    # When the late slate pass runs, Europe/London, as a `CronTrigger` hour expression.
-    #
-    # It was pinned at `9,13` in `create_scheduler`. 13:00 London is ninety minutes before
-    # the default 14:30 lock, so the pass spent ~30 requests in the hour members are hardest
-    # to serve — and by then most of them have already picked, so the freshness was worth
-    # less than the quota (owner decision, 2026-09-05). 11:00 keeps a late pass that can
-    # still catch a postponement while leaving the pick peak alone.
-    #
-    # A setting rather than a literal because a cron a deployment cannot change without a
-    # release is one nobody can move during an incident.
-    #
-    # Since Batch 306 no job reads it: the slate pass belonged to the frozen single-pick
-    # game and is no longer scheduled. Kept until the owner retires the variable.
-    odds_refresh_slate_hours: str = "9,11"
-
     # How many upcoming Saturdays the daily discovery job walks into `fixtures`. Fixture
     # discovery costs one request per competition walked, per distinct window, per date —
     # and the "~30" this comment claimed until Batch 119 was 67, so the daily run was 268
@@ -315,24 +313,17 @@ class Settings(BaseSettings):
 
     # ── Football data: tables, previous results, form (Batch 16) ────────────────
     #
-    # A separate provider from the odds one, with a far smaller allowance: API-Football's
-    # free plan is **100 requests/day** and **10 requests/minute**, against odds-api.io's
-    # 500/day. Those two numbers decide the whole design — nothing here may run in the
-    # request path, so ingestion writes `teams` / `matches` / `standings` on a schedule
-    # and every screen reads those.
+    # Nothing here may run in the request path, so ingestion writes `teams` / `matches` /
+    # `standings` on a schedule and every screen reads those. The live source is the odds
+    # provider's own past results (ADR 0010), on the odds key and a capped share of its
+    # allowance.
     #
-    # The arithmetic, for the 30 UK competitions the slate carries: one catalogue request
-    # per run (cached on the client), then one `/standings` and one `/fixtures` per
-    # competition — 61 requests for a full daily sweep, against 100. The scheduled run
-    # spaces competitions by 12 seconds so that two-request unit stays below 10/minute.
     # `football_competitions_per_run` is the guard: competitions are synced
     # least-recently-first, so a slate that grows past the cap rotates through rather than
-    # starving its tail. `tests/test_football_data.py` asserts this against a counting
-    # provider.
+    # starving its tail, and the run spaces them by `football_competition_spacing_seconds`.
+    # `tests/test_football_data.py` asserts this against a counting provider.
     football_data_provider: FootballDataProviderName = FootballDataProviderName.none
     football_tables_provider: FootballTablesProviderName = FootballTablesProviderName.none
-    football_api_key: str = ""
-    football_api_base_url: str = "https://v3.football.api-sports.io"
     # Which season to ingest. `None` derives it from today (August-May, named by the
     # starting year), which is what a live deployment wants; an explicit value is for
     # backfilling a finished season, or for the canned data, which describes 2025-26.
@@ -370,8 +361,7 @@ class Settings(BaseSettings):
     # finished matches across 23 competitions, and a week is the unit the screen shows,
     # so 400 would be too close. A week past it is served truncated and says so.
     football_results_week_max_rows: int = 1500
-    # How many competitions one live-score poll may walk (Batch 72). FotMob needs no key
-    # and has no rate limit to protect, so this is politeness and a blast-radius bound
+    # How many competitions one live-score poll may walk (Batch 72). A blast-radius bound
     # rather than a budget: a poll only ever runs while some league has a round in play,
     # and a round draws on a handful of divisions, not thirty.
     live_scores_competitions_per_run: int = 12
@@ -468,7 +458,6 @@ class Settings(BaseSettings):
             self.jwt_refresh_secret,
             self.vapid_private_key,
             self.odds_api_key,
-            self.football_api_key,
             self.bf_app_key,
             self.bf_pass,
             self.supabase_service_key,
@@ -532,12 +521,6 @@ class Settings(BaseSettings):
                 errors.append("odds_provider 'fake' is forbidden in production")
             if self.football_data_provider == FootballDataProviderName.fake:
                 errors.append("football_data_provider 'fake' is forbidden in production")
-            # `none` needs no key — it is the default, and it only turns ingestion off.
-            if (
-                self.football_data_provider == FootballDataProviderName.apifootball
-                and not self.football_api_key
-            ):
-                errors.append("football_api_key is empty")
             if (
                 self.football_data_provider == FootballDataProviderName.oddsapi
                 and self.odds_provider != OddsProviderName.oddsapi
