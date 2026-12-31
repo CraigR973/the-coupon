@@ -3550,6 +3550,7 @@ midweek, never in a Saturday 10:00-19:00 window.
 - 303: released on its own on Wed 30 Dec, `63fb0fc`; the owner brought it forward ("Release it today", 10:23:07 UTC).
 - 300, 307 and 321: released together on Wed 30 Dec, `e5e7c64`; the owner brought them forward ("Release today",
   14:30:09 UTC).
+- 322: released on its own on Thu 31 Dec, `031642d`, on the owner's yes (00:06:31 UTC).
 - No `/ship-prod`: 298 and 299 (web-only).
 - 302, 304 and 305: released together on Mon 28 Dec, `3bbc4b2`.
   The owner brought them forward from after Sat 9 Jan ("yes lets do them", 27 Dec, 23:41:50 UTC).
@@ -4424,7 +4425,7 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
 
   Outcome (30 Dec): live as `e5e7c64`, no migration.
 
-- [ ] **Batch 322 — Old payments put right by hand are not offered for a move** — found while releasing 307; the
+- [x] **Batch 322 — Old payments put right by hand are not offered for a move** ✅ 2026-12-31 — found while releasing 307; the
   owner approved the fix on 30 Dec 2026.
 
   Work:
@@ -4437,6 +4438,10 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   - No existing test line is removed or changed.
 
   Scope boundary: that date. A real top-up from before it is moved by hand, with two adjustments. **API-carrying.**
+
+  Owner decision, 31 Dec 2026 (00:06:31 UTC): "Release it now".
+
+  Outcome (31 Dec): live as `031642d`, no migration. On production's data the list went from 15 payments to 5.
 
 - [ ] **An iPad's installed app may read the browser's line** — found in 320. iPadOS asks for desktop pages by
   default, under a Mac's user agent, so the hint's iPhone and iPad check would miss it and the member would

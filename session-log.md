@@ -11945,3 +11945,23 @@ https://github.com/CraigR973/the-coupon/actions/runs/52773966903 PASS for `e5e7c
   stay; the old code has not been run on them.
 
 **Next:** the owner's list from Mon 18 Jan: 306, 308 and 309. Next free batch number: 322.
+
+## Batch 322 — Old payments put right by hand are not offered for a move
+**Commits:** `031642d` · verified: `scripts/ci-local.sh` PASS on the final tree (13 checks, 2,748 backend, 1,974
+frontend, 1 seeded journey, zero skips, tree `572c8ecf`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52867609127 PASS for `031642d5460c6a2d7f13f1bc938610e575a05063`
+
+### Key facts for future sessions
+- Found by running 307's new list on production's data after its release. Run a new money list there, read-only,
+  before the release.
+- `MOVABLE_FROM` (26 Nov 2026) in `src/routers/payments.py` is the rule. The move tests use payments dated before
+  it, so a fixture in both test files sets an earlier date; two cases use the real one.
+- **Close-out safety:** PASS — API-only; pre-push deployed-API drift in sync; /ship-prod owed after push
+
+### Release of 322 (31 Dec)
+- One `/ship-prod` on `031642d`, after its GitHub run was green: API by 00:32:00 UTC, payments by 00:33:44 UTC; no
+  migration. Drift in sync, RLS 43 of 43, 0 public grants, the ledger, settled picks and final games identical
+  before and after, no failed job. First Monzo read after it at 00:38:36 UTC.
+- Rollback, still at `034`: api `87d9abfd`, payments `1878eb49`, both `e5e7c64`.
+
+**Next:** the owner's list from Mon 18 Jan: 306, 308 and 309. Next free batch number: 323.
