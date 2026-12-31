@@ -1,7 +1,7 @@
 # Scheduler Runbook
 
 The scheduler runs inside the single always-on Railway API process. The schedule below was
-checked against `apps/api/src/scheduler.py` on 28 Dec 2026 (Batch 297); the code is the
+checked against `apps/api/src/scheduler.py` on 31 Dec 2026 (Batch 306); the code is the
 authority if they ever differ.
 
 ## The jobs
@@ -17,14 +17,13 @@ authority if they ever differ.
 | `sync_football_data` | 06:30 daily |
 | `warm_odds_marker` | 07:05 daily |
 | `cross_check_results` (only when `TWO_GAMES_ENABLED`) | 09:45 daily |
-| `refresh_slate` | :05 past each hour in `ODDS_REFRESH_SLATE_HOURS` (default 9 and 11), daily |
-| `lock_gameweeks` | hourly at :00 |
-| `open_gameweeks` | hourly at :01 |
-| `pick_reminders` | hourly at :15 UTC |
 | `live_scores` | :02, :12, :22, :32, :42, :52 |
 | `payment_notices` | :07, :17, :27, :37, :47, :57 UTC |
-| `settle_gameweeks` | 18:05, 20:05 and 22:05 daily |
 | `weekly_dues`, `two_game_settlement`, `two_game_discovery` (only when `TWO_GAMES_ENABLED`) | every minute |
+
+The old single-pick game's five jobs (`refresh_slate`, `lock_gameweeks`, `open_gameweeks`,
+`pick_reminders` and `settle_gameweeks`) are no longer scheduled since Batch 306. Each still
+runs by hand, below or from the admin sync screen.
 
 `cross_check_results` settles last week's Group and Fantasy legs again from the stored
 results and pushes the site admins once for each fixture that disagrees (Batch 295). It asks
@@ -53,8 +52,8 @@ has stopped, nothing is left to push: only that route says so.
 - Keep exactly one API replica.
 - Keep sleep/serverless behavior disabled.
 - Keep `SCHEDULER_ENABLED=true` on the scheduler-owning service.
-- Check Railway logs for `fixtures discovered`, `slate refreshed`, `gameweeks
-  locked`, `gameweeks settled`, and `pick reminders sent`.
+- Check Railway logs for `fixtures discovered`. `slate refreshed`, `gameweeks locked`,
+  `gameweeks settled` and `pick reminders sent` appear only after a run by hand.
 
 ## One-Off Commands
 
@@ -104,10 +103,9 @@ holds the whole arrangement to the provider's quota (`STATUS.md`'s Live table).
 
 ## Settlement Retries
 
-Legacy settlement runs every day at 18:05, 20:05 and 22:05 Europe/London (leagues may
-finish on any day); the two-game format settles every minute. Settlement is derived from the provider's published score, so a
-fixture whose score lands late simply stays pending; re-run `settle` manually if a
-result appears after the final retry.
+The two-game format settles every minute. Settlement is derived from the provider's
+published score, so a fixture whose score lands late simply stays pending until it does. An
+old single-pick round no longer settles by itself (Batch 306): run `settle` by hand.
 
 ## Staging lifecycle rehearsal
 

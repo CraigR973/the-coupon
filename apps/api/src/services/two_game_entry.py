@@ -249,7 +249,7 @@ async def resolve_target(
         refuse(
             409,
             "UNSUPPORTED_FORMAT",
-            "This week uses the legacy coupon",
+            "This week was one round, not two games",
             week_id=str(week_id),
             destination=f"/leagues/{league.slug}/predictions?gw={week_id}#coupon",
         )

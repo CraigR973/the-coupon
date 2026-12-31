@@ -95,7 +95,7 @@ async def payment_game_context(
         open_targets.append((legacy.locks_at, target))
         label = f"{legacy.starts_on.day} {legacy.starts_on:%b}"
         state = "paid" if owed == 0 else f"{format_pence(owed)} owed before entry"
-        lines.append(f"Legacy round for {label}: {state}.")
+        lines.append(f"Round for {label}: {state}.")
     ordered = sorted(open_targets, key=lambda item: (item[0], item[1]["destination"]))
     fallback = sorted(targets, key=lambda target: (target["week_label"], target["game_kind"]))
     primary: dict[str, Any] | None = None

@@ -538,6 +538,8 @@ async def test_legacy_target_redirect_and_legacy_history_remain_unchanged(game):
         assert response.status_code == 409
         detail = response.json()["detail"]
         assert detail["code"] == "UNSUPPORTED_FORMAT"
+        # Batch 306: the owner's words, approved 29 Dec 2026.
+        assert detail["message"] == "This week was one round, not two games"
         assert (
             detail["destination"]
             == f"/leagues/{game.league.slug}/predictions?gw={legacy.id}#coupon"

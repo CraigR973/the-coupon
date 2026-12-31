@@ -71,17 +71,13 @@ JOBS: dict[str, Callable[[], Awaitable[bool]]] = {
 
 
 #: Each job here that the scheduler also runs, under the id it runs it by. ``backup`` (on
-#: demand only) and ``football-backfill`` (one-off) are not scheduled, so not recorded.
+#: demand only), ``football-backfill`` (one-off) and, since Batch 306, the single-pick game's
+#: five jobs are not scheduled, so not recorded.
 RECORDED_AS: dict[str, str] = {
     "offsite-backup": "offsite_backup",
     "discover-fixtures": "discover_fixtures",
     "discover-full-catalogue": "discover_full_catalogue",
-    "refresh-slate": "refresh_slate",
     "warm-odds": "warm_odds_marker",
-    "remind": "pick_reminders",
-    "open": "open_gameweeks",
-    "lock": "lock_gameweeks",
-    "settle": "settle_gameweeks",
     "sync-football": "sync_football_data",
     "live-scores": "live_scores",
 }

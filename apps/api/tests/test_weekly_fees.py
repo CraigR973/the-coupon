@@ -657,6 +657,7 @@ async def test_fee_http_errors_use_contracted_envelope_and_exact_legacy_destinat
         assert wrong_format.status_code == 409
         detail = wrong_format.json()["detail"]
         assert detail["code"] == "UNSUPPORTED_FORMAT" and detail["message"]
+        assert detail["message"] == "This week was one round, not two games"
         assert detail["week_id"] == str(legacy.id)
         assert detail["destination"] == f"/leagues/{league.slug}/predictions?gw={legacy.id}#coupon"
     async with sessions() as db:

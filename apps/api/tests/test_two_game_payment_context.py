@@ -213,7 +213,7 @@ async def test_mixed_legacy_and_new_receipt_context_keeps_both_exact_targets(gam
         context = await payment_game_context(
             db, f.league, f.players[0].id, f.source.clock.now, two_games_enabled=True
         )
-        assert "Legacy round for 14 Nov: paid." in context.standing
+        assert "Round for 14 Nov: paid." in context.standing
         assert "Fantasy for 21 Nov: paid." in context.standing
         assert {target["week_id"] for target in context.targets} == {str(old.id), str(f.parent.id)}
         legacy = next(target for target in context.targets if target["game_kind"] == "legacy")

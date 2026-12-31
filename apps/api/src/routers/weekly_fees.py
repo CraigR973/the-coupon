@@ -64,7 +64,7 @@ async def get_week_fee(
             status_code=409,
             detail={
                 "code": "UNSUPPORTED_FORMAT",
-                "message": "This week uses the legacy coupon",
+                "message": "This week was one round, not two games",
                 "week_id": str(week_id),
                 "destination": f"/leagues/{league.slug}/predictions?gw={week_id}#coupon",
             },
