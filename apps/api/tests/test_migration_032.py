@@ -661,3 +661,38 @@ async def test_035_action_types_round_trip_on_a_populated_database(scratch: Asyn
         row.changes.get("kept") == 1 for name, row in moved.items() if name != "account_unlocked"
     )
     await migrate("035")
+
+
+@pytest.mark.asyncio
+async def test_036_logins_round_trip_on_a_populated_database(scratch: AsyncEngine) -> None:
+    """Batch 211: 036 adds grants and row rules for two roles, and changes nothing else.
+
+    The downgrade restores 035's exact schema. The two roles stay, because they belong to the
+    server and not to this database, and are left with nothing here.
+    """
+    await migrate("031")
+    await seed_031(scratch)
+    await migrate("035")
+    shape_035 = schema_shape()
+    before = await history(scratch)
+
+    await migrate("036")
+    assert await history(scratch) == before
+    added = [line for line in schema_shape() if line not in shape_035]
+    assert added
+    assert all(line.startswith(("GRANT ", "CREATE POLICY ")) for line in added)
+    assert all("coupon_payments" in line or "coupon_readonly" in line for line in added)
+
+    await downgrade("035")
+    assert schema_shape() == shape_035
+    assert await history(scratch) == before
+    async with scratch.connect() as conn:
+        roles = text(
+            "SELECT rolname, rolcanlogin FROM pg_roles "
+            "WHERE rolname IN ('coupon_payments', 'coupon_readonly') ORDER BY rolname"
+        )
+        assert [tuple(row) for row in await conn.execute(roles)] == [
+            ("coupon_payments", False),
+            ("coupon_readonly", False),
+        ]
+    await migrate("036")

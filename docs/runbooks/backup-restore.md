@@ -93,7 +93,11 @@ public` and every new database already has one.
    logged, before extracting it.
 2. Check it reads: `pg_restore --list the-coupon-<ts>.dump` must list
    `TABLE DATA public picks`.
-3. Restore with a `pg_restore` of at least the dump's major version (production's image
+3. On a new server, first make the two roles the archive's rules name (migration 036), or the
+   restore stops at the first of them:
+   `CREATE ROLE coupon_payments NOLOGIN; CREATE ROLE coupon_readonly NOLOGIN;`. An in-place
+   restore needs nothing: the roles are still there. Then restore with a `pg_restore` of at
+   least the dump's major version (production's image
    has 17). On Supabase you connect as `postgres`, which is not a superuser and cannot
    set `supabase_admin`'s default privileges. The archive carries three such entries,
    and `--exit-on-error` stops on the first ("permission denied to change default
@@ -110,6 +114,8 @@ public` and every new database already has one.
    had it; the restore recreates `public` owned by `postgres`. Supabase's own default
    privileges, for objects `supabase_admin` later creates in `public`, are not restored;
    this app creates none.
+   On a new server the payments and read-only logins are gone too: make them again with
+   `database-logins.md`.
 4. Confirm `alembic_version` matches the head of the image you will run, point
    `DATABASE_URL` at the new database, deploy, and check `/api/v1/health/ready`.
 

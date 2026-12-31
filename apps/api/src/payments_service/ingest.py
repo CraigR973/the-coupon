@@ -774,9 +774,11 @@ async def a_league_lacks_its_pot(db: AsyncSession) -> bool:
     return bool(
         await db.scalar(
             select(
-                exists().where(
+                # Named, because ``SELECT *`` asks for every column of the table and this
+                # service's login may read three of a league's (migration 036).
+                exists(League.id).where(
                     League.monzo_link_id.is_not(None),
-                    ~exists().where(
+                    ~exists(MonzoPot.id).where(
                         MonzoPot.league_id == League.id,
                         ~MonzoPot.pot_ref.startswith(LINK_POT_PREFIX),
                     ),
@@ -787,7 +789,9 @@ async def a_league_lacks_its_pot(db: AsyncSession) -> bool:
 
 
 async def a_top_up_was_recognised(db: AsyncSession) -> bool:
-    return bool(await db.scalar(select(exists().where(MonzoPot.first_top_up_at.is_not(None)))))
+    return bool(
+        await db.scalar(select(exists(MonzoPot.id).where(MonzoPot.first_top_up_at.is_not(None))))
+    )
 
 
 async def record_top_up(

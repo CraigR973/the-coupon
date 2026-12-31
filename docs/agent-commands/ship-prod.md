@@ -35,7 +35,8 @@ Switch it on only once all four `MONZO_*` variables are sealed on `payments`: th
 `preserve()`s every name in `PAYMENTS_PRESERVED_VARIABLE_NAMES`, and preserving a name that
 does not exist yet may fail or be destructive. As of 2026-10-14 `ENVIRONMENT`, `LOG_LEVEL` and
 `DATABASE_URL` are set, the last as the Railway reference `${{api.DATABASE_URL}}` (owner
-decision: the API's database login for now; a least-privilege role is Batch 208's question).
+decision: the API's database login, until the owner moves it to its own with
+`docs/runbooks/database-logins.md`, Batch 211; from then it is a sealed value of its own).
 `RAILWAY_GIT_COMMIT_SHA` must exist too, because the IaC plan runs before the stamp step:
 set it to `unknown` with `--skip-deploys` before switching on, and the first shipment's stamp
 replaces it.
