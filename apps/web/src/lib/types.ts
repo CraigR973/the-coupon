@@ -939,15 +939,6 @@ export interface CrossLeagueSummary {
 }
 
 /**
- * `GET /api/v1/me/rename-notice` (Batch 148): the notice Batch 93 pushes to the members
- * Batch 74 renamed, for the one push cannot reach. `notice` is null for everyone else,
- * and for them too once either channel has told them.
- */
-export interface RenameNoticeState {
-  notice: { title: string; body: string } | null;
-}
-
-/**
  * `GET /api/v1/me/pin-events` (Batch 179): the member's own PIN resets and sets from the last
  * thirty days, newest first. `reset` is an admin clearing the PIN; `set` is a PIN being chosen
  * at `/auth/pin/set` — by the member, or by whoever named the account first.

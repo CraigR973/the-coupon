@@ -60,7 +60,7 @@ const LABEL: Record<PinEvent['kind'], string> = {
  * as having seen what it listed.
  *
  * Until the API ships, the request 404s and this renders nothing, so the web half is safe to
- * arrive first. Mounted in `Layout` beside `RenameNotice`, so only behind a session.
+ * arrive first. Mounted in `Layout`, so only behind a session.
  */
 export function PinNotice() {
   const player = useOptionalAuth()?.player ?? null;

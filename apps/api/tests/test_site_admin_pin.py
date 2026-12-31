@@ -269,7 +269,6 @@ OPEN_TO_ANY_MEMBER = {
     ("POST", "/api/v1/auth/me/avatar"),
     ("DELETE", "/api/v1/auth/me/avatar"),
     ("POST", "/api/v1/me/delete"),
-    ("POST", "/api/v1/me/rename-notice/seen"),
     ("POST", "/api/v1/notifications/inbox/read"),
     ("PATCH", "/api/v1/notifications/preferences"),
     ("POST", "/api/v1/push/subscribe"),

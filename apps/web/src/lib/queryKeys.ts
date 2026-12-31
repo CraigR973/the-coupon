@@ -97,7 +97,6 @@ export const keys = {
   me: {
     crossLeagueSummary: () => ['me', 'cross-league-summary'] as const,
     pinEvents: () => ['me', 'pin-events'] as const,
-    renameNotice: () => ['me', 'rename-notice'] as const,
   },
   gameweek: {
     all: (slug: string) => ['gameweek', slug] as const,

@@ -1798,7 +1798,8 @@ Recovery once `020` *has* applied is forward-only:
 2. **Disabling Batch 93's behaviour needs no migration.** The notice is sent by a
    `lifespan` hook (`src/main.py::_send_pending_rename_notices`) calling
    `services/rename_notice.send_rename_notices`. Removing that one `await` stops it
-   entirely; the enum value and any rows already written stay valid and inert.
+   entirely; the enum value and any rows already written stay valid and inert. (Batch 318 removed
+   the notice, its routes and this hook, once all three members had been told.)
 3. **Never run `alembic downgrade` against production**, and this migration's downgrade is
    more costly than `019`'s. It rebuilds the type without the value and maps any
    `display_name_changed` row to `player_pin_reset`. Two consequences, both specific:
