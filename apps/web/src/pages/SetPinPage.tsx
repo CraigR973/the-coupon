@@ -4,9 +4,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { LongPinField } from '@/components/PinEntry';
 import { PinInput } from '@/components/PinInput';
 import { Brand } from '@/components/Brand';
 import { API_BASE } from '@/lib/api';
+import { LONG_PIN_REFUSED, longPinRefusal, rememberLongPinChoice } from '@/lib/pin';
 
 /**
  * The far end of a PIN reset: the member chooses their own.
@@ -18,6 +20,10 @@ import { API_BASE } from '@/lib/api';
  * It sets a PIN and stops. No session is issued: login stays the one place a token pair
  * is minted, so this posts and then hands the member back to the sign-in form with their
  * display name already filled.
+ *
+ * The site admin's account needs a longer PIN (Batch 303), and this page cannot know whose
+ * reset it is until the API answers inside one. So it opens with four boxes for everyone, and
+ * swaps them for single fields only on the API's refusal of a short PIN.
  */
 export function SetPinPage() {
   const navigate = useNavigate();
@@ -27,10 +33,16 @@ export function SetPinPage() {
   const [confirmPin, setConfirmPin] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [long, setLong] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    const refusal = long ? longPinRefusal(pin) : null;
+    if (refusal) {
+      setError(refusal);
+      return;
+    }
     if (pin !== confirmPin) {
       setError('Those two PINs are different.');
       return;
@@ -48,9 +60,11 @@ export function SetPinPage() {
           typeof body?.detail === 'string' ? body.detail : 'Could not set that PIN.',
         );
       }
+      if (long) rememberLongPinChoice(true);
       navigate(`/login?name=${encodeURIComponent(displayName.trim())}`, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not set that PIN.');
+      if (err instanceof Error && err.message === LONG_PIN_REFUSED) setLong(true);
       setPin('');
       setConfirmPin('');
     } finally {
@@ -90,25 +104,45 @@ export function SetPinPage() {
               </div>
 
               <div className="space-y-1">
-                <Label>New PIN</Label>
-                <PinInput
-                  value={pin}
-                  onChange={setPin}
-                  maxLength={4}
-                  autoComplete="new-password"
-                  label="New PIN"
-                />
+                <Label htmlFor={long ? 'new-pin' : undefined}>New PIN</Label>
+                {long ? (
+                  <LongPinField
+                    id="new-pin"
+                    value={pin}
+                    onChange={setPin}
+                    autoComplete="new-password"
+                    label="New PIN"
+                  />
+                ) : (
+                  <PinInput
+                    value={pin}
+                    onChange={setPin}
+                    maxLength={4}
+                    autoComplete="new-password"
+                    label="New PIN"
+                  />
+                )}
               </div>
 
               <div className="space-y-1">
-                <Label>Confirm new PIN</Label>
-                <PinInput
-                  value={confirmPin}
-                  onChange={setConfirmPin}
-                  maxLength={4}
-                  autoComplete="new-password"
-                  label="Confirm new PIN"
-                />
+                <Label htmlFor={long ? 'confirm-new-pin' : undefined}>Confirm new PIN</Label>
+                {long ? (
+                  <LongPinField
+                    id="confirm-new-pin"
+                    value={confirmPin}
+                    onChange={setConfirmPin}
+                    autoComplete="new-password"
+                    label="Confirm new PIN"
+                  />
+                ) : (
+                  <PinInput
+                    value={confirmPin}
+                    onChange={setConfirmPin}
+                    maxLength={4}
+                    autoComplete="new-password"
+                    label="Confirm new PIN"
+                  />
+                )}
               </div>
 
               {error && (
@@ -120,7 +154,10 @@ export function SetPinPage() {
               <Button
                 type="submit"
                 className="w-full"
-                disabled={isLoading || pin.length !== 4 || confirmPin.length !== 4}
+                disabled={
+                  isLoading ||
+                  (long ? !pin || !confirmPin : pin.length !== 4 || confirmPin.length !== 4)
+                }
               >
                 {isLoading ? 'Saving…' : 'Set PIN and sign in'}
               </Button>

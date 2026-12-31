@@ -28,6 +28,7 @@ from src.models.league import League
 from src.models.league_membership import LeagueMemberRole, LeagueMembership
 from src.models.notification import ActionType, ActorType, AuditLog
 from src.models.profile import Profile, UserRole
+from tests.site_admin_pin import pin_hash_for
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set — Postgres-backed test"
@@ -231,7 +232,7 @@ class TestWhoMayRead:
         league, _, _ = await _league_with_admin_and_member(session, "site")
         superadmin = Profile(
             display_name=f"site-{uuid.uuid4().hex[:8]}",
-            pin_hash=hash_pin("1234"),
+            pin_hash=pin_hash_for(UserRole.admin),
             role=UserRole.admin,
         )
         session.add(superadmin)

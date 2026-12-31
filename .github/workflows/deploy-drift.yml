@@ -1,0 +1,40 @@
+name: Deploy drift
+
+# Batch 296 (December 2026 review, OP287-05). The web goes live on every push to main; the
+# API moves only when /ship-prod runs. scripts/check-deploy-drift.sh asks whether a
+# /ship-prod is owed, and until now ran only by hand on one Mac. This runs it weekly and on
+# demand, so a web half waiting on its API is found without anyone remembering to look.
+#
+# Fails on exit 1 (a /ship-prod is owed) and exit 2 (could not tell). It reads only public
+# /health answers and this repository; it changes nothing.
+#
+# The script is a protected gate file and names the Mac's checkout path, so the job links
+# its workspace to that path rather than editing the script.
+
+on:
+  schedule:
+    - cron: "30 7 * * 1" # Mondays, 07:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Put the checkout where the script expects it
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /Users/craigrobinson
+          sudo ln -s "$GITHUB_WORKSPACE" /Users/craigrobinson/the-coupon
+
+      - name: Is a /ship-prod owed?
+        shell: bash
+        run: scripts/check-deploy-drift.sh

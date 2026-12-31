@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Brand } from '@/components/Brand';
 import { BrowserOnboarding } from '@/components/BrowserOnboarding';
 import { InvitePreviewCard, type InvitePreview } from '@/components/InvitePreviewCard';
+import { LongerPinGate } from '@/components/LongerPinGate';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
@@ -135,6 +136,7 @@ function AppJoinFlow({ preview }: { preview?: InvitePreview }) {
 
 export function JoinPage() {
   const { token = '' } = useParams<{ token: string }>();
+  const { player } = useAuth();
   const { isInstalled, isMobile } = useInstallPrompt();
   const isJoinCode = JOIN_CODE_RE.test(token.toUpperCase());
   const { data: preview } = useQuery({
@@ -152,5 +154,7 @@ export function JoinPage() {
     staleTime: 0,
   });
   if (isMobile && !isInstalled) return <BrowserOnboarding landmark invitePreview={preview} />;
+  // The one page outside `ProtectedRoute` that acts for whoever is signed in (Batch 303).
+  if (player?.mustChooseLongerPin) return <LongerPinGate />;
   return <AppJoinFlow preview={preview} />;
 }

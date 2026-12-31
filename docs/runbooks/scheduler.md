@@ -1,6 +1,52 @@
 # Scheduler Runbook
 
-The MVP scheduler runs inside the single always-on Railway API process.
+The scheduler runs inside the single always-on Railway API process. The schedule below was
+checked against `apps/api/src/scheduler.py` on 28 Dec 2026 (Batch 297); the code is the
+authority if they ever differ.
+
+## The jobs
+
+| Job | When (London unless marked UTC) |
+| --- | --- |
+| `connection_warmup` (also the watch for silent jobs, below) | every 10 minutes |
+| `prune_refresh_tokens` | 04:30 UTC daily |
+| `prune_rate_limit_counters` (also old member notifications and job records) | 04:35 UTC daily |
+| `discover_full_catalogue` | Sundays 04:05 |
+| `offsite_backup` (only when `BACKUP_STORAGE` is set) | Mondays 04:00 |
+| `discover_fixtures` | 06:05 daily |
+| `sync_football_data` | 06:30 daily |
+| `warm_odds_marker` | 07:05 daily |
+| `cross_check_results` (only when `TWO_GAMES_ENABLED`) | 09:45 daily |
+| `refresh_slate` | :05 past each hour in `ODDS_REFRESH_SLATE_HOURS` (default 9 and 11), daily |
+| `lock_gameweeks` | hourly at :00 |
+| `open_gameweeks` | hourly at :01 |
+| `pick_reminders` | hourly at :15 UTC |
+| `live_scores` | :02, :12, :22, :32, :42, :52 |
+| `payment_notices` | :07, :17, :27, :37, :47, :57 UTC |
+| `settle_gameweeks` | 18:05, 20:05 and 22:05 daily |
+| `weekly_dues`, `two_game_settlement`, `two_game_discovery` (only when `TWO_GAMES_ENABLED`) | every minute |
+
+`cross_check_results` settles last week's Group and Fantasy legs again from the stored
+results and pushes the site admins once for each fixture that disagrees (Batch 295). It asks
+the provider nothing.
+
+## Job records and the watch (Batch 296)
+
+Every scheduled run writes one `job_runs` row: when it started and finished, `ok` or
+`failed`, and the class of the error. A one-off run of a scheduled job, below, is recorded
+under the same id. Rows are kept 7 days, and each job's newest row and newest `ok` row
+always.
+
+Every 10 minutes `connection_warmup` checks those rows and pushes the site admins, once per
+silence and with an inbox copy, when:
+
+- a job has not started for twice its interval (never less than 20 minutes);
+- no off-site backup has worked for 8 days;
+- a league playing the two-game format has no weekly dues by Monday 00:30 London.
+
+`/api/v1/health/scheduler` answers 503 when no job at all has started for 20 minutes, or
+while any job or the backup is overdue, and names the overdue jobs. If the scheduler itself
+has stopped, nothing is left to push: only that route says so.
 
 ## Normal Operation
 
@@ -12,7 +58,8 @@ The MVP scheduler runs inside the single always-on Railway API process.
 
 ## One-Off Commands
 
-Run from the backend service environment:
+Run from the backend service environment (`python -m src.run_scheduled --help` lists every
+job it can run):
 
 ```bash
 python -m src.run_scheduled discover-fixtures
@@ -44,21 +91,21 @@ would stop at the daily cap.
 
 ## Fixture discovery vs slate refresh
 
-Batch 11 split the two. `discover-fixtures` runs daily at 06:00 Europe/London and
+Batch 11 split the two. `discover-fixtures` runs daily at 06:05 Europe/London and
 walks the next `SLATE_HORIZON_WEEKS` Saturdays (default 2) into `fixtures`, so a
-member picking on Tuesday already has a full card. `refresh-slate` is the late
-match-day pass — Saturdays at 09:00 and 13:00 — that catches postponements and
-kick-off changes.
+member picking on Tuesday already has a full card. `refresh-slate` is the later pass, at
+:05 past each hour `ODDS_REFRESH_SLATE_HOURS` names, every day, that catches postponements
+and kick-off changes.
 
 Neither job fetches odds. Prices are requested on demand and served from a cache
 whose ceiling tightens as lock approaches; the price a member is actually scored
 on is refreshed at submit time for that one fixture. `tests/test_request_budget.py`
-holds the whole arrangement to the provider's 100/hour and 500/day.
+holds the whole arrangement to the provider's quota (`STATUS.md`'s Live table).
 
 ## Settlement Retries
 
-Settlement runs Saturday, Sunday, and Monday at 18:00, 20:00, and 22:00
-Europe/London. Settlement is derived from the provider's published score, so a
+Legacy settlement runs every day at 18:05, 20:05 and 22:05 Europe/London (leagues may
+finish on any day); the two-game format settles every minute. Settlement is derived from the provider's published score, so a
 fixture whose score lands late simply stays pending; re-run `settle` manually if a
 result appears after the final retry.
 

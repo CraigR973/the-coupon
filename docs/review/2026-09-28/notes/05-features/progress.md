@@ -26,7 +26,7 @@ Prior slice:
   on SettingsPage (SettingsPage.tsx:633). Looks held — drive it.
 - FEAT-A11: RenameNotice in Layout (Layout.tsx:23), routes me.py:678/687, ids hard-coded
   in services/rename_notice.py RENAMED_PROFILE_IDS. Drive by inserting a profile with id
-  39faae39-29a9-4c47-8905-109b2773f31b.
+  <member profile id>.
 - FEAT-B08: `announce_round_settled` called from admin settle (admin.py:1313) and the
   sweep (scheduler.py:703). `/__e2e/settle` calls settle_gameweek_via_provider directly
   (NOT the sweep) — drive the sweep in process with a counting send_notification.

@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PinInput } from '@/components/PinInput';
+import { LongPinLink, PinEntry } from '@/components/PinEntry';
 import { Brand } from '@/components/Brand';
 import { brand } from '@/theme/tokens';
+import { useLongPinChoice } from '@/hooks/useLongPinChoice';
 import { PIN_NOT_SET } from '@/lib/api';
 import { resolveNextDestination } from '@/lib/redirect';
 
@@ -20,6 +21,7 @@ export function LoginPage() {
     () => new URLSearchParams(location.search).get('name') ?? '',
   );
   const [pin, setPin] = useState('');
+  const pinChoice = useLongPinChoice();
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -90,8 +92,8 @@ export function LoginPage() {
               </div>
 
               <div className="space-y-1">
-                <Label>PIN</Label>
-                <PinInput value={pin} onChange={setPin} maxLength={4} />
+                <Label htmlFor={pinChoice.long ? 'pin' : undefined}>PIN</Label>
+                <PinEntry id="pin" value={pin} onChange={setPin} choice={pinChoice} withoutLink />
               </div>
 
               {error && <p role="alert" className="text-xs text-error font-sans">{error}</p>}
@@ -101,6 +103,9 @@ export function LoginPage() {
               </Button>
 
               <div className="space-y-2 text-center">
+                {/* Below the button, not between it and the boxes, so that a member on a
+                    keyboard still goes from the last digit straight to it. */}
+                <LongPinLink onChange={setPin} choice={pinChoice} />
                 <Link to="/forgot-pin" className="flex min-h-6 items-center justify-center text-xs font-sans text-text-muted hover:text-text-primary transition-colors">
                   Forgot PIN?
                 </Link>

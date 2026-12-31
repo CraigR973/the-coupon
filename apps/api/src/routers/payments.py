@@ -24,9 +24,10 @@ from typing import Annotated, Literal
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.auth import AdminUser, CurrentUser
 from src.database import get_db
@@ -36,14 +37,17 @@ from src.models.league import League
 from src.models.league_membership import LeagueMembership
 from src.models.ledger import LedgerEntry, LedgerKind, PayerMapping
 from src.models.monzo_connection import APPROVAL_LASTS, MonzoConnection
-from src.models.profile import Profile
+from src.models.notification import ActionType, ActorType, AuditLog
+from src.models.profile import Profile, UserRole
 from src.rate_limit import limiter, per_user_key
 from src.schemas import UtcDatetime
 from src.services.dues import (
     league_balances,
     league_money,
     member_balance,
+    moved_marker,
     normalise_payer_name,
+    reversal_key,
     season_pot,
 )
 from src.services.football_provider import current_season
@@ -61,6 +65,10 @@ MAX_ENTRY_PENCE = 100_000
 
 #: Refusal codes, so the admin screen can say what happened.
 PAYMENT_ALREADY_ASSIGNED = "PAYMENT_ALREADY_ASSIGNED"
+# Batch 307. Moving a recorded payment to the member whose money it was.
+PAYMENT_NOT_ASSIGNED = "PAYMENT_NOT_ASSIGNED"
+PAYMENT_ALREADY_THEIRS = "PAYMENT_ALREADY_THEIRS"
+PAYMENT_ALREADY_MOVED = "PAYMENT_ALREADY_MOVED"
 CASH_OUT_EXCEEDS_CREDIT = "CASH_OUT_EXCEEDS_CREDIT"
 
 
@@ -103,6 +111,30 @@ class QueuedPayment(BaseModel):
     amount_pence: int
     payer_name: str | None
     occurred_at: UtcDatetime
+
+
+class TopUp(BaseModel):
+    """A payment booked to a site admin, which may have been a member's money (Batch 307)."""
+
+    id: str
+    player_id: str
+    display_name: str
+    amount_pence: int
+    payer_name: str | None
+    occurred_at: UtcDatetime
+    #: Already moved to the member it was for, so it cannot move again.
+    moved: bool
+
+
+#: How many of the newest payments booked to a site admin the screen lists.
+TOP_UPS_LISTED = 20
+
+#: The first moment, in UTC, from which a payment can be moved (Batch 322). Before Batch 307
+#: a top-up was put right by hand, with an adjustment that does not name the payment, so
+#: nothing here can tell which were done. The last such correction to a site admin was on
+#: 25 November 2026: every payment up to that day is neither listed nor movable, because
+#: moving one already put right would count its money twice.
+MOVABLE_FROM = datetime(2026, 11, 26)
 
 
 class SeasonPot(BaseModel):
@@ -148,6 +180,10 @@ class PaymentsOverview(BaseModel):
     #: screen may offer to connect. An older API sends nothing, and the screen keeps pointing
     #: at the payments service, whose start page that API's payments image still serves.
     monzo_connect_link: bool = True
+    #: Batch 307. The newest payments booked to a site admin, so the owner can move a top-up
+    #: to the member whose money it was. An older API sends nothing, and the screen offers
+    #: no move.
+    top_ups: list[TopUp] = Field(default_factory=list)
 
 
 class RecordCash(BaseModel):
@@ -181,6 +217,20 @@ class RecordAdjustment(BaseModel):
 
 class AssignPayment(BaseModel):
     player_id: uuid.UUID
+
+
+class MovePayment(BaseModel):
+    """Whose money a recorded payment really was (Batch 307)."""
+
+    player_id: uuid.UUID
+    note: str | None = Field(default=None, max_length=250)
+
+
+class MovedPayment(BaseModel):
+    """The pair that moves it: off the member it was booked to, onto the one it was for."""
+
+    moved_out: LedgerEntryOut
+    moved_in: LedgerEntryOut
 
 
 class AssignedPayment(LedgerEntryOut):
@@ -258,8 +308,38 @@ async def _require_member_row(db: AsyncSession, league: League, player_id: uuid.
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
 
 
-async def _write(db: AsyncSession, entry: LedgerEntry) -> LedgerEntryOut:
+def _audit_money(
+    admin: Profile, action: ActionType, entry: LedgerEntry, **details: str | bool
+) -> AuditLog:
+    """The record of one money action, kept against its league (Batch 301, SP286-06).
+
+    In the same transaction as the entry it is about, so neither exists without the other.
+    A league admin reads these on the Activity screen, and a payer's name, a note and a
+    Monzo id are the site admin's alone: none of them goes in. Nor does the member's name,
+    which would outlive the member deleting their account; the reader looks it up by id.
+    """
+    return AuditLog(
+        actor_id=admin.id,
+        actor_type=ActorType.admin,
+        action_type=action,
+        target_table="ledger_entries",
+        target_id=entry.league_id,
+        changes={
+            "entry_id": str(entry.id),
+            "player_id": str(entry.player_id),
+            "amount_pence": entry.amount_pence,
+            **details,
+        },
+    )
+
+
+async def _write(
+    db: AsyncSession, admin: Profile, action: ActionType, entry: LedgerEntry
+) -> LedgerEntryOut:
     db.add(entry)
+    # The entry's id is made by the database side of the flush, and the record names it.
+    await db.flush()
+    db.add(_audit_money(admin, action, entry))
     await db.commit()
     await db.refresh(entry)
     log.info(
@@ -365,6 +445,7 @@ async def payments_overview(
     )
     wanted = current_season() if season is None else season
     return PaymentsOverview(
+        top_ups=await _top_ups(db, league),
         entry_fee_pence=league.entry_fee_pence,
         payment_link_url=league.payment_link_url,
         monzo_link_id=league.monzo_link_id,
@@ -387,6 +468,58 @@ async def payments_overview(
     )
 
 
+async def _top_ups(db: AsyncSession, league: League) -> list[TopUp]:
+    """The newest payments booked to a site admin, and whether each has been moved.
+
+    One Monzo has since declined is left out: its money never arrived, so nobody is owed it.
+    So is one from before `MOVABLE_FROM`, which may have been put right by hand.
+    """
+    reversing = aliased(LedgerEntry)
+    reversed_since = exists().where(
+        reversing.monzo_transaction_id
+        == func.left(reversal_key("") + LedgerEntry.monzo_transaction_id, 64)
+    )
+    rows = (
+        await db.execute(
+            select(LedgerEntry, Profile)
+            .join(Profile, Profile.id == LedgerEntry.player_id)
+            .where(
+                LedgerEntry.league_id == league.id,
+                LedgerEntry.kind == LedgerKind.payment,
+                Profile.role == UserRole.admin,
+                LedgerEntry.occurred_at >= MOVABLE_FROM,
+                ~reversed_since,
+            )
+            .order_by(LedgerEntry.occurred_at.desc(), LedgerEntry.id)
+            .limit(TOP_UPS_LISTED)
+        )
+    ).all()
+    markers = {moved_marker(entry.id): entry.id for entry, _ in rows}
+    moved: set[uuid.UUID] = set()
+    if markers:
+        notes = await db.scalars(
+            select(LedgerEntry.note).where(
+                LedgerEntry.league_id == league.id,
+                LedgerEntry.kind == LedgerKind.adjustment,
+                or_(*(LedgerEntry.note.contains(marker) for marker in markers)),
+            )
+        )
+        for note in notes:
+            moved.update(entry_id for marker, entry_id in markers.items() if marker in (note or ""))
+    return [
+        TopUp(
+            id=str(entry.id),
+            player_id=str(profile.id),
+            display_name=public_name(profile.display_name),
+            amount_pence=entry.amount_pence,
+            payer_name=entry.payer_name,
+            occurred_at=entry.occurred_at,
+            moved=entry.id in moved,
+        )
+        for entry, profile in rows
+    ]
+
+
 @router.post(
     "/{slug}/payments/cash", response_model=LedgerEntryOut, status_code=status.HTTP_201_CREATED
 )
@@ -399,6 +532,8 @@ async def record_cash(
     await _require_member_row(db, league, body.player_id)
     return await _write(
         db,
+        admin,
+        ActionType.cash_payment_recorded,
         LedgerEntry(
             league_id=league.id,
             player_id=body.player_id,
@@ -427,6 +562,8 @@ async def record_cash_out(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CASH_OUT_EXCEEDS_CREDIT)
     return await _write(
         db,
+        admin,
+        ActionType.cash_paid_out,
         LedgerEntry(
             league_id=league.id,
             player_id=body.player_id,
@@ -453,6 +590,8 @@ async def record_adjustment(
     await _require_member_row(db, league, body.player_id)
     return await _write(
         db,
+        admin,
+        ActionType.balance_adjusted,
         LedgerEntry(
             league_id=league.id,
             player_id=body.player_id,
@@ -529,6 +668,7 @@ async def assign_payment(
                 set_={"player_id": body.player_id, "updated_at": now},
             )
         )
+    db.add(_audit_money(admin, ActionType.payment_matched, entry))
     await db.commit()
     await db.refresh(entry)
     log.info(
@@ -546,6 +686,130 @@ async def assign_payment(
 
 
 _STATUS_ORDER = {"owes": 0, "paid_up": 1, "credit": 2}
+
+
+def _move_note(lead: str, entry_id: uuid.UUID, note: str | None) -> str:
+    text = f"{lead}, {moved_marker(entry_id)}"
+    return (f"{text}: {note}" if note else text)[:500]
+
+
+@router.post(
+    "/{slug}/payments/{entry_id}/move",
+    response_model=MovedPayment,
+    status_code=status.HTTP_201_CREATED,
+)
+@limiter.limit("120/hour", key_func=per_user_key)
+async def move_payment(
+    request: Request,
+    slug: str,
+    entry_id: uuid.UUID,
+    body: MovePayment,
+    admin: AdminUser,
+    db: Db,
+) -> MovedPayment:
+    """Say that a recorded payment was another member's money (Batch 307, MN288-04).
+
+    The owner tops up for members through the link, and the payer map books every top-up to
+    whoever moved the money, so it lands as the owner's own. Nothing recorded is edited: a
+    pair of entries moves it, an adjustment taking it off the member it was booked to and a
+    cash payment crediting the member it was for, both dated when the money moved. That is
+    the repair built by hand three times before this. The pair sums to nothing, so only those
+    two balances change.
+
+    A payment moves once, and the row lock makes a second press wait for the first and then
+    be refused. Moving the same money on again acts on the payment this writes. One Monzo has
+    since declined cannot move: its money never arrived, and it is already taken off. Nor can
+    one from before `MOVABLE_FROM`, which may have been put right by hand.
+    """
+    league = await get_league_or_404(slug, db)
+    entry = (
+        await db.execute(
+            select(LedgerEntry)
+            .where(
+                LedgerEntry.id == entry_id,
+                LedgerEntry.league_id == league.id,
+                LedgerEntry.kind == LedgerKind.payment,
+                LedgerEntry.occurred_at >= MOVABLE_FROM,
+            )
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if entry is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+    if entry.player_id is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PAYMENT_NOT_ASSIGNED)
+    if entry.player_id == body.player_id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PAYMENT_ALREADY_THEIRS)
+    if entry.monzo_transaction_id is not None and await db.scalar(
+        select(LedgerEntry.id).where(
+            LedgerEntry.monzo_transaction_id == reversal_key(entry.monzo_transaction_id)
+        )
+    ):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found")
+    await _require_member_row(db, league, body.player_id)
+    already = await db.scalar(
+        select(LedgerEntry.id)
+        .where(
+            LedgerEntry.league_id == league.id,
+            LedgerEntry.kind == LedgerKind.adjustment,
+            LedgerEntry.note.contains(moved_marker(entry.id)),
+        )
+        .limit(1)
+    )
+    if already is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PAYMENT_ALREADY_MOVED)
+    names = {
+        profile.id: public_name(profile.display_name)
+        for profile in (
+            await db.scalars(
+                select(Profile).where(Profile.id.in_([entry.player_id, body.player_id]))
+            )
+        ).all()
+    }
+    from_id = entry.player_id
+    moved_out = LedgerEntry(
+        league_id=league.id,
+        player_id=from_id,
+        kind=LedgerKind.adjustment,
+        amount_pence=-entry.amount_pence,
+        note=_move_note(f"Moved to {names[body.player_id]}", entry.id, body.note),
+        occurred_at=entry.occurred_at,
+        created_by=admin.id,
+    )
+    moved_in = LedgerEntry(
+        league_id=league.id,
+        player_id=body.player_id,
+        kind=LedgerKind.payment,
+        amount_pence=entry.amount_pence,
+        note=_move_note(f"Moved from {names[from_id]}", entry.id, body.note),
+        occurred_at=entry.occurred_at,
+        created_by=admin.id,
+    )
+    db.add_all([moved_out, moved_in])
+    await db.flush()
+    db.add(
+        _audit_money(
+            admin,
+            ActionType.balance_adjusted,
+            moved_in,
+            operation="payment_moved",
+            moved_entry_id=str(entry.id),
+            from_player_id=str(from_id),
+        )
+    )
+    await db.commit()
+    await db.refresh(moved_out)
+    await db.refresh(moved_in)
+    log.info(
+        "payment moved",
+        league_id=str(league.id),
+        entry_id=str(entry.id),
+        from_player=str(from_id),
+        to_player=str(body.player_id),
+        amount_pence=moved_in.amount_pence,
+        by=str(admin.id),
+    )
+    return MovedPayment(moved_out=_entry_out(moved_out), moved_in=_entry_out(moved_in))
 
 
 @router.get("/{slug}/money", response_model=LeagueMoneyOut)

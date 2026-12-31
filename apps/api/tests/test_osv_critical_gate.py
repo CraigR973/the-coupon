@@ -3,7 +3,7 @@
 ``scripts/osv-critical-gate.py`` reads osv-scanner's JSON report and decides, because the
 scanner itself fails on any advisory at all. These tests drive the script as the workflow
 does, as a subprocess on a report file, with ``--today`` fixed so no case depends on the
-calendar. The last two read the committed workflow and exceptions file.
+calendar. The last two read the committed workflow, and that no exceptions file is kept.
 
 Shell-level; no database.
 """
@@ -208,15 +208,11 @@ def test_the_workflow_scans_both_lockfiles_on_every_push_and_weekly() -> None:
     assert "--lockfile=pnpm-lock.yaml" in text
     assert "sha256sum --check --strict" in text
     assert "scripts/osv-critical-gate.py" in text
-    assert "--exceptions .github/osv-critical-exceptions.json" in text
 
 
-def test_the_committed_exceptions_file_reads_and_every_entry_expires() -> None:
-    """Every exception carries an id, a package, a reason and a date. No date check against
-    today here: an exception expiring is the workflow's alarm, not a reason for the suite to
-    fail on a calendar date."""
-    data = json.loads(_EXCEPTIONS.read_text())
-    assert data["exceptions"], "an empty list belongs in a deleted file, not a kept one"
-    for entry in data["exceptions"]:
-        assert entry["id"] and entry["package"] and entry["reason"]
-        assert len(entry["until"]) == 10 and entry["until"][4] == "-"
+def test_no_critical_is_excused_and_no_empty_exceptions_file_is_kept() -> None:
+    """Batch 297 bumped the two criticals Batch 292 excused. With nothing to excuse, the
+    workflow passes no exceptions file, and none is kept: an empty list belongs in a
+    deleted file, not a kept one. Re-adding an exception means re-adding both."""
+    assert not _EXCEPTIONS.exists()
+    assert "--exceptions" not in _WORKFLOW.read_text().split("Fail on any critical advisory")[1]

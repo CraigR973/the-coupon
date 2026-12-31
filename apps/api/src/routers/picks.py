@@ -500,6 +500,12 @@ async def submit_pick(
     # `fixture` is already loaded here, so naming it costs no query.
     named_selection = selection_summary(pick.market, pick.outcome, fixture.home, fixture.away)
 
+    # Batch 302 (CR285-01): the ids the fan-out needs, read while the objects are live. The
+    # completion record below rolls back on failure, which expires every object, and the
+    # pick has committed by then; reading them afterwards answered 500 for a saved pick.
+    league_id, gameweek_id, picker_id = league.id, gameweek.id, player.id
+    odds_at_pick = pick.odds_at_pick
+
     # Whether *this* submission completed the round. The database decides it, not the
     # count above: two members claiming the last two selections seconds apart both read a
     # full coupon, and only the insert that lands is the transition.
@@ -551,14 +557,14 @@ async def submit_pick(
     # Batch 107's guarantee and is unchanged by moving the sending.
     background.add_task(
         _announce_after_response,
-        league_id=league.id,
-        gameweek_id=gameweek.id,
+        league_id=league_id,
+        gameweek_id=gameweek_id,
         all_picked=progress.all_picked,
         completed_now=completed_now,
-        picker_id=player.id,
+        picker_id=picker_id,
         picker_name=picker_name,
         selection=named_selection,
-        odds=pick.odds_at_pick,
+        odds=odds_at_pick,
         moved=moved,
         progress=progress,
     )

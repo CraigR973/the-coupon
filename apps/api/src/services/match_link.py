@@ -111,6 +111,25 @@ async def scorelines_for(
     a finished match answers — which is why the settled path and the in-play path can
     share this function rather than forking it.
     """
+    matches = await matches_for(db, fixtures, include_live=include_live)
+    return {
+        fixture_id: Scoreline(
+            home_goals=match.home_goals, away_goals=match.away_goals, final=match.finished
+        )
+        for fixture_id, match in matches.items()
+        if match.home_goals is not None and match.away_goals is not None
+    }
+
+
+async def matches_for(
+    db: AsyncSession, fixtures: Sequence[Fixture], *, include_live: bool = False
+) -> dict[uuid.UUID, Match]:
+    """The one stored match with a score each fixture resolves to, by the same rule.
+
+    :func:`scorelines_for` is this with only the goals kept. Batch 295's morning
+    cross-check needs the match itself, because a stored tie's ``status`` says whether its
+    goals include extra time, and both markets settle on the 90 minutes.
+    """
     if not fixtures:
         return {}
 
@@ -121,7 +140,7 @@ async def scorelines_for(
 
     home_team = aliased(Team)
     away_team = aliased(Team)
-    resolved: dict[uuid.UUID, Scoreline] = {}
+    resolved: dict[uuid.UUID, Match] = {}
     unresolved = 0
 
     for competition_id, group in by_competition.items():
@@ -147,11 +166,11 @@ async def scorelines_for(
             continue
 
         for fixture in group:
-            scoreline = _resolve(fixture, candidates)
-            if scoreline is None:
+            match = _resolve(fixture, candidates)
+            if match is None:
                 unresolved += 1
             else:
-                resolved[fixture.id] = scoreline
+                resolved[fixture.id] = match
 
     if unresolved:
         log.info(
@@ -163,7 +182,7 @@ async def scorelines_for(
     return resolved
 
 
-def _resolve(fixture: Fixture, rows: Sequence[tuple[Match, str, str]]) -> Scoreline | None:
+def _resolve(fixture: Fixture, rows: Sequence[tuple[Match, str, str]]) -> Match | None:
     """The one finished match this fixture means, or ``None`` when that is not certain.
 
     Name first, then date — never the other way round, and never name score alone. A
@@ -200,4 +219,4 @@ def _resolve(fixture: Fixture, rows: Sequence[tuple[Match, str, str]]) -> Scorel
     match = candidates[0][0]
     if match.home_goals is None or match.away_goals is None:
         return None
-    return Scoreline(home_goals=match.home_goals, away_goals=match.away_goals, final=match.finished)
+    return match

@@ -36,7 +36,7 @@ The following contract remains the default and preserves existing rounds:
   paid to the organiser's Monzo payment link. The app records them and refuses an unpaid
   pick, and it never holds or moves money.
 
-### Two-game format — inactive, local build only
+### Two-game format — live since 23 Nov 2026
 
 The approved future format has one football-week parent, labelled by Saturday,
 with independent group and fantasy children. The parent format is immutable;
@@ -1367,6 +1367,9 @@ owner on launch day, 2026-10-17.
   re-approval as the old one lapses.
 
   **Review 2026-12-23 (SP286-03, `docs/review/2026-12-23/08-follow-through.md`):** still accurate, and the case is stronger. Add a read-only operator login while here. Late Jan, beside Batch 301.
+
+  Owner decision, 29 Dec 2026 (10:37 UTC): go, with migration 036 for the new login's own row rules. The owner
+  creates the two logins and points one Railway setting at the new one, after the Monzo re-approval.
 
 - [x] **Batch 212 — Members cannot see the prize fund's targets, or who has paid** ✅ 2026-10-17
   — raised on launch day (owner, 2026-10-17). Members see the season pot on the standings
@@ -3542,10 +3545,18 @@ midweek, never in a Saturday 10:00-19:00 window.
 - Release A: 292, by Wed 30 Dec.
 - Release B: 293-295, Tue 5 Jan.
 - Release C: 296, Wed 6 Jan, with migration 034 shipped on its own.
-- No `/ship-prod`: 297-299 (298 and 299 are web-only).
-- Released after Sat 9 Jan: 302, 304 and 305.
-- Released only after Sat 16 Jan: 300, 303, 306 and 307.
-- Late Jan: 301, beside Batch 211.
+- 297: released on its own on Mon 28 Dec, `02bea40`, because it changes a library the services run on.
+- 312: released on its own on Mon 28 Dec, `169cc9f`.
+- 303: released on its own on Wed 30 Dec, `63fb0fc`; the owner brought it forward ("Release it today", 10:23:07 UTC).
+- 300, 307 and 321: released together on Wed 30 Dec, `e5e7c64`; the owner brought them forward ("Release today",
+  14:30:09 UTC).
+- No `/ship-prod`: 298 and 299 (web-only).
+- 302, 304 and 305: released together on Mon 28 Dec, `3bbc4b2`.
+  The owner brought them forward from after Sat 9 Jan ("yes lets do them", 27 Dec, 23:41:50 UTC).
+- From Mon 4 Jan, with no `/ship-prod`: 316, then 317.
+- Mon 18 to Thu 21 Jan: 306 with 308, then 309. 318 goes out with 306 or 309.
+- Tue 26 to Thu 28 Jan: 301 and 211.
+- The owner approved all of these on 29 Dec 2026 (10:37 UTC): "yes approve all".
 
 The repo is public, so committed text uses roles and counts only.
 
@@ -3636,7 +3647,7 @@ The repo is public, so committed text uses roles and counts only.
   phrases need exact-line approval. If this slips past Sat 9 Jan, the owner voids by hand from
   Admin → Results. **Opus 5.5 · high. API-carrying: Release B, live by Thu 7 Jan.**
 
-- [ ] **Batch 295 — Results that disagree, or include extra time, wait for a person** —
+- [x] **Batch 295 — Results that disagree, or include extra time, wait for a person** ✅ 2026-12-27 —
   specified from `05-settlement-data.md`: SX289-02 and SX289-03 (Med).
 
   Work:
@@ -3653,7 +3664,23 @@ The repo is public, so committed text uses roles and counts only.
   **Opus 5.5 · high. API-carrying: Release B, live by Thu 7 Jan, before the first January cup
   weekend.**
 
-- [ ] **Batch 296 — Job records, a scheduler heartbeat, alarms that cannot go missing** —
+  **Oracle changes approved (owner, 27 Dec 2026, recorded 14:41:13 UTC):** this batch may change
+  only these two expected lines, sent to the owner in chat and approved ("Approve both lines
+  (Recommended)"). The go for this approval-only commit on `main` was recorded at 14:55:56 UTC
+  ("Yes, and record 295's approval (Recommended)"). Both are in
+  `apps/api/tests/test_odds_api.py`, in `test_a_tie_with_no_90_minute_score_says_so`: that tie no
+  longer settles on its score after extra time, but is held for a person.
+  - `assert {o.outcome for o in settlement.outcomes if o.won} == {Outcome.AWAY, Outcome.YES}`
+    becomes `assert settlement.settled is False and settlement.held == HELD_EXTRA_TIME`.
+  - The warning it checks, "odds-api tie settled on its score after extra time", becomes
+    "odds-api tie held for its score after 90 minutes".
+
+  Only the first is a removed oracle, so only that line is fingerprinted in the guard. The same
+  line also stands in `test_without_a_90_minute_score_the_headline_settles_it`, where it is not
+  approved to change and must stay. The two other test lines the batch replaces are imports that
+  gain a name. Everything else is added.
+
+- [x] **Batch 296 — Job records, a scheduler heartbeat, alarms that cannot go missing** ✅ 2026-12-27 —
   specified from `03-operations.md`: OP287-01 (the code half), OP287-02 and OP287-03
   (Med-High), plus OP287-05's drift check.
 
@@ -3679,7 +3706,7 @@ The repo is public, so committed text uses roles and counts only.
   the image cannot roll back past it, so recovery is a forward fix.** It depends on the owner
   setting up the uptime monitor. **Opus 5.5 · high. API-carrying: Release C, Wed 6 Jan.**
 
-- [ ] **Batch 297 — The gate and the instructions stay true (protected files)** — specified
+- [x] **Batch 297 — The gate and the instructions stay true (protected files)** ✅ 2026-12-28 — specified
   from `01-code-architecture.md` and `03-operations.md`: CR285-03, CR285-04, OP287-05 (the doc
   lines), OP287-06, OP287-08 and SP286-07; P3, P7 and PIPE-06 (regressed); and 292's npm half.
 
@@ -3694,15 +3721,17 @@ The repo is public, so committed text uses roles and counts only.
     runbooks.
   - Add the upload timeout and "record failed uploads" to `ship-prod.md`.
   - Point AGENTS.md at `docs/agent-commands/review-wave.md`.
+  - From 310: `AGENTS.md` and `scripts/agent/batch-verify.sh` still name Node v24.21.0, which the
+    new Mac does not have; they name the installed v24.24.0, as the release docs now do.
   - Add a note on reading ids before a rollback.
   - Redact the two members' names and three profile ids from the tree, and add a gate step that
     checks staged text against a gitignored name list.
   - Bump the two npm advisories, and the two dev-tooling npm criticals the Advisories workflow
     excuses until 31 Jan 2027 (vite and cross-spawn); then drop their entries from
     `.github/osv-critical-exceptions.json`.
-  - From 292: move cryptography to 50.0.2 with a platform split (48.0.1 kept on macOS for the
-    Intel gate's wheel). Replacing the ceiling test in `tests/test_dependency_floors.py` needs
-    the owner's exact-line approval of its 2 removed lines when this batch starts.
+  - From 292: move cryptography to 50.0.2 everywhere (owner, 28 Dec 2026: the new Mac installs
+    it, so the 48.0.1 kept on macOS for the Intel gate is dropped). Replacing the ceiling test in
+    `tests/test_dependency_floors.py` has the owner's exact-line approval, below.
 
   Verification:
   - An approval commit's own CI run is green.
@@ -3712,11 +3741,38 @@ The repo is public, so committed text uses roles and counts only.
 
   Scope boundary: gate maintenance and the instructions. **Protected files:** AGENTS.md, the
   guard script, `ci-local.sh`, `phase-closeout.md` and `apps/web/package.json`, in one approval
-  commit with the exact lines in the ask. **Opus 5.5 · high. No `/ship-prod`; any quiet
-  midweek after Release B.**
+  commit with the exact lines in the ask. **Opus 5.5 · high. API-carrying: cryptography is a
+  library the API and payments services run on, and it seals the Monzo token. One `/ship-prod` on
+  its own once closed out (owner, 28 Dec 2026, 11:05:34 UTC).**
 
-- [ ] **Batch 298 — Copy: About, the Group screen, money words, the iPhone hint, saved-pick
-  notices** — specified from `06-ux-scorecard.md` and `04-money-ledger.md`: MN288-06 with
+  **Gate maintenance approved (owner, 28 Dec 2026, 11:05:34 UTC):** this batch may change these
+  five protected files: `AGENTS.md`, `apps/web/package.json`,
+  `docs/agent-commands/phase-closeout.md`, `scripts/assert-quality-guardrails.sh` and
+  `scripts/ci-local.sh`.
+
+  **Oracle changes approved (owner, 28 Dec 2026, 11:05:34 UTC):** it may remove exactly these
+  seven test lines, and no other. Two in `apps/api/tests/test_dependency_floors.py`, the ceiling
+  test above, replaced by one that asserts 50.0.2 or later:
+  - `def test_the_cryptography_ceiling_is_a_wheel_decision_not_a_security_one() -> None:`
+  - `assert _pin("cryptography") <= (48, 0, 1)`
+
+  Five in `apps/api/tests/test_osv_critical_gate.py`: with no critical left to excuse, the
+  exceptions file and the workflow's argument both go, and one test asserts that they are gone:
+  - `assert "--exceptions .github/osv-critical-exceptions.json" in text`
+  - `def test_the_committed_exceptions_file_reads_and_every_entry_expires() -> None:`
+  - `assert data["exceptions"], "an empty list belongs in a deleted file, not a kept one"`
+  - `assert entry["id"] and entry["package"] and entry["reason"]`
+  - `assert len(entry["until"]) == 10 and entry["until"][4] == "-"`
+
+  Outcome (28 Dec): merged and live, on its own `/ship-prod` (`02bea40`). The gate is
+  13 checks with the new private-names step. The three profile ids stay in the rename notice's
+  code. `scripts/verify-two-game-web.py` did not pass as committed, here or on `main` without
+  this batch: axe scans while the page is still fading in. The owner approved the push knowing
+  that; Batch 313 fixes the scan's timing. Still to prove on GitHub: the next approval commit's
+  own run staying green.
+
+- [x] **Batch 298 — Copy: About, the Group screen, money words, the iPhone hint, saved-pick
+  notices** ✅ 2026-12-29 — specified from `06-ux-scorecard.md` and `04-money-ledger.md`: MN288-06 with
   UX290-05; UX290-04, -06, -07 and -08; and DES-11's guard.
 
   Work:
@@ -3738,7 +3794,75 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: the copy and the one test. Pinned phrases need exact-line approval.
   **Sonnet 5.5 · high. Web-only; its close-out push goes to members.**
 
-- [ ] **Batch 299 — Home and the week bar agree on what is due** — specified from
+  Owner decisions (28 Dec 2026, 11:05:34 UTC):
+  - The wording is approved, exactly as follows.
+    - About, rules: "Each week has two games: a Group pick for the coupon, and up to six Fantasy picks
+      for points. Pay what you owe, including any earlier weeks, before you pick in either."
+    - About, new Prize section: "Every weekly fee goes into the season’s prize fund. It all goes to the
+      season’s winner, and a tie splits it. You pay the organiser through the league’s payment link; the
+      app records what has been paid and never holds or moves money."
+    - Group card after the lock: "Didn't pick: {names}"
+    - Group footer: "A void pick doesn't count against the coupon. With no picks there is no coupon."
+    - Pay strip: "£1 is owed for each Monday-to-Monday London week, whether or not you play, even in a
+      week with no games. Payments clear the oldest fees first." and "Credit after your fees: {£0.00}."
+    - Old rounds: "Round · {14 Nov}" and "Round"
+    - Price buttons, for screen readers: "Choose {Home 1 to win} at {2.15}"
+  - Saved-pick notices keep clearing after 3 seconds. The batch finds what re-renders the Fantasy screen
+    and fixes that.
+  - The iPhone hint's new wording waits for the owner's check on the phone. If that has not come when the
+    batch is ready, today's hint stays and the rest ships.
+  - `scripts/verify-two-game-web.py` passes 38 of 38 before the gate.
+
+  **Oracle changes approved (owner, 28 Dec 2026, 11:05:34 UTC):** it may remove exactly these 12 test
+  lines, and no other. Each holds an old phrase, replaced by the new one in the same place:
+  - `apps/web/src/test/AboutPage.test.tsx`, once: `expect(screen.getByText(/pay your £1 for the week before you pick in either/i)).toBeTruthy();`
+  - `apps/web/src/test/FantasyPickSlip.test.tsx`, three times: `expect(price("Choose Home 1 to win at 2.1500")).toHaveAttribute(`
+  - `apps/web/src/test/FantasyReserve.test.tsx`, once: `expect(screen.getByRole("button", { name: "Choose Home 7 to win at 2.1500" })).toBeEnabled(),`
+  - `apps/web/src/test/MemberWeeksPage.test.tsx`, once: `expect(within(round).getByRole("link", { name: "Legacy round" })).toHaveAttribute("href", august.destination);`
+  - `apps/web/src/test/OwnerCorrections.test.tsx`, once: `expect(within(history).getByRole('link', { name: 'Legacy round · 14 Nov 2026' })).toHaveAttribute('href', legacy.destination);`
+  - `apps/web/src/test/WeekFeePanel.test.tsx`, once: `expect(screen.getByText(/Pooled credit after recorded fees/)).not.toBeVisible();`
+  - `apps/web/src/test/WeekFeePanel.test.tsx`, four times: `expect(screen.getByText(/Pooled credit after recorded fees/)).toBeVisible();`
+
+  Outcome (29 Dec): merged and live on the web on 28 Dec (`606bf53`, web-only, no `/ship-prod` owed).
+  All of it shipped except the iPhone hint's new wording: the owner's check on the phone had not come,
+  so the old hint stays and that piece waits (first line below). A saved-pick notice leaving now redraws
+  no Fantasy match card and no slot tile (7 of 7 and 6 of 6 before). Gate 13 of 13 (2,638 backend,
+  1,816 frontend, 1 journey); the two-game browser stories 38 of 38, three runs in a row.
+  Two of the browser-story checks it updated were not among the owner's 12 approved lines; the owner
+  accepted them on 29 Dec 2026 (10:37 UTC).
+
+- [x] **Decide: the installed iPhone app's blocked-notifications hint** ✅ 2026-12-29 — held back from 298 for the
+  owner's check on the phone. The approved line is "Go to iPhone Settings → Notifications → The Coupon
+  and turn on Allow Notifications."; to check: the app is listed as "The Coupon" under Settings →
+  Notifications, and the switch is called "Allow Notifications". Until then the app says "Go to iOS
+  Settings → Safari → Notifications and allow this site." The built piece, with its 3 web tests, is a
+  patch on the owner's Mac (`.local/batch-298/iphone-hint.patch`). **The owner approved
+  the line on 29 Dec 2026 (10:37 UTC), if both names are right on the phone. Part of Batch 316 once they say so.**
+  Batch 316 shipped on 29 Dec without it: the owner had not checked the phone. They checked it later that day:
+  the app is listed as "Coupon", and the switch is called "Allow Notifications". **They approved the line with
+  "Coupon" on 29 Dec 2026 (16:00 UTC): Batch 320 closes this line.** Shipped by Batch 320 on 29 Dec (`c689c0b`).
+
+- [ ] **Decide: three places still say "legacy" to members** — found in 298; none is in its approved
+  wording. An old-format round's card, on Home and in the game archive, reads "£1.00 per legacy round ·
+  Paid through this round" (or "… owed through this round"), or "No legacy entry fee required."; Home shows
+  the card while an old-format round is unsettled, the archive's current games also while it is this
+  week's. The Group screen's error for an old-format week's address reads "This week uses the legacy
+  coupon", with the link "Open this legacy week". All members, not only admins. **The owner decided it on
+  29 Dec 2026 (10:37 UTC): Batch 316 closes this line.** The fee
+  line is pinned by tests, and "This week uses the legacy coupon" is the API's, so changing it needs a
+  `/ship-prod`.
+  After 316 (29 Dec): the card's fee line and the link are done. Still open, both the API's: that sentence,
+  which row 316 sends to 306's release as "This week was one round, not two games"; and, found in 316 and read
+  in the code, the "Payment received" notification, which can say "Legacy round for {date}: …" while an old
+  round is still open in a two-game league. The owner approved "Round for {date}: …" on 29 Dec, for 306's
+  release, with the one test line that pins the old words.
+
+- [x] **Decide: the "Swap a pick" sheet shows a saved price to 4 dp** — found in 298, older than it, read
+  in the code and not seen on a screen: with six picks in, each row of the sheet reads
+  "{runner} · 2.1500" rather than the price as every other screen shows it. Web-only, XS. **The owner decided it on
+  29 Dec 2026 (10:37 UTC): Batch 316 closes this line.** Done 29 Dec (`01efc7c`).
+
+- [x] **Batch 299 — Home and the week bar agree on what is due** ✅ 2026-12-28 — specified from
   `06-ux-scorecard.md`: UX290-03. It revisits Batches 239 and 243.
 
   Work:
@@ -3755,7 +3879,61 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: Home and the week bar. Home's test phrases need exact-line approval.
   **Sonnet 5.5 · high. Web-only; not on Sat 2 Jan.**
 
-- [ ] **Batch 300 — Payments through an old link; refunds and reversals** — specified from
+  Owner decisions (28 Dec 2026, 11:05:34 UTC):
+  - The wording is approved, exactly as follows. Card chip: "Fantasy open". Home headline: "Fantasy
+    open", with the link "{2-1 Hibs} Fantasy locks in {countdown}". Week bar, for a game announced but
+    not open: "Opens {Sat 03:00}".
+  - A week whose open games are all done shows no lock countdown on its card.
+  - `scripts/verify-two-game-web.py` passes 38 of 38 before the gate.
+
+  **Oracle changes approved (owner, 28 Dec 2026, 11:05:34 UTC):** it may remove exactly these two test
+  lines, and no other:
+  - `apps/web/src/test/home.test.ts`: `it('names all four states', () => {`
+  - `apps/web/src/test/homeGames.test.ts`: `it('waits on a missing group pick and on any empty fantasy slot, soonest lock first', () => {`
+
+  Two expected values that the guard does not read may change too. In `apps/web/src/test/homeGames.test.ts`
+  the Fantasy destination moves from the needed list to the new optional list. In
+  `apps/web/src/test/HomeTwoGames.test.tsx` the headline's link opens the Group game, which the member
+  needs, and not the optional Fantasy game that locks first.
+
+- [x] **Decide: next week's Group screen still reads "Pick needed" in the week bar** ✅ 2026-12-29 — found in 299,
+  after its push. On a Saturday afternoon that screen says "Not open yet. Picks open in …" while the bar above reads
+  "Group · Pick needed". The segment is this week's Group, and links to it, because `/api/v1/me/games` does not
+  list next week's Group until Monday. It is the fourth bullet of UX290-03. 299's "Opens Sat 03:00" rule reads
+  a listed card, so it does not reach this screen. On a local stack at Sat 12:05, Home, the archive, this
+  week's Group screen and next week's Fantasy screen held no link to it; its address opens it. **The owner
+  decided it on 28 Dec 2026 (23:37 UTC), and Batch 314 did it (29 Dec).**
+
+- [x] **Batch 314 — Home and the week bar before the lock** ✅ 2026-12-29 — found in 299 and in the checks after it; the
+  owner gave it a go and a number on 28 Dec 2026 (23:37 UTC). Two screens say the wrong thing. With every
+  open pick in, Home's card says "Results so far · 0 pts" before a match has kicked off. And next week's
+  screens show this week's Group in the week bar (the line above).
+
+  Work:
+  - Home's card, once every open game has all the member's picks and no game that week has locked, says
+    "All open picks are in. You can change them until the lock." Under it: "Fantasy locks {Sat 12:00} ·
+    Saturday Group locks at {14:30}", naming only the games that are open. Everything else on the card
+    stays as it is, including "Results so far" once a game has locked.
+  - Week bar: when a screen shows a week whose Group game the app does not list yet, and the bar would
+    fall back to an earlier week's Group, the Group button says "Not open yet" and leads nowhere. The
+    same goes for Fantasy. The arrow back to this week stays. Past weeks, and weeks with both games
+    listed, stay as they are.
+
+  Verification:
+  - A vitest for each state.
+  - Next week's screens on a Saturday afternoon no longer show this week's Group.
+  - `scripts/verify-two-game-web.py` passes 38 of 38 before the gate; 390 and 1280 in both themes.
+  - No existing test line is removed or loosened.
+
+  Scope boundary: Home's card and the week bar. The wording is the owner's, exactly as above. **Sonnet ·
+  high. Web-only: its close-out push goes to members, and no `/ship-prod`.**
+
+  Outcome (29 Dec): merged and live on the web on 29 Dec (`f6879a1`, web-only, no `/ship-prod` owed), with the
+  wording above to the letter. The sentence also replaces "Saturday Group opens in …" for a member whose six
+  Fantasy picks are in before the Group opens, and it then names Fantasy alone. Gate 13 of 13 (2,638 backend,
+  1,831 frontend, 1 journey); the two-game browser stories 38 of 38; no existing test line removed.
+
+- [x] **Batch 300 — Payments through an old link; refunds and reversals** ✅ 2026-12-30 — specified from
   `04-money-ledger.md`: MN288-02 and MN288-03.
 
   Work:
@@ -3769,6 +3947,15 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: the payments matcher. A migration only if earlier link ids need a column,
   decided at batch-start with the owner's go. **Opus 5.5 · high. Payments-carrying: released
   only after Sat 16 Jan, so the reader stays still across the re-approval.**
+
+  Owner decision, 29 Dec 2026 (10:37 UTC): go, with its wording. Admins get a push when a recorded payment is
+  reversed, and a declined payment still waiting to be matched leaves the queue. No migration: a
+  read-only look at production on 29 Dec found the earlier link in the audit log.
+
+  Brought forward by the owner on 30 Dec (14:30:09 UTC): "Release today".
+
+  Outcome (30 Dec): live as `e5e7c64`, no migration. Whether Monzo ever marks a link payment as declined is
+  not known; only the test double has shown it.
 
 - [ ] **Batch 301 — An audit row for every money and admin action; no deleting a league that
   holds money** — specified from `02-security-privacy.md`: SP286-06 and SP286-08.
@@ -3785,7 +3972,12 @@ The repo is public, so committed text uses roles and counts only.
   needs the owner's go at batch-start. Opus 5.5 · high. API-carrying: late Jan, beside
   Batch 211.**
 
-- [ ] **Batch 302 — Errors that say "failed" after the work saved** — specified from
+  Owner decision, 29 Dec 2026 (10:37 UTC): go, with migration 035. Nobody can override the refusal, the site
+  admin included. It says "This league has a weekly fee or payments on record, so it can't be deleted."
+  New titles on the Activity screen: "Cash payment recorded", "Cash paid out", "Balance adjusted",
+  "Payment matched to a member" and "Fixtures refreshed".
+
+- [x] **Batch 302 — Errors that say "failed" after the work saved** ✅ 2026-12-28 — specified from
   `01-code-architecture.md`: CR285-01 (proved).
 
   Work:
@@ -3796,9 +3988,10 @@ The repo is public, so committed text uses roles and counts only.
   Verification: with its follow-up step patched to fail after the write, each site returns the
   right answer, not a 500.
 
-  Scope boundary: the three sites. **Sonnet 5.5 · high. API-carrying: released after Sat 9 Jan.**
+  Scope boundary: the three sites. **Sonnet 5.5 · high. API-carrying: one `/ship-prod` with 304 and
+  305 on Mon 28 Dec after 10:00 UK (the owner, 27 Dec).**
 
-- [ ] **Batch 303 — A stronger sign-in for the site admin only** — specified from
+- [x] **Batch 303 — A stronger sign-in for the site admin only** ✅ 2026-12-30 — specified from
   `02-security-privacy.md`: SP286-05.
 
   Owner decision (2026-12-24): the site-admin role gets a PIN of 6 or more digits. Members keep
@@ -3809,22 +4002,121 @@ The repo is public, so committed text uses roles and counts only.
   Scope boundary: the site-admin PIN rule. **Opus 5.5 · high. API-carrying: released only after
   Sat 16 Jan.**
 
-- [ ] **Batch 304 — Corrections stop reporting a reserve change that never happens** —
+  Owner decision, 29 Dec 2026 (10:37 UTC): go. Brought forward by the owner on 30 Dec (10:23:07 UTC):
+  "Release it today".
+
+  Outcome (30 Dec): live on both services and the web as `63fb0fc`, no migration. 6 to 12 digits for the site
+  admin; the account's admin and league-admin routes answer 403 until it is chosen. Members, league admins and
+  registration keep exactly four.
+
+  - [ ] Decide: `AGENTS.md` still says every PIN has four digits. It is a protected file, so the change needs the
+    owner's approval. Found in 303.
+
+- [x] **Batch 304 — Corrections stop reporting a reserve change that never happens** ✅ 2026-12-28 —
   specified from `05-settlement-data.md`: SX289-04.
 
   Verification:
   - A correction that leaves the reserve unchanged reports no reserve change.
   - An idempotency test.
 
-  Scope boundary: correction reporting. **Sonnet 5.5 · high. API-carrying: released after Sat 9
-  Jan.**
+  Scope boundary: correction reporting. **Sonnet 5.5 · high. API-carrying: one `/ship-prod` with 302
+  and 305 on Mon 28 Dec after 10:00 UK (the owner, 27 Dec).**
 
-- [ ] **Batch 305 — Stop serving eight stale competitions as current** — specified from
+- [x] **Batch 312 — A correction also reports the reserve it brings in** ✅ 2026-12-28 — found in 304, outside its
+  row; the owner gave it a go and a number on 28 Dec 2026 (11:05:34 UTC). A correction that voids a
+  starter brings that member's reserve in when the week is added up again, and the points come out
+  right. The admin's answer and the league's audit row list only the picks on the corrected match, so
+  the reserve's new points are in neither.
+
+  Work:
+  - A correction that changes whether a reserve counts lists that reserve, with its old and new
+    points, in the admin's answer and in the league's audit row. That covers a reserve it brings in
+    and one it sends back out.
+
+  Verification:
+  - A correction that voids a starter lists the reserve it brings in, in both places. The correction
+    that undoes it lists the reserve going back out.
+  - Entering the same correction twice reports nothing the second time.
+  - Members' points come out the same as today.
+
+  Scope boundary: correction reporting. No migration, no new wording. **Opus · high. API-carrying: one
+  `/ship-prod` on its own once closed out (owner, 28 Dec 2026, 11:05:34 UTC).**
+
+- [x] **Decide: should the web show what a two-game correction changed?** ✅ 2026-12-29 — found in 312, outside its row.
+  After a correction in a two-game league, Admin → Results says "Nothing changed — every settled pick already
+  had that result", even when Fantasy or Group picks moved, because it counts only the old single-pick list. The
+  league's audit log page prints each listed pick as "[object Object]". Both came before 312. The API's answer
+  and the audit row are right. **The owner decided it on 28 Dec 2026 (23:37 UTC), and Batch 315 did it
+  (29 Dec).**
+
+- [x] **Batch 315 — What a result correction says** ✅ 2026-12-29 — found in 312, outside its row; the owner gave it a go
+  and a number on 28 Dec 2026 (23:37 UTC).
+
+  Work:
+  - Admin → Results, after a correction in a two-game league, says "{3} picks re-scored: {1} Group, {2}
+    Fantasy. Members are told if the result was already final." An old round's pick counts as "{1} Round".
+    A kind with none is left out, and one pick reads "1 pick". When none of the three lists changed,
+    today's "Nothing changed" sentence stays. An answer without the newer lists keeps today's message.
+  - The league log has the title "Result corrected", then "{Home} v {Away}: {2–1} · {3} picks re-scored ·
+    Reason: {reason}". For a match that was not played, "not played" replaces the score. A correction to a
+    single pick does not record the match, so the teams are left out.
+
+  Verification:
+  - A vitest for each case, and no correction prints "[object Object]".
+  - `scripts/verify-two-game-web.py` passes 38 of 38 before the gate; 390 and 1280 in both themes.
+  - No existing test line is removed or loosened.
+
+  Scope boundary: the Results message and the league log. The wording is the owner's, exactly as above.
+  **Sonnet · high. Web-only: only admins see it, and no `/ship-prod`.**
+
+  Outcome (29 Dec): merged and live on the web on 29 Dec (`a3214f0`, web-only, no `/ship-prod` owed), with the
+  wording above to the letter. A detail an old row does not hold is left out of its line. The league log
+  is not sent single-pick corrections today, so their line is built and tested but not yet seen. Gate 13 of
+  13 (2,638 backend, 1,845 frontend, 1 journey); the two-game browser stories 38 of 38; no existing test line
+  removed.
+
+- [x] **Decide: the league log prints "[object Object]" for settings changes** — found in 315, older than it,
+  outside its row. A settings change is stored as a from and a to, and the Activity screen prints it as
+  "description: [object Object]" (seen on a local stack, 29 Dec). Read in the code, not seen: the two-game
+  suspend and resume entries hold lists of the same kind. No correction prints it. **The owner decided it on
+  29 Dec 2026 (10:37 UTC): Batch 316 closes this line.** Done 29 Dec (`01efc7c`).
+
+- [x] **Decide: the sentence above "Correct a settled result"** — found in 315, outside its wording. It says
+  "each member whose result changes is told". In a two-game league a member is told only if the result was
+  already final, as the new message under it says. **The owner decided it on
+  29 Dec 2026 (10:37 UTC): Batch 316 closes this line.** Done 29 Dec (`01efc7c`).
+
+- [ ] **Decide: a screen left open for more than a day can stop redrawing at a lock** — found in 316, older
+  than it, read in the code. The shared one-shot timer waits at most a day and is not set again after that
+  hop, so a lock or opening more than a day ahead passes unnoticed until something else redraws the screen.
+  Two-game Home cards no longer use it (316). Web-only, XS.
+
+- [ ] **Decide: Home between the Fantasy lock and the Group lock** — seen in 316's pictures, older than it.
+  From Saturday 12:00 to 14:30 a member with a Group pick reads "Results so far · 0 pts", and the card does not
+  say when the Group locks. Today's words and Batch 314's order; changing it needs wording.
+
+- [ ] **Decide: the "Group game unavailable" screen's links touch its button** — seen in 316's pictures, older
+  than it: "Open this round", "Try again" and "Home" sit with no space between them. Web-only, XS.
+
+- [x] **Decided: a single-pick correction never reaches the league's log** — found in 315, read in the code on
+  29 Dec. Its audit row names no league slug and targets the pick, so `GET …/audit-log` does not return it.
+  No screen in the app makes one. **The owner decided on 29 Dec 2026 (10:37 UTC) to leave it.**
+
+- [x] **Batch 305 — Stop serving eight stale competitions as current** ✅ 2026-12-28 — specified from
   `05-settlement-data.md`: SX289-05.
 
   Verification: a test shows a competition past the end of its season is not served as current.
 
-  Scope boundary: the competition list. **Sonnet 5.5 · high. API-carrying; no date.**
+  Scope boundary: the competition list. **Sonnet 5.5 · high. API-carrying: one `/ship-prod` with 302
+  and 304 on Mon 28 Dec after 10:00 UK (the owner, 27 Dec).**
+
+- [ ] **Decide before June 2027: does the off-season show the final tables, labelled with their date?** —
+  from 305. A league leaves the Tables screen 30 days after its last match on a card, so the list empties
+  during June and the screen says "No tables yet". From 1 July it is empty with or without 305: the app moves
+  to the new season that day, which has no tables until its first results. The owner accepted the gap for now
+  (27 Dec). Showing the final tables with their date is a small follow-up batch. **Owner decision, before
+  June.**
+  **The owner decided it on 29 Dec 2026 (10:37 UTC): yes. Batch 319 closes this line.**
 
 - [ ] **Batch 306 — Freeze the old single-pick game** — specified from
   `01-code-architecture.md` and `04-money-ledger.md`: CR285-05, MN288-05, and UX290-08's legacy
@@ -3835,20 +4127,21 @@ The repo is public, so committed text uses roles and counts only.
   Work:
   - Stop its five scheduled jobs.
   - Keep its history readable.
-  - Retire two old football adapters.
-  - A new league can no longer choose the single-pick format.
-  - This is two or three batches; split it at batch-start.
+  - Split on 29 Dec: how a new league starts is Batch 308, and the two old football adapters are Batch 309.
 
   Verification:
   - The five jobs are gone from the scheduler.
   - Legacy history still renders.
-  - League creation refuses the single-pick format.
   - Each removed path's tests are removed or rewritten with the guard's approval.
 
   Scope boundary: the legacy game. **Opus 5.5 · high. API-carrying: released only after Sat 16
   Jan.**
 
-- [ ] **Batch 307 — Reassign an owner top-up in one step** — specified from
+  Owner decision, 29 Dec 2026 (10:37 UTC): go, and the split. 306 and 308 share one release, because once the
+  five jobs stop, a league started in the old format would never lock or settle. Approved to go from
+  `apps/api/tests/test_scheduler.py`: 13 different lines, 15 removals. Built on a local branch.
+
+- [x] **Batch 307 — Reassign an owner top-up in one step** ✅ 2026-12-30 — specified from
   `04-money-ledger.md`: MN288-04. Today, money the owner tops up for a member books as the
   owner's own, and it has needed three hand repairs so far.
 
@@ -3860,6 +4153,295 @@ The repo is public, so committed text uses roles and counts only.
 
   Scope boundary: the owner's top-up reassignment. **Opus 5.5 · high, low priority.
   API-carrying: released only after Sat 16 Jan.**
+
+  Owner decision, 29 Dec 2026 (10:37 UTC): go, with its wording and no migration. A moved payment is known by
+  its id in the ledger note, and a lock stops a double press.
+
+  Brought forward by the owner on 30 Dec (14:30:09 UTC): "Release today".
+
+  Outcome (30 Dec): live as `e5e7c64`, no migration. A moved payment that is later declined comes off
+  the member who holds it now, once. The member gets no notice of a move, and the screen has no undo.
+
+- [ ] **Batch 308 — A new league starts with two games** — split from 306; the owner gave it a go on
+  29 Dec 2026 (10:37 UTC).
+
+  Work:
+  - Every new league gets the two-game format when it is created, switched off until the site admin sets
+    its first week. Nothing can start the old format any more.
+  - Until then, Home and the league tell its members: "This league hasn't started yet. Its first week
+    shows here once the organiser sets it."
+
+  Verification:
+  - Creating a league writes the two-game row, and the old format is refused.
+  - A league that has not started owes no weekly fee.
+  - The test lines that pin the old start go to the owner as an exact list before close-out.
+
+  Scope boundary: league creation and that message. The wording is the owner's. **Opus · high.
+  API-carrying: the same `/ship-prod` as 306.**
+
+- [ ] **Batch 309 — Retire the two old football adapters** — split from 306; the owner approved the work on
+  29 Dec 2026 (10:37 UTC), but not yet its removed test lines.
+
+  Work:
+  - Remove the FotMob and API-Football adapters. The alerts that football data is in trouble stay, on a
+    renamed tracker.
+  - The API refuses to start if its provider setting names either one.
+  - The setting behind the old slate refresh, which drives nothing after 306, goes too.
+
+  Verification:
+  - The alerts still fire, and a start with either name fails with a clear message.
+  - The removed test lines, and any change to `apps/api/tests/conftest.py` (protected), go to the owner as
+    an exact list before close-out.
+
+  Scope boundary: the two adapters and what only they use. **Opus · high. API-carrying: after 306, and the
+  owner confirms the provider setting on Railway first.**
+
+Batches 310 and 311 were added on 2026-12-27, when the project moved to a new Mac. That day the
+owner also moved Releases B and C up: 295 and then 296 are each released as soon as they are ready
+("I want it as soon as the code is done"), one at a time and never in the Saturday window. The
+order is 311, 310, 295, 296.
+
+- [x] **Batch 310 — The release docs work on the new Mac** ✅ 2026-12-27 — found 2026-12-27; the owner said "Yes,
+  as its own batch" that day. Without it a release from the new Mac stops at its first Railway
+  step, and the documented rollback fails too.
+
+  Work, in `ship-prod.md` and `ship-staging.md` unless named:
+  - The Railway commands (7 and 5) call a copy of the tool under Node v20.20.2 that is not there.
+    They call the installed one, `/opt/homebrew/bin/railway`.
+  - The Vercel deploy and rollback commands put Node v20.20.2 first, and the installed Vercel tool
+    asks for Node 22 or later. They put the installed Node v24.24.0 first.
+  - `ship-staging.md` switches to Node 22, which is not installed. It uses 24, as `ship-prod.md`
+    does.
+  - Every other mention of Node v24.21.0 in those two, `batch-verify.md` and `README.md` names
+    v24.24.0.
+
+  Verification:
+  - The diff changes tool and Node paths only: no flag, id, step or order.
+  - Under each edited command's own PATH, `railway whoami`, `vercel whoami` and both `--version`
+    checks exit 0. Nothing is deployed and no variable is set.
+
+  Scope boundary: those four docs. `AGENTS.md` names the old Node path too, but it is protected,
+  so that line goes to 297. **Docs-only: no `/ship-prod`. Lands before 295's release.**
+
+- [x] **Batch 311 — The pick-correction tests delete what they commit, so `main` is green over
+  Christmas** ✅ 2026-12-27 — found by 295's gate on 25 Dec; on 27 Dec the owner said "Yes, and record 295's
+  approval". `test_pick_correction.py` must commit, because the API reads through a session of its
+  own, and nothing deleted its rows. One helper settles a round dated 2 days before today. From 25
+  to 31 Dec that falls in the Christmas football week (Wed 23 Dec – Tue 29 Dec), so the two
+  `test_season_calendar` tests that declare 23 Dec and 29 Dec as extra dates are refused
+  `EXTRA_WEEK_LOCKED` and every full gate fails. Batch 266 fixed the same fault in the Home tests;
+  its sweep ran at 24 Dec, 1 Jan and 6 Jan, and all three miss this one.
+
+  - The module records every profile, league and fixture it makes, and an autouse fixture deletes
+    them after each test, taking their rounds, round links and picks with them.
+
+  Tests: test-only. No test, assertion or expectation line changes, and the backend count stays
+  2,570. Proof: on 27 Dec the two files run together fail 2 tests before the change and none after.
+  Every backend test file was also run on a database of its own: none leaves a settled round dated
+  within three weeks of today, so no other file springs this trap later in the window. Scope
+  boundary: `test_pick_correction.py`. **API-carrying** by path, though nothing the API runs
+  changes: a `/ship-prod` is owed after the push, and 295's release carries it.
+
+- [x] **Batch 313 — The two-game browser stories scan a page that has finished fading in** ✅ 2026-12-28 — found by
+  297 on 28 Dec 2026; the owner said "do 313 before 299" that day. `scripts/verify-two-game-web.py`
+  cannot pass on the new Mac. The accessibility scan starts about 60 ms after a page change, inside the
+  220 ms page fade, and reads half-faded text as low contrast. The script stops at its first story;
+  without that stop, 35 of 38 pass.
+
+  Work:
+  - In the two specs the script runs, `two-game-fantasy.spec.ts` and `two-game-group.spec.ts`, every
+    scan waits for the page's own fade (`page-enter`) to end before it reads a colour.
+  - It waits for that fade and nothing else. The gate's journey waits for every animation (`4eb57a4`,
+    3 Oct); here a chip or button that fails contrast while its own colour changes, the fault Batch 248
+    fixed, must still be caught.
+
+  Verification:
+  - The script as committed passes 38 of 38, three runs in a row.
+  - With the wait taken out, it fails on contrast again.
+  - A planted low-contrast colour still fails, both on a settled page and in a chip's own fade.
+  - No test, assertion or expectation is removed, and no test count changes.
+
+  Scope boundary: the scans in those two specs. **Sonnet · high. Test-only: members see no change, and
+  no `/ship-prod`. Lands before 299 and 298, which need the 38.**
+
+Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open decision.
+
+- [x] **Batch 316 — Five wrong lines** ✅ 2026-12-29 — found in 298, 299 and 315; the owner approved the wording and five
+  changed test lines on 29 Dec 2026 (10:37 UTC).
+
+  Work:
+  - "Legacy" goes from the web. A round's card reads "£1.00 per round · Paid through this round" (the same
+    for "… owed through this round") or "No entry fee for this round.", and the link reads "Open this
+    round". The sentence above that link is the API's: "This week uses the legacy coupon" becomes "This week
+    was one round, not two games" in 306's release, not here.
+  - The "Swap a pick" sheet shows a price to 2 decimals, like every other screen.
+  - The chip on Home's "This week" card speaks only of that week: "Pick submitted" until the Group locks,
+    then "Round in progress". Today it says "Fantasy open" from Saturday noon, meaning next week's.
+  - On the Activity screen a settings change reads "{Setting}: {old} → {new}", with "none" for an empty
+    value. The payment link, the Monzo link id, competitions and markets read "{Setting} changed", without
+    their contents. The two-game switches are titled "Two games switched on", "Two games suspended" and
+    "Two games resumed", and a suspension keeps "Reason: {reason}".
+  - Above "Correct a settled result": "Every settled pick on the match is re-scored, in every league.
+    Members are told if the result was already final."
+  - The installed iPhone app's hint, only once the owner says both names are right on the phone.
+
+  Verification:
+  - A vitest for each, and no settings change prints "[object Object]".
+  - The five approved test lines change to the new words: three in `OwnerCorrections.test.tsx` and one in
+    each two-game story. No other test line goes.
+  - `scripts/verify-two-game-web.py` passes 38 of 38 before the gate; 390 and 1280 in both themes.
+
+  Scope boundary: those lines. The wording is the owner's, exactly as above. **Sonnet · high. Web-only: its
+  close-out push goes to members, and no `/ship-prod`.**
+
+  **Oracle changes approved (owner, 29 Dec 2026, 10:37:44 UTC):** it may replace exactly these five test
+  lines, one copy each, and no other. Each holds an old phrase, replaced by the new one in the same place:
+  - `apps/web/src/test/OwnerCorrections.test.tsx`: `expect(old.getByText('£1.00 per legacy round · Paid through this round')).toBeVisible();`
+  - `apps/web/src/test/OwnerCorrections.test.tsx`: `expect(screen.getByText('£1.00 per legacy round · £2.50 owed through this round')).toBeVisible();`
+  - `apps/web/src/test/OwnerCorrections.test.tsx`: `expect(screen.getByText('No legacy entry fee required.')).toBeVisible();`
+  - `apps/web/e2e/two-game-fantasy.spec.ts`: `await expect(legacyCard).toContainText("£1.00 per legacy round · Paid through this round");`
+  - `apps/web/e2e/two-game-group.spec.ts`: `.getByRole("link", { name: "Open this legacy week", exact: true })`
+
+  Outcome (29 Dec): merged and live on the web on 29 Dec (`01efc7c`, web-only, no `/ship-prod` owed), with the
+  wording above to the letter. **The iPhone hint was left out: the owner has not checked the phone** (its line
+  stays open above). The card on Home now redraws at every lock and opening on it. A privacy value reads as the
+  screen's whole option, because cut at the dash both public ones would read "Public". Gate 13 of 13 (2,638
+  backend, 1,883 frontend, 1 journey); the two-game browser stories 38 of 38; exactly the five approved test
+  lines replaced.
+
+- [x] **Batch 317 — Three gaps in the gate** ✅ 2026-12-29 — found while checking 298; the owner approved it on
+  29 Dec 2026 (10:37 UTC).
+
+  Work:
+  - The guard counts a browser story's `await expect(` as a check, so removing one needs the owner's
+    approval by exact line, like any other test line.
+  - The gate type-checks and lints `apps/web/e2e`. A trial type check found 2 errors.
+  - `apps/web/eslint.config.js` joins the protected files.
+
+  Verification, in a throwaway copy:
+  - Removing one story check fails the guard, and so does changing a web lint rule.
+  - A planted type error and a planted lint fault in a story each fail the gate.
+
+  Scope boundary: the guard and the web's own checks. Protected files approved by name:
+  `scripts/assert-quality-guardrails.sh`, `apps/web/package.json` and, only if the build needs them,
+  `scripts/ci-local.sh` and `.github/workflows/ci.yml`. **Sonnet · high. After 316. Members see no change,
+  and no `/ship-prod`.**
+
+  **Gate maintenance approved (owner, 29 Dec 2026, 10:37:44 UTC):** it may change
+  `scripts/assert-quality-guardrails.sh` and `apps/web/package.json`. A trial on 29 Dec showed the build does
+  not need the other two, so they are not opened: the gate already runs the web's own lint and type-check
+  commands. The same trial found no lint fault in the stories and the 2 type errors above.
+
+  Outcome (29 Dec): merged on 29 Dec (`c0bf988`, no `/ship-prod` owed; members see no change). The guard now
+  counts `await expect(`, `await expect.poll(` and an `await expect` alone on its line, so removing or
+  changing that line in a browser story or a web unit test needs the owner's approval by exact line; every
+  story line that names `expect`, bar the imports, is counted. It protects `apps/web/eslint.config.js` and any
+  other `eslint.config.*`. The web's lint and type-check commands read `apps/web/e2e`; the 2 type errors are
+  fixed without changing what either story does. **The gate and GitHub run the guard from trusted `main`, so
+  it judges batches from the next one on**; 317 was judged by the old one. What it still does not see is in
+  the three lines below. Gate 13 of 13 (2,638 backend, 1,883 frontend, 1 journey); the two-game browser
+  stories 38 of 38; no test added or removed and no check line changed.
+
+- [ ] **Decide: a test file, or a protected file, can be renamed away unseen** — found in 317, older than it,
+  each tried in a throwaway copy. Deleting a whole story file passes the guard, and so does renaming one with a
+  check cut from it: nothing in the gate counts the two-game stories (their count is pinned in a script outside
+  it). A renamed protected file (tried: `vite.config.ts`) passes too, because the guard is given only the new
+  name. A deleted unit test file still fails the gate on its count. Gate maintenance: needs the owner's go.
+
+- [ ] **Decide: checks the guard's one-line reading misses** — found in 317. Changing only a later line of a
+  check that runs over several (the expected value, say) passes; 118 story checks do. Removing a check made
+  through a helper passes (48 in the stories, among them the accessibility scans, such as
+  `await expectNoAxeViolations(…)`), and so does removing a unit check that does not start its line, such as
+  `await waitFor(() => expect(…))` (225). Gate maintenance: needs the owner's go.
+
+- [ ] **Decide: one approved line covers every identical copy of it** — found in 317, older than it. An
+  approval is matched on file and line, so it lets all copies of that line in that file go. Story checks often
+  repeat, so count the copies when asking for an approval. Gate maintenance: needs the owner's go.
+
+- [ ] **Batch 318 — Remove the August sign-in name notice** — the owner approved the work on
+  29 Dec 2026 (10:37 UTC), but not yet its removed test lines. Everyone it was for has been told.
+
+  Work: remove the one-off notice: its screen, its two API routes and its fixed list.
+
+  Verification: nothing refers to it, and signing in is unchanged. The removed test lines go to the owner as
+  an exact list before close-out.
+
+  Scope boundary: the notice. **Sonnet · high. API-carrying: rides with 306's or 309's `/ship-prod`.**
+
+- [ ] **Batch 319 — Final tables over the summer** — the owner approved it on 29 Dec 2026 (10:37 UTC). The label's
+  wording goes to them in May.
+
+  Work: from about mid-June to the new season's first fixtures, Football → Tables shows each league's final
+  table, labelled with its date. Without it the screen is nearly empty.
+
+  Verification: tests for a finished season and a running one, and an old table never reads as current (the
+  fault Batch 305 fixed).
+
+  Scope boundary: the Tables screen. **Before June. Whether it needs the API is settled at batch-start.**
+
+- [x] **Batch 320 — The installed iPhone app's notification hint** ✅ 2026-12-29 — held back from 298 and 316 for the owner's
+  check on the phone; they approved the wording below on 29 Dec 2026 (16:00 UTC).
+
+  Work:
+  - In the installed iPhone app, a member who has blocked notifications reads, in Settings: "Go to iPhone
+    Settings → Notifications → Coupon and turn on Allow Notifications."
+  - An iPhone browser tab, Chrome and other browsers keep today's hints. The app's name does not change.
+
+  Verification:
+  - A vitest for each case, and one that the Settings screen shows the installed app's line.
+  - No existing test line is removed or changed.
+  - `scripts/verify-two-game-web.py` passes 38 of 38 before the gate; 390 and 1280 in both themes.
+
+  Scope boundary: that hint. **Sonnet · high. Web-only: its close-out push goes to members, and no
+  `/ship-prod`.**
+
+  Outcome (29 Dec): merged and live on the web on 29 Dec (`c689c0b`, web-only, no `/ship-prod` owed), with the
+  wording above to the letter. The installed app is told apart by the app's existing install check. In an
+  iPhone browser tab the install screen covers Settings, so a member there does not see the Safari hint at
+  all, as before. Gate 13 of 13 (2,638 backend, 1,890 frontend, 1 journey); the two-game browser stories 38
+  of 38; no existing test line removed or changed.
+
+- [x] **Batch 321 — A site admin's PIN is not reset from the player list** ✅ 2026-12-30 — the owner, 30 Dec 2026.
+
+  Work:
+  - Admin → Players offers no "Reset PIN" on a site admin's row. Members' rows keep it.
+  - The API refuses one with "A site admin's PIN can't be reset here." A PIN that is known is changed in
+    Settings; a forgotten one is set by `docs/runbooks/site-admin-pin.md`.
+
+  Verification:
+  - An API test for each refusal, with nothing changed, and a vitest for the rows.
+  - `scripts/verify-two-game-web.py` passes 38 of 38; 390 and 1280 in both themes.
+
+  **Oracle changes approved (owner, 30 Dec 2026, 13:24 UTC):** it may replace exactly these three test lines,
+  one copy each, and no other. All are in `apps/api/tests/test_admin_console.py`, in one test, and hold the old rule:
+  - `assert reset.status_code == 200, reset.text`
+  - `assert (await _reload(target.id)).pin_hash is None`
+  - `assert await _live_session_count(target.id) == 0`
+
+  Scope boundary: that button and that refusal. **Opus · high. API and web: released with 300 and 307.**
+
+  Brought forward by the owner on 30 Dec (14:30:09 UTC): "Release today".
+
+  Outcome (30 Dec): live as `e5e7c64`, no migration.
+
+- [ ] **Batch 322 — Old payments put right by hand are not offered for a move** — found while releasing 307; the
+  owner approved the fix on 30 Dec 2026.
+
+  Work:
+  - Payments up to 25 Nov 2026, the day of the last hand correction to a site admin, are neither listed under
+    "Top-ups booked to an admin" nor movable. Moving one already put right would count its money twice.
+  - Balances, the ledger and every screen's wording stay as they are. No migration.
+
+  Verification:
+  - An API test for the list and one for the refusal, at the last second of 25 Nov and the first of 26 Nov.
+  - No existing test line is removed or changed.
+
+  Scope boundary: that date. A real top-up from before it is moved by hand, with two adjustments. **API-carrying.**
+
+- [ ] **An iPad's installed app may read the browser's line** — found in 320. iPadOS asks for desktop pages by
+  default, under a Mac's user agent, so the hint's iPhone and iPad check would miss it and the member would
+  read "Open your browser settings and allow notifications for this site.", as before 320. Not checked on an
+  iPad. A fix needs the owner's wording, because the approved line says "iPhone Settings".
 
 ## Verification
 

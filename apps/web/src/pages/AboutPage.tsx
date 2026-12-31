@@ -118,7 +118,7 @@ function TwoGameRules({
       <Section title="Two games a week">
         <p className="text-sm font-sans leading-snug text-text-secondary">
           Each week has two games: a Group pick for the coupon, and up to six Fantasy picks for
-          points. Pay your £1 for the week before you pick in either.
+          points. Pay what you owe, including any earlier weeks, before you pick in either.
         </p>
       </Section>
 
@@ -172,6 +172,15 @@ function TwoGameRules({
           <NinetyMinuteRule />
           {voidRule && <VoidDeadlineRule reserve={reserve} />}
         </ul>
+      </Section>
+
+      {/* Batch 298: the prize, in the words of the Standings money card. */}
+      <Section title="Prize">
+        <p className="text-sm font-sans leading-snug text-text-secondary">
+          Every weekly fee goes into the season’s prize fund. It all goes to the season’s winner,
+          and a tie splits it. You pay the organiser through the league’s payment link; the app
+          records what has been paid and never holds or moves money.
+        </p>
       </Section>
     </>
   );

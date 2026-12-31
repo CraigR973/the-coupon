@@ -56,6 +56,21 @@ class ActionType(StrEnum):
     join_request_created = "join_request_created"
     join_request_approved = "join_request_approved"
     join_request_rejected = "join_request_rejected"
+    # Batch 301 (migration 035). A person moving a league's money, against the league.
+    # ``balance_adjusted`` is also the row for a top-up moved to its member: the total never
+    # changes, only two balances do.
+    cash_payment_recorded = "cash_payment_recorded"
+    cash_paid_out = "cash_paid_out"
+    balance_adjusted = "balance_adjusted"
+    payment_matched = "payment_matched"
+    fixtures_refreshed = "fixtures_refreshed"
+    # The site admin's own console, which until then left only a log line that the next
+    # deployment threw away.
+    account_unlocked = "account_unlocked"
+    avatar_removed = "avatar_removed"
+    season_calendar_changed = "season_calendar_changed"
+    job_run_by_hand = "job_run_by_hand"
+    monzo_connect_started = "monzo_connect_started"
 
 
 class PushSubscription(Base, UUIDPrimaryKeyMixin):
@@ -115,8 +130,9 @@ class MemberNotification(Base, UUIDPrimaryKeyMixin):
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False
     )
-    league_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("leagues.id", ondelete="CASCADE"), nullable=False
+    #: Batch 296 (migration 034): empty for a site-wide alarm's copy to a site admin.
+    league_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("leagues.id", ondelete="CASCADE"), nullable=True
     )
     kind: Mapped[str] = mapped_column(String(40), nullable=False)
     title: Mapped[str] = mapped_column(String(160), nullable=False)

@@ -23,6 +23,7 @@ import {
   describeLeadTime,
   hhmmToMinutes,
   minutesToHHMM,
+  PICK_SCOPE_OPTIONS,
   SATURDAY_3PM_WINDOW,
   WEEKDAYS,
 } from '@/lib/leagueConfig';
@@ -344,7 +345,11 @@ export function LeagueSettingsPage() {
     }
     setIsDeleting(true);
     try {
-      await apiFetch(`/api/v1/leagues/${slug}`, { method: 'DELETE' });
+      // The API checks the name too: without it, it refused every delete from this screen.
+      await apiFetch(`/api/v1/leagues/${slug}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ confirm_name: deleteConfirm }),
+      });
       toast.success('League deleted');
       queryClient.invalidateQueries({ queryKey: keys.leagues.mine() });
       navigate('/leagues', { replace: true });
@@ -437,8 +442,11 @@ export function LeagueSettingsPage() {
                   onChange={(e) => setPickScope(e.target.value as PickScope)}
                   className={SELECT_CLASS}
                 >
-                  <option value="selection">One selection — others can take the same match</option>
-                  <option value="fixture">The whole match — one member per game</option>
+                  {PICK_SCOPE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
                 </select>
                 <p className="text-xs font-sans text-text-muted">
                   One member per game makes picks scarcer: it takes roughly five times more

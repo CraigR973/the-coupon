@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import CurrentUser, generate_join_code
+from src.auth import CurrentUser, generate_join_code, refuse_short_site_admin_pin
 from src.config import settings
 from src.database import get_db
 from src.deps import OddsProviderDep, OptionalOddsProviderDep
@@ -33,6 +33,7 @@ from src.models.league import (
 )
 from src.models.league_join_request import JoinRequestStatus, LeagueJoinRequest
 from src.models.league_membership import LeagueMemberRole, LeagueMembership
+from src.models.ledger import LedgerEntry
 from src.models.notification import ActionType, ActorType, AuditLog
 from src.models.pick import Pick, PickStatus
 from src.models.profile import Profile, UserRole
@@ -266,7 +267,12 @@ async def require_league_admin(
     player: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> tuple[Profile, League]:
-    """Dependency: resolves league and verifies caller is league admin or site superadmin."""
+    """Dependency: resolves league and verifies caller is league admin or site superadmin.
+
+    A site admin whose PIN is still short is refused first, in every league, including one
+    where they hold a league-admin membership of their own (Batch 303).
+    """
+    refuse_short_site_admin_pin(player)
     league = await _resolve_league(slug, db)
     if _is_superadmin(player):
         return player, league
@@ -1016,16 +1022,12 @@ async def create_league(
 
     log.info("league created", league_id=str(league.id), slug=slug, player_id=str(player.id))
 
-    try:
-        await _populate_rounds(request, db, provider, league)
-    except Exception:
-        # The league exists and the response is owed. Discovery will populate it at 06:00,
-        # which is precisely the behaviour every league had before this ran at all.
-        await db.rollback()
-        log.exception("new league round population failed", league_id=str(league.id))
-
-    return LeagueResponse(
-        id=str(league.id),
+    # Batch 302 (CR285-01): the answer is built before round population, not after. Its
+    # failure rolls back, and a rollback expires every object in the session, so reading
+    # the committed league afterwards raised and turned a created league into a 500.
+    league_id = str(league.id)
+    response = LeagueResponse(
+        id=league_id,
         slug=league.slug,
         name=league.name,
         description=league.description,
@@ -1040,6 +1042,16 @@ async def create_league(
         created_at=league.created_at,
         join_code=league.join_code,
     )
+
+    try:
+        await _populate_rounds(request, db, provider, league)
+    except Exception:
+        # The league exists and the response is owed. Discovery will populate it at 06:00,
+        # which is precisely the behaviour every league had before this ran at all.
+        await db.rollback()
+        log.exception("new league round population failed", league_id=league_id)
+
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -1549,6 +1561,10 @@ class LeagueAuditEntry(BaseModel):
     target_table: str
     target_id: str | None
     changes: dict[str, Any] | None
+    #: Whose money an entry about money moved: "Alice", or "Alice" and then "Bob" for a
+    #: top-up moved from one to the other. Looked up as it is read, so a member who has since
+    #: deleted their account is not named. Empty for every other kind of entry. Batch 301.
+    member_names: list[str] = Field(default_factory=list)
     timestamp: UtcDatetime
 
 
@@ -1561,6 +1577,25 @@ class LeagueAuditLogResponse(BaseModel):
 
 AUDIT_PAGE_SIZE = 25
 MAX_AUDIT_PAGE_SIZE = 100
+
+
+#: The entries that are about a member's money, written by ``routers/payments.py``.
+MONEY_ACTIONS = frozenset(
+    {
+        ActionType.cash_payment_recorded,
+        ActionType.cash_paid_out,
+        ActionType.balance_adjusted,
+        ActionType.payment_matched,
+    }
+)
+
+
+def _money_members(row: AuditLog) -> list[uuid.UUID]:
+    """Who a money entry is about: whoever it was taken from, if anybody, then whose it is."""
+    if row.action_type not in MONEY_ACTIONS or not row.changes:
+        return []
+    ids = (row.changes.get("from_player_id"), row.changes.get("player_id"))
+    return [uuid.UUID(member) for member in ids if member]
 
 
 def _league_audit_scope(league: League) -> Any:
@@ -1633,6 +1668,13 @@ async def league_audit_log(
         )
     ).all()
 
+    names: dict[uuid.UUID, str] = {}
+    if members := {member for row, _ in rows for member in _money_members(row)}:
+        found = await db.execute(
+            select(Profile.id, Profile.display_name).where(Profile.id.in_(members))
+        )
+        names = {member: public_name(name) for member, name in found.all()}
+
     return LeagueAuditLogResponse(
         entries=[
             LeagueAuditEntry(
@@ -1642,6 +1684,7 @@ async def league_audit_log(
                 target_table=row.target_table,
                 target_id=str(row.target_id) if row.target_id else None,
                 changes=row.changes,
+                member_names=[names[m] for m in _money_members(row) if m in names],
                 timestamp=row.timestamp,
             )
             for row, actor_name in rows
@@ -1829,6 +1872,22 @@ async def refresh_rounds(
     season_weeks = await labels_for_gameweeks(db, populated.gameweeks)
     created = set(populated.created_dates)
 
+    # The rounds are already committed, by :func:`_populate_rounds`; this records who asked.
+    db.add(
+        _audit(
+            player,
+            ActionType.fixtures_refreshed,
+            "gameweeks",
+            league.id,
+            {
+                "rounds": len(populated.gameweeks),
+                "created": len(created),
+                "fetched_dates": [day.isoformat() for day in populated.fetched_dates],
+            },
+        )
+    )
+    await db.commit()
+
     log.info(
         "league rounds refreshed",
         league_id=str(league.id),
@@ -1859,6 +1918,26 @@ async def refresh_rounds(
 # ---------------------------------------------------------------------------
 
 
+#: Batch 301 (SP286-08). The owner's words, 29 Dec 2026, and nobody can override it.
+LEAGUE_HOLDS_MONEY = "This league has a weekly fee or payments on record, so it can't be deleted."
+
+
+async def _refuse_if_it_holds_money(db: AsyncSession, league: League) -> None:
+    """Refuse to delete a league with a fee set or any ledger entry, whoever asks.
+
+    The row lock settles the race with a payment arriving at the same moment. Writing a
+    ledger entry share-locks the league it names, so either that entry is already committed
+    and seen here, or it waits for this delete to finish.
+    """
+    fee = await db.scalar(
+        select(League.entry_fee_pence).where(League.id == league.id).with_for_update()
+    )
+    if fee is not None or await db.scalar(
+        select(LedgerEntry.id).where(LedgerEntry.league_id == league.id).limit(1)
+    ):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=LEAGUE_HOLDS_MONEY)
+
+
 class DeleteLeagueRequest(BaseModel):
     confirm_name: str = Field(description="Caller must type the league name to confirm deletion")
 
@@ -1879,6 +1958,7 @@ async def delete_league(
             detail="confirm_name does not match league name",
         )
     await lock_roster(db, league)
+    await _refuse_if_it_holds_money(db, league)
     await close_memberships(db, [league.id], _now())
     league.deleted_at = _now()
     league.updated_at = _now()

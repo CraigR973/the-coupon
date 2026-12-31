@@ -4,6 +4,8 @@ from collections.abc import Sequence
 
 import structlog
 
+from src.job_context import capture_error_class
+
 #: What a redacted secret renders as. Deliberately visible: a line that *had* a secret in
 #: it should look different from one that never did, so the redactor can be seen working.
 REDACTED = "<redacted>"
@@ -46,6 +48,8 @@ def _redacting_json_renderer(secrets: Sequence[str]) -> structlog.types.Processo
 def configure_logging(log_level: str = "INFO", secrets: Sequence[str] = ()) -> None:
     shared_processors: list[structlog.types.Processor] = [
         structlog.contextvars.merge_contextvars,
+        # Batch 296: a swallowed error's class reaches the scheduled job's run record.
+        capture_error_class,
         structlog.stdlib.add_logger_name,
         structlog.stdlib.add_log_level,
         structlog.processors.TimeStamper(fmt="iso"),

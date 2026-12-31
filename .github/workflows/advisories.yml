@@ -5,8 +5,12 @@ name: Advisories
 # as the push: advisories are published against pins that have not changed.
 #
 # Kept apart from ci.yml, which is a protected gate file. osv-scanner exits 1 on any
-# advisory at all, so it only writes the report here; scripts/osv-critical-gate.py decides,
-# with the time-limited exceptions in .github/osv-critical-exceptions.json.
+# advisory at all, so it only writes the report here; scripts/osv-critical-gate.py decides.
+#
+# No critical is excused today: Batch 297 bumped the two that Batch 292 excused, and deleted
+# the exceptions file rather than keep an empty one. To excuse one again, add
+# .github/osv-critical-exceptions.json (the shape is in the script's docstring) and pass it
+# below as `--exceptions .github/osv-critical-exceptions.json`, with a test for both.
 
 on:
   push:
@@ -61,5 +65,4 @@ jobs:
       - name: Fail on any critical advisory
         shell: bash
         run: |
-          python3 scripts/osv-critical-gate.py "$RUNNER_TEMP/osv.json" \
-            --exceptions .github/osv-critical-exceptions.json
+          python3 scripts/osv-critical-gate.py "$RUNNER_TEMP/osv.json"

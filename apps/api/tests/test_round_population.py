@@ -41,7 +41,7 @@ from httpx import ASGITransport, AsyncClient
 from limits import parse_many
 from sqlalchemy import select
 
-from src.auth import create_access_token, hash_pin
+from src.auth import create_access_token
 from src.config import settings
 from src.database import AsyncSessionLocal
 from src.deps import get_odds_provider, get_optional_odds_provider
@@ -55,6 +55,7 @@ from src.routers.leagues import PROVIDER_SLATE_FETCH_LIMIT
 from src.services.betfair import FakeBetfair
 from src.services.gameweek import fixtures_for, pooled_slate, uk_today, upcoming_slate_dates
 from src.services.odds_provider import UK_TZ, Slate, SlateWindow
+from tests.site_admin_pin import pin_hash_for
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set — Postgres-backed test"
@@ -128,7 +129,7 @@ async def _player(role: UserRole = UserRole.player) -> Profile:
     async with AsyncSessionLocal() as session:
         player = Profile(
             display_name=f"gaffer-{uuid.uuid4().hex[:8]}",
-            pin_hash=hash_pin("1234"),
+            pin_hash=pin_hash_for(role, "1234"),
             role=role,
         )
         session.add(player)

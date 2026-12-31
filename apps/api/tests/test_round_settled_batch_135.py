@@ -35,7 +35,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import scheduler
-from src.auth import create_access_token, hash_pin
+from src.auth import create_access_token
 from src.config import settings
 from src.database import AsyncSessionLocal
 from src.main import app
@@ -49,6 +49,7 @@ from src.models.profile import Profile, UserRole
 from src.services.admin_ops import settlement_from_score, voided_settlement
 from src.services.notification_triggers import round_name
 from src.services.odds_provider import EventSettlement
+from tests.site_admin_pin import pin_hash_for
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set — Postgres-backed test"
@@ -78,7 +79,7 @@ def _now() -> datetime:
 
 async def _profile(db: AsyncSession, name: str, *, role: UserRole = UserRole.player) -> Profile:
     person = Profile(
-        display_name=f"{name}-{uuid.uuid4().hex[:8]}", pin_hash=hash_pin("8351"), role=role
+        display_name=f"{name}-{uuid.uuid4().hex[:8]}", pin_hash=pin_hash_for(role), role=role
     )
     db.add(person)
     await db.flush()

@@ -85,7 +85,7 @@
    "who": "Alice"
   },
   {
-   "player_id": "39faae39-29a9-4c47-8905-109b2773f31b",
+   "player_id": "<member profile id>",
    "title": "The Coupon Test League",
    "body": "Gameweek 1b has settled. Your pick, Forfar Athletic (v Brechin City) @ 2.40, won 24 points.",
    "type": "round_settled",
@@ -123,7 +123,7 @@
    "who": "Alice"
   },
   {
-   "player_id": "39faae39-29a9-4c47-8905-109b2773f31b",
+   "player_id": "<member profile id>",
    "title": "Second League",
    "body": "Gameweek 1b has settled. You had no pick this round.",
    "type": "round_settled",

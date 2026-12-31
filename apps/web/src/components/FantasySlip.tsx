@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import { ArrowUpDown, ChevronUp, Plus, Ticket, X } from "lucide-react";
-import { useGameIntents } from "../hooks/useGameIntents";
+import { useGameEngine } from "../hooks/useGameIntents";
 import { fantasyResultLabel, fantasyRunner } from "../lib/fantasy";
 import { fantasyPoints, type SlotView } from "../lib/fantasySlip";
 import {
@@ -74,7 +74,7 @@ export function FantasySlotCard({
   /** Batch 294: the API applies the void rule, so the tile may state its deadline. */
   voidRule?: boolean;
 }) {
-  const { engine } = useGameIntents();
+  const engine = useGameEngine();
   const { slot, pick, intent, movedPrice, ready } = view;
   const name = reserve ? "reserve" : `slot ${slot}`;
   const tone =
@@ -341,7 +341,7 @@ export function SwapSheet({
                   </span>
                   <span className="block break-words font-sans text-sm text-text-primary">
                     {view.pick
-                      ? `${view.pick.runner_name} · ${view.pick.frozen_odds ?? ""}`
+                      ? `${view.pick.runner_name} · ${view.pick.frozen_odds ? formatOdds(Number(view.pick.frozen_odds), oddsFormat) : ""}`
                       : "Saving…"}
                   </span>
                   {fixture && (

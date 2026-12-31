@@ -7,7 +7,9 @@ running, so wall-clock and interval jobs do not fire reliably (see
 ``docs/runbooks/scheduled-jobs-cron.md``).
 
 Each job name maps to the same coroutine the in-process scheduler runs, so
-behaviour is identical. A job returns a success flag after logging its own
+behaviour is identical. Batch 296: a run of a scheduled job is recorded under the
+scheduler's own id (``RECORDED_AS``), so a run made here counts for the watch as one
+made by the scheduler would. A job returns a success flag after logging its own
 details; one-off runs exit non-zero when the selected job reports failure.
 
 Usage:
@@ -49,6 +51,7 @@ from src.scheduler import (
     run_sync_football_data,
     run_warm_odds_marker,
 )
+from src.services.job_records import recorded
 
 JOBS: dict[str, Callable[[], Awaitable[bool]]] = {
     "backup": run_scheduled_backup,
@@ -67,6 +70,23 @@ JOBS: dict[str, Callable[[], Awaitable[bool]]] = {
 }
 
 
+#: Each job here that the scheduler also runs, under the id it runs it by. ``backup`` (on
+#: demand only) and ``football-backfill`` (one-off) are not scheduled, so not recorded.
+RECORDED_AS: dict[str, str] = {
+    "offsite-backup": "offsite_backup",
+    "discover-fixtures": "discover_fixtures",
+    "discover-full-catalogue": "discover_full_catalogue",
+    "refresh-slate": "refresh_slate",
+    "warm-odds": "warm_odds_marker",
+    "remind": "pick_reminders",
+    "open": "open_gameweeks",
+    "lock": "lock_gameweeks",
+    "settle": "settle_gameweeks",
+    "sync-football": "sync_football_data",
+    "live-scores": "live_scores",
+}
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run a single scheduled job once and exit.")
     parser.add_argument("job", choices=sorted(JOBS), help="The scheduled job to run once")
@@ -74,7 +94,10 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 async def _run(job: str) -> bool:
-    return await JOBS[job]()
+    scheduled_as = RECORDED_AS.get(job)
+    if scheduled_as is None:
+        return await JOBS[job]()
+    return await recorded(scheduled_as, JOBS[job])()
 
 
 def main() -> None:

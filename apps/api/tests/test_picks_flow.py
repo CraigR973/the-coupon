@@ -78,6 +78,7 @@ from src.services.odds_provider import (
 )
 from src.services.team_matching import normalise_name
 from tests.season_dates import same_weekday_in_current_season
+from tests.site_admin_pin import pin_hash_for
 from tests.test_odds_cache import PAID_ONLY, _paid_only
 
 pytestmark = pytest.mark.skipif(
@@ -4177,7 +4178,7 @@ async def test_removal_and_a_site_admin_delete_release_open_claims_too(
         membership.role = LeagueMemberRole.admin
         site_admin = Profile(
             display_name=f"site-{uuid.uuid4().hex[:8]}",
-            pin_hash=hash_pin("1234"),
+            pin_hash=pin_hash_for(UserRole.admin),
             role=UserRole.admin,
         )
         session.add(site_admin)

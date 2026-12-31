@@ -4,6 +4,7 @@ from src.models.fixture import Fixture
 from src.models.gameweek import Gameweek, GameweekStatus
 from src.models.gameweek_completion import GameweekCompletion
 from src.models.invite import Invite
+from src.models.job_run import JobRun
 from src.models.league import League, LeaguePrivacy
 from src.models.league_join_request import JoinRequestStatus, LeagueJoinRequest
 from src.models.league_membership import LeagueMemberRole, LeagueMembership
@@ -37,6 +38,7 @@ __all__ = [
     "GameweekCompletion",
     "GameweekStatus",
     "Invite",
+    "JobRun",
     "JoinRequestStatus",
     "League",
     "LeagueJoinRequest",

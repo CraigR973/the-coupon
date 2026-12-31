@@ -3,13 +3,14 @@ import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, Download, Send, Check, Sun, Moon, Monitor, Info, Globe, KeyRound, Percent } from 'lucide-react';
+import { LongPinForm } from '../components/LongPinForm';
 import { PinInput } from '../components/PinInput';
 import { toast } from 'sonner';
 import { apiFetch } from '../lib/api';
 import { formatOdds } from '../lib/coupon';
 import type { OddsFormat } from '../lib/types';
 import { usePushSubscription } from '../hooks/usePushSubscription';
-import { useInstallPrompt } from '../hooks/useInstallPrompt';
+import { detectStandalone, useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useClientConfig } from '../hooks/useClientConfig';
 import { AvatarUpload } from '../components/AvatarUpload';
 import { YourDataSection } from '../components/YourDataSection';
@@ -18,6 +19,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/PageHeader';
+import { blockedNotificationsHint } from '../lib/notificationHint';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -118,13 +120,7 @@ function PushSection() {
 
   if (permission === 'denied') {
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-    const isIos = /iPhone|iPad|iPod/.test(ua);
-    const isChrome = /Chrome/.test(ua) && !/Edg|OPR/.test(ua);
-    const hint = isIos
-      ? 'Go to iOS Settings → Safari → Notifications and allow this site.'
-      : isChrome
-        ? 'Click the lock icon in the address bar, set Notifications to "Allow", then reload.'
-        : 'Open your browser settings and allow notifications for this site.';
+    const hint = blockedNotificationsHint(ua, detectStandalone());
     return (
       <div className="rounded-md bg-warning/[0.08] dark:bg-warning/15 border border-warning/30 px-4 py-3 space-y-1">
         <p className="text-sm font-sans font-medium text-text-primary">Notifications blocked</p>
@@ -383,7 +379,29 @@ function PreferencesSection() {
 
 // ── Change PIN section ────────────────────────────────────────────────────────
 
+/**
+ * The site admin's account has a longer PIN (Batch 303), once the API in service says so: an
+ * API from before that rule takes four digits from everyone, and gets the form it knows.
+ */
 function ChangePinSection() {
+  const { player } = useAuth();
+  const longPin = player?.role === 'admin' && player.mustChooseLongerPin !== undefined;
+  return longPin ? <ChangeLongPin /> : <ChangeFourDigitPin />;
+}
+
+function ChangeLongPin() {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 text-sm text-text-secondary font-sans">
+        <KeyRound size={14} className="shrink-0" aria-hidden />
+        <span>Enter your current PIN, then choose a new one with 6 to 12 digits.</span>
+      </div>
+      <LongPinForm onChanged={() => void toast.success('PIN changed successfully')} />
+    </div>
+  );
+}
+
+function ChangeFourDigitPin() {
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [saving, setSaving] = useState(false);

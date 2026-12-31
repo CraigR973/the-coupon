@@ -52,7 +52,7 @@ from src.models.monzo_connection import (
 )
 from src.models.notification import ActionType, ActorType, AuditLog
 from src.models.pick import Pick, PickStatus
-from src.models.profile import Profile
+from src.models.profile import Profile, UserRole
 from src.models.season_calendar import SeasonCalendar
 from src.models.two_game import FantasyPick, GroupPick
 from src.payments_service.settings import CONNECT_PATH, PRODUCTION_ORIGIN
@@ -176,6 +176,9 @@ async def put_season_anchor(
     db: Db,
 ) -> SeasonCalendarOut:
     """Set the anchor only while the season has no settled history."""
+    before = await db.scalar(
+        select(SeasonCalendar.week_one_anchor).where(SeasonCalendar.season == body.season)
+    )
     try:
         calendar = await move_anchor(db, body.season, body.week_one_anchor)
     except ValueError as exc:
@@ -186,6 +189,17 @@ async def put_season_anchor(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except PermissionError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    db.add(
+        _audit_calendar(
+            admin,
+            "anchor_set",
+            body.season,
+            {
+                "from": before.isoformat() if before else None,
+                "to": body.week_one_anchor.isoformat(),
+            },
+        )
+    )
     await db.commit()
     return _calendar_out(calendar)
 
@@ -212,6 +226,11 @@ async def post_extra_week(
         # would rewrite a round members have played. A 409 for the same reason
         # `SEASON_ANCHOR_LOCKED` is one: the request is well formed and the state refuses it.
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    db.add(
+        _audit_calendar(
+            admin, "extra_week_added", body.season, {"starts_on": body.starts_on.isoformat()}
+        )
+    )
     await db.commit()
     return _calendar_out(calendar)
 
@@ -231,6 +250,11 @@ async def delete_extra_week(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except PermissionError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    db.add(
+        _audit_calendar(
+            admin, "extra_week_withdrawn", body.season, {"starts_on": body.starts_on.isoformat()}
+        )
+    )
     await db.commit()
     return _calendar_out(calendar)
 
@@ -253,6 +277,19 @@ def _audit(
         target_table=target_table,
         target_id=target_id,
         changes=changes,
+    )
+
+
+def _audit_calendar(
+    actor: Profile, operation: str, season: int, changes: dict[str, object]
+) -> AuditLog:
+    """A change to the season's dates, which every league plays by. A season has no uuid."""
+    return _audit(
+        actor,
+        ActionType.season_calendar_changed,
+        "season_calendars",
+        None,
+        {"operation": operation, "season": season, **changes},
     )
 
 
@@ -337,6 +374,10 @@ async def list_players(request: Request, admin: AdminUser, db: Db) -> list[Admin
     ]
 
 
+#: Batch 321. Said to a site admin who tries to reset a site admin, themselves included.
+SITE_ADMIN_PIN_NOT_RESET_HERE = "A site admin's PIN can't be reset here."
+
+
 @router.post("/players/{player_id}/reset-pin", response_model=ResetPinResult)
 @limiter.limit("20/hour", key_func=per_user_key)
 async def reset_player_pin(
@@ -357,10 +398,17 @@ async def reset_player_pin(
     The member is pushed once it has committed (Batch 179). Until then a reset reached them
     as a PIN that had stopped working, and the window it opens is claimable by whoever
     names the account first — so the push asks them to choose their new PIN now.
+
+    A site admin's account is refused (Batch 321): a PIN that is known is changed in
+    Settings, and one that is forgotten is set by ``docs/runbooks/site-admin-pin.md``.
     """
     player = await _load_player(db, player_id)
     if player.deleted_at is not None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found")
+    if player.role is UserRole.admin:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=SITE_ADMIN_PIN_NOT_RESET_HERE
+        )
 
     revoked = await clear_pin(db, player)
     db.add(pin_reset_audit(admin, player, STAGE_RESET))
@@ -385,15 +433,22 @@ async def unlock_player(request: Request, player_id: uuid.UUID, admin: AdminUser
     away. Batch 56 already stopped an expired lockout ratcheting; this is for the fifteen
     minutes before it expires.
 
-    No audit row. There is no ``ActionType`` for it and adding one is irreversible —
-    ``ALTER TYPE ... ADD VALUE`` cannot be undone and production has no restore point
-    (owner's 2026-07-30 deferral) — so this is logged rather than recorded, which is the
-    right trade for an action that takes nothing away and grants no access.
+    Recorded since Batch 301, with whether the account was locked at the time.
     """
     player = await _load_player(db, player_id)
+    was_locked = player.locked_until is not None and player.locked_until > _now()
     player.failed_login_count = 0
     player.locked_until = None
     player.updated_at = _now()
+    db.add(
+        _audit(
+            admin,
+            ActionType.account_unlocked,
+            "profiles",
+            player.id,
+            {"scope": "site", "was_locked": was_locked},
+        )
+    )
     await db.commit()
     log.info("account unlocked by admin", player_id=str(player_id), admin_id=str(admin.id))
 
@@ -1094,7 +1149,7 @@ async def list_jobs(request: Request, admin: AdminUser) -> SyncJobs:
 
 @router.post("/jobs/{key}/run", response_model=SyncRunResult)
 @limiter.limit("30/hour", key_func=per_user_key)
-async def run_job(request: Request, key: str, admin: AdminUser) -> SyncRunResult:
+async def run_job(request: Request, key: str, admin: AdminUser, db: Db) -> SyncRunResult:
     """Run one scheduled job now — the same coroutine the scheduler runs.
 
     Taken from :data:`~src.run_scheduled.JOBS`, so there is no second implementation to
@@ -1112,6 +1167,9 @@ async def run_job(request: Request, key: str, admin: AdminUser) -> SyncRunResult
     The job owns its own error handling and returns a success flag; a false answer is a
     job that ran and failed, not a request that broke, so it is a 200 carrying ``ok:
     false`` rather than a 500. The detail is in the logs the job itself wrote.
+
+    The press is recorded before the job starts, so one that dies with the container still
+    says who ran it; whether it worked is added when it ends (Batch 301).
     """
     job = job_by_key(key)
     if job is None:
@@ -1134,8 +1192,14 @@ async def run_job(request: Request, key: str, admin: AdminUser) -> SyncRunResult
             ),
         )
 
+    admin_id = admin.id
+    record = _audit(admin, ActionType.job_run_by_hand, "job_runs", None, {"job": key})
+    db.add(record)
+    await db.commit()
     ok = await job.run()
-    log.info("job run by admin", job=key, admin_id=str(admin.id), ok=ok)
+    record.changes = {"job": key, "ok": ok}
+    await db.commit()
+    log.info("job run by admin", job=key, admin_id=str(admin_id), ok=ok)
     return SyncRunResult(key=key, ok=ok)
 
 
@@ -2471,6 +2535,12 @@ async def mint_monzo_connect_link(request: Request, admin: AdminUser, db: Db) ->
     )
     if updated.scalar_one_or_none() is None:
         db.add(MonzoConnection(status=MonzoLinkStatus.not_connected, **pending))
+    # That it was started and by whom. The token is this admin's alone and is not recorded.
+    db.add(
+        _audit(
+            admin, ActionType.monzo_connect_started, "monzo_connections", None, {"scope": "site"}
+        )
+    )
     await db.commit()
     log.info("monzo connect link minted by site admin", admin_id=str(admin.id))
     return MonzoConnectLink(

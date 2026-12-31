@@ -36,7 +36,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-from src.auth import create_access_token, hash_pin, hash_token
+from src.auth import create_access_token, hash_token
 from src.database import AsyncSessionLocal
 from src.main import app
 from src.models.invite import Invite
@@ -56,6 +56,7 @@ from src.services.credentials import (
     PIN_SET_PUSH_TITLE,
     STAGE_RESET,
 )
+from tests.site_admin_pin import pin_hash_for
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("DATABASE_URL"), reason="DATABASE_URL not set — Postgres-backed test"
@@ -81,7 +82,7 @@ async def _profile(role: UserRole = UserRole.player, pin: str = "8351") -> Profi
     async with AsyncSessionLocal() as session:
         profile = Profile(
             display_name=f"{role.value}-{uuid.uuid4().hex[:8]}",
-            pin_hash=hash_pin(pin),
+            pin_hash=pin_hash_for(role, pin),
             role=role,
         )
         session.add(profile)
@@ -242,6 +243,42 @@ async def test_the_reset_request_push_points_at_a_screen_that_exists(
 # ── The rule the batch makes load-bearing ──────────────────────────────────────
 
 
+@pytest.mark.parametrize("own_row", [True, False], ids=["their-own", "another-site-admin"])
+async def test_a_site_admins_pin_is_not_reset_from_the_console(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, own_row: bool
+) -> None:
+    """Batch 321. Refused with nothing changed: the PIN, the sessions, the record, the push."""
+    sent = _capture_pushes(monkeypatch)
+    admin = await _profile(UserRole.admin)
+    target = admin if own_row else await _profile(UserRole.admin)
+    session_kept = await _live_session(target.id)
+
+    refused = await client.post(
+        f"/api/v1/admin/players/{target.id}/reset-pin", headers=_auth(admin)
+    )
+
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"] == "A site admin's PIN can't be reset here."
+    assert (await _reload(target.id)).pin_hash == target.pin_hash
+    async with AsyncSessionLocal() as session:
+        token = await session.get(RefreshToken, session_kept.id)
+        assert token is not None and token.revoked_at is None
+        recorded = await session.scalar(
+            select(AuditLog.id).where(
+                AuditLog.action_type == ActionType.player_pin_reset,
+                AuditLog.target_id == target.id,
+            )
+        )
+    assert recorded is None
+    assert sent == []
+    # So the account cannot be claimed by naming it.
+    claimed = await client.post(
+        "/api/v1/auth/pin/set", json={"display_name": target.display_name, "pin": "50917264"}
+    )
+    assert claimed.status_code == 409, claimed.text
+    assert (await _reload(target.id)).pin_hash == target.pin_hash
+
+
 async def test_an_admin_reset_revokes_every_session_the_old_pin_opened(
     client: AsyncClient,
 ) -> None:
@@ -318,15 +355,15 @@ async def test_a_league_admin_cannot_open_a_site_admins_pin_claim_window(
     assert (await _reload(target.id)).pin_hash is not None
     assert await _live_session_count(target.id) == 1
 
-    # The same target remains resettable through the site console, which owns privileged
-    # account recovery and is deliberately unchanged — and is now where every reset happens.
+    # Nor through the site console, where every member's reset happens: since Batch 321 it
+    # refuses a site admin's account, and the runbook is the way back.
     reset = await client.post(
         f"/api/v1/admin/players/{target.id}/reset-pin",
         headers=_auth(site_operator),
     )
-    assert reset.status_code == 200, reset.text
-    assert (await _reload(target.id)).pin_hash is None
-    assert await _live_session_count(target.id) == 0
+    assert reset.status_code == 409, reset.text
+    assert (await _reload(target.id)).pin_hash is not None
+    assert await _live_session_count(target.id) == 1
 
 
 async def test_a_league_admin_cannot_reset_an_admin_of_another_league(

@@ -100,6 +100,32 @@ describe("the week bar", () => {
     expect(within(next).getByTestId("next-week-dot")).toBeTruthy();
   });
 
+  it("says when a Group game opens, not that a pick is needed, before it is open (Batch 299)", () => {
+    nav.leagues = [
+      league([
+        card("fantasy", "2099-01-03", "entry", { progress: { slots_filled: 0 } }),
+        card("group", "2099-01-03", "entry", { entry_state: "not_open" }),
+      ]),
+    ];
+    renderHeader("2099-01-03");
+    const games = screen.getByRole("navigation", { name: "Game switch" });
+    const group = within(games).getByRole("link", { name: /Group/ });
+    expect(group).toHaveTextContent("Opens Sat 03:00");
+    expect(group).not.toHaveTextContent("Pick needed");
+  });
+
+  it("still asks for the Group pick once that game is open (Batch 299)", () => {
+    nav.leagues = [
+      league([
+        card("fantasy", "2099-01-03", "entry", { progress: { slots_filled: 0 } }),
+        card("group", "2099-01-03", "entry", { opens_at: "2026-01-01T03:00:00Z" }),
+      ]),
+    ];
+    renderHeader("2099-01-03");
+    const games = screen.getByRole("navigation", { name: "Game switch" });
+    expect(within(games).getByRole("link", { name: /Group/ })).toHaveTextContent("Pick needed");
+  });
+
   it("keeps Home and the archive at either end of the bar", () => {
     const bar = renderHeader("2026-11-28");
     expect(within(bar).getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
@@ -160,5 +186,116 @@ describe("the rules line", () => {
     expect(screen.getByRole("dialog", { name: "How it works" })).toHaveTextContent(
       "Partial entries count.",
     );
+  });
+});
+
+/**
+ * Batch 314 (owner, 28 Dec 2026): next week's Group is not listed until Monday, so a week
+ * that is not past must not show an earlier week's game in its place.
+ */
+describe("a week that does not list one of its games yet", () => {
+  beforeEach(() => {
+    // Saturday 12:05: Fantasy has locked, this week's Group is still open until 14:30.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-28T12:05:00Z"));
+    return () => {
+      vi.useRealTimers();
+    };
+  });
+
+  const thisWeek = () => [
+    card("fantasy", "2026-11-28", "results"),
+    card("group", "2026-11-28", "entry"),
+  ];
+
+  /** Every link on screen that opens the given week's game. */
+  const linksTo = (path: string) =>
+    screen
+      .queryAllByRole("link")
+      .filter((link) => link.getAttribute("href") === `/leagues/league-a/weeks/${path}`);
+
+  /** A switch button that leads nowhere: its name and "Not open yet", and no link. */
+  function expectNotOpen(name: "Group" | "Fantasy") {
+    const games = screen.getByRole("navigation", { name: "Game switch" });
+    const button = within(games).getByText(name).parentElement!;
+    expect(button.tagName).toBe("SPAN");
+    expect(button.textContent).toBe(`${name}Not open yet`);
+    expect(within(games).queryByRole("link", { name: new RegExp(name) })).toBeNull();
+  }
+
+  it("says the Group is not open yet on next week's Fantasy screen", () => {
+    nav.leagues = [league([...thisWeek(), card("fantasy", "2026-12-05", "entry")])];
+    const bar = renderHeader("2026-12-05", "fantasy");
+    expectNotOpen("Group");
+    expect(linksTo("week-2026-11-28/group")).toHaveLength(0);
+    expect(within(bar).getByRole("link", { name: "Earlier week, Sat 28 Nov" })).toHaveAttribute(
+      "href",
+      "/leagues/league-a/weeks/week-2026-11-28/fantasy",
+    );
+  });
+
+  it("says the same on next week's Group screen, leaving only the arrow back", () => {
+    nav.leagues = [league([...thisWeek(), card("fantasy", "2026-12-05", "entry")])];
+    const bar = renderHeader("2026-12-05", "group");
+    expectNotOpen("Group");
+    const back = within(bar).getByRole("link", { name: "Earlier week, Sat 28 Nov" });
+    expect(linksTo("week-2026-11-28/group")).toEqual([back]);
+  });
+
+  it("does the same for a Fantasy not listed yet", () => {
+    nav.leagues = [league([...thisWeek(), card("group", "2026-12-05", "upcoming")])];
+    const bar = renderHeader("2026-12-05", "group");
+    expectNotOpen("Fantasy");
+    expect(linksTo("week-2026-11-28/fantasy")).toHaveLength(0);
+    expect(within(bar).getByRole("link", { name: "Earlier week, Sat 28 Nov" })).toHaveAttribute(
+      "href",
+      "/leagues/league-a/weeks/week-2026-11-28/group",
+    );
+  });
+
+  it("still moves on to the later Group from a past week that does not list one", () => {
+    nav.leagues = [
+      league([
+        card("fantasy", "2026-11-21", "results", { result: { final: true } }),
+        ...thisWeek(),
+      ]),
+    ];
+    renderHeader("2026-11-21", "fantasy");
+    const games = screen.getByRole("navigation", { name: "Game switch" });
+    expect(within(games).getByRole("link", { name: /Group/ })).toHaveAttribute(
+      "href",
+      "/leagues/league-a/weeks/week-2026-11-28/group",
+    );
+  });
+
+  it("leaves a past week alone when the only Group listed is an earlier one", () => {
+    nav.leagues = [
+      league([
+        card("group", "2026-11-14", "results", { result: { final: true } }),
+        card("fantasy", "2026-11-21", "results", { result: { final: true } }),
+        card("fantasy", "2026-11-28", "results"),
+      ]),
+    ];
+    renderHeader("2026-11-21", "fantasy");
+    const games = screen.getByRole("navigation", { name: "Game switch" });
+    expect(within(games).getByRole("link", { name: /Group/ })).toHaveAttribute(
+      "href",
+      "/leagues/league-a/weeks/week-2026-11-14/group",
+    );
+  });
+
+  it("leaves a week that lists both games as it was", () => {
+    nav.leagues = [
+      league([
+        ...thisWeek(),
+        card("fantasy", "2026-12-05", "entry"),
+        card("group", "2026-12-05", "upcoming"),
+      ]),
+    ];
+    renderHeader("2026-12-05", "fantasy");
+    const games = screen.getByRole("navigation", { name: "Game switch" });
+    const group = within(games).getByRole("link", { name: /Group/ });
+    expect(group).toHaveAttribute("href", "/leagues/league-a/weeks/week-2026-12-05/group");
+    expect(group).toHaveTextContent("Opens Sat 03:00");
   });
 });

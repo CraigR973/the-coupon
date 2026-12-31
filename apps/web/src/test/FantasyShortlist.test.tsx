@@ -146,10 +146,10 @@ describe("the Fantasy shortlist on the phone (Batch 267)", () => {
     );
     expect(within(chooser).getByText("Scottish Premiership")).toBeTruthy();
     expect(
-      within(chooser).queryByRole("button", { name: "Choose Home 1 to win at 2.1500" }),
+      within(chooser).queryByRole("button", { name: "Choose Home 1 to win at 2.15" }),
     ).toBeNull();
     fireEvent.click(
-      within(chooser).getByRole("button", { name: "Choose Home 2 to win at 2.1500" }),
+      within(chooser).getByRole("button", { name: "Choose Home 2 to win at 2.15" }),
     );
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     expect(write.mock.calls[0]).toContainEqual(
@@ -159,7 +159,7 @@ describe("the Fantasy shortlist on the phone (Batch 267)", () => {
     fireEvent.click(within(chooser).getByRole("button", { name: "Clear shortlist" }));
     expect(screen.queryByTestId("shortlist-switch")).toBeNull();
     expect(
-      within(chooser).getByRole("button", { name: "Choose Home 1 to win at 2.1500" }),
+      within(chooser).getByRole("button", { name: "Choose Home 1 to win at 2.15" }),
     ).toBeTruthy();
     expect(localStorage.getItem(KEY)).toBeNull();
     done();

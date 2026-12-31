@@ -408,6 +408,17 @@ export interface QueuedPayment {
   occurred_at: string;
 }
 
+/** Batch 307: a payment booked to a site admin, which may have been a member's money. */
+export interface TopUp {
+  id: string;
+  player_id: string;
+  display_name: string;
+  amount_pence: number;
+  payer_name: string | null;
+  occurred_at: string;
+  moved: boolean;
+}
+
 /**
  * How the payments service's Monzo connection is doing (Batch 208's API, Batch 210's
  * screen). `last_error` is a short code, and is news only when `last_error_at` is later
@@ -447,6 +458,12 @@ export interface PaymentsOverview {
    * from an older API, whose payments service still starts a connect from its own page.
    */
   monzo_connect_link?: boolean;
+  /**
+   * Batch 307. The newest payments booked to a site admin, so one can be moved to the member
+   * whose money it was. Absent from an older API, which cannot move a payment, so the screen
+   * offers nothing.
+   */
+  top_ups?: TopUp[];
 }
 
 // ── Pick — POST /leagues/{slug}/picks · GET .../gameweeks/{id}/pick ─────────
@@ -1080,6 +1097,8 @@ export interface LeagueAuditEntry {
   target_id: string | null;
   /** The writer's payload — who was removed, what a setting became. May be absent. */
   changes: Record<string, unknown> | null;
+  /** Whose money a money entry is about: one name, or two for a top-up moved (Batch 301). */
+  member_names?: string[];
   timestamp: string;
 }
 
@@ -1291,6 +1310,23 @@ export interface AdminSettledFixture {
   leagues: string[];
 }
 
+/** A Group pick a correction moved: no price, so no points. */
+export interface AdminCorrectedGroupPick {
+  pick_id: string;
+  league_slug: string;
+  week_id: string;
+  game_id: string;
+  status_before: string;
+  status: string;
+}
+
+/** A Fantasy pick a correction moved, a reserve it brought in or sent back out included. */
+export interface AdminCorrectedFantasyPick extends AdminCorrectedGroupPick {
+  points_before: number | null;
+  points: number | null;
+  slot: number;
+}
+
 /** What a per-fixture correction changed (Batch 187). */
 export interface AdminFixtureCorrection {
   fixture_id: string;
@@ -1305,6 +1341,10 @@ export interface AdminFixtureCorrection {
   }[];
   leagues_audited: string[];
   members_told: number;
+  // The three below are sent only while the two-game format is on (Batch 315).
+  group_changed?: AdminCorrectedGroupPick[] | null;
+  fantasy_changed?: AdminCorrectedFantasyPick[] | null;
+  delivery_pending?: boolean | null;
 }
 
 export interface AdminCalendarWeek {

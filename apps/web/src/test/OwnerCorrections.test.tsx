@@ -37,14 +37,14 @@ beforeEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
 describe('owner corrections: mixed Home', () => {
   it('retains paid W0 frozen selection and fee independently beside unpaid open W1', () => {
     home();
-    const oldLink = screen.getByRole('link', { name: 'Legacy round · 14 Nov' });
+    const oldLink = screen.getByRole('link', { name: 'Round · 14 Nov' });
     const old = within(oldLink.closest('li')!);
     const nextLink = screen.getByRole('link', { name: 'Fantasy · 21 Nov' });
     const next = within(nextLink.closest('li')!);
     expect(oldLink).toHaveAttribute('href', legacy.destination);
     expect(nextLink).toHaveAttribute('href', future.destination);
     expect(old.getByText(/Your pick: Legacy Away.*Frozen odds 4.00/)).toBeVisible();
-    expect(old.getByText('£1.00 per legacy round · Paid through this round')).toBeVisible();
+    expect(old.getByText('£1.00 per round · Paid through this round')).toBeVisible();
     expect(old.getByText('Entry open')).toBeVisible();
     expect(old.getByText('Locks Sat 14 Nov 14:30 London.')).toBeVisible();
     expect(next.getByText('Entry open')).toBeVisible();
@@ -52,19 +52,19 @@ describe('owner corrections: mixed Home', () => {
   });
   it('labels a scheduled legacy round before its opening without claiming it is locked', () => {
     home({ ...legacy, status: 'scheduled', can_pick: false, picks_open_at: '2026-11-14T13:00:00Z' });
-    const old = within(screen.getByRole('link', { name: 'Legacy round · 14 Nov' }).closest('li')!);
+    const old = within(screen.getByRole('link', { name: 'Round · 14 Nov' }).closest('li')!);
     expect(old.getByText('Entry has not opened')).toBeVisible();
     expect(old.getByText('Opens Sat 14 Nov 13:00 London.')).toBeVisible();
     expect(old.queryByText('Locked results')).toBeNull();
   });
   it('keeps unpaid legacy arrears separate from the future weekly fee', () => {
     home({ ...legacy, fee: { ...legacy.fee!, owed_pence: 250 } });
-    expect(screen.getByText('£1.00 per legacy round · £2.50 owed through this round')).toBeVisible();
+    expect(screen.getByText('£1.00 per round · £2.50 owed through this round')).toBeVisible();
     expect(screen.getByText('£1.00 owed through this week')).toBeVisible();
   });
   it('preserves a fee-free locked legacy round without inventing a payment', () => {
     home({ ...legacy, status: 'locked', can_pick: false, fee: null });
-    expect(screen.getByText('No legacy entry fee required.')).toBeVisible();
+    expect(screen.getByText('No entry fee for this round.')).toBeVisible();
     expect(screen.getByText('Locked results')).toBeVisible();
   });
 });
@@ -109,7 +109,7 @@ describe('owner corrections: profile history', () => {
     const history = await screen.findByTestId('profile-history');
     expect(within(history).getAllByRole('listitem')).toHaveLength(2);
     expect(within(history).getByTestId('history-fx0')).toHaveTextContent('4.00');
-    expect(within(history).getByRole('link', { name: 'Legacy round · 14 Nov 2026' })).toHaveAttribute('href', legacy.destination);
+    expect(within(history).getByRole('link', { name: 'Round · 14 Nov 2026' })).toHaveAttribute('href', legacy.destination);
     expect(within(history).getByRole('link', { name: 'Fantasy slot 1 · 21 Nov 2026' })).toHaveAttribute('href', future.destination);
   });
 });

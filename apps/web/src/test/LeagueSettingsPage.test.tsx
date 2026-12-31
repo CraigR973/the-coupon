@@ -831,3 +831,43 @@ describe('LeagueSettingsPage — the Monzo link id (Batch 210)', () => {
     );
   });
 });
+
+describe('LeagueSettingsPage — deleting the league (Batch 301)', () => {
+  const HOLDS_MONEY =
+    "This league has a weekly fee or payments on record, so it can't be deleted.";
+
+  /** What the API answers a delete with, and the body it was sent. */
+  function stubDelete(status: number, body: unknown): { sent: string[] } {
+    stubApi();
+    const rest = globalThis.fetch;
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) => {
+      if (init.method !== 'DELETE') return rest(url, init);
+      sent.push(String(init.body));
+      return json(body, status);
+    });
+    return { sent };
+  }
+
+  async function typeTheNameAndDelete() {
+    renderPage();
+    fireEvent.change(await screen.findByPlaceholderText('Type league name to confirm'), {
+      target: { value: 'The Coupon' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete league' }));
+  }
+
+  it('sends the typed name, which the API checks as well', async () => {
+    const api = stubDelete(204, null);
+    await typeTheNameAndDelete();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('League deleted'));
+    expect(api.sent.map((body) => JSON.parse(body))).toEqual([{ confirm_name: 'The Coupon' }]);
+  });
+
+  it('says why a league that holds money stays', async () => {
+    stubDelete(409, { detail: HOLDS_MONEY });
+    await typeTheNameAndDelete();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(HOLDS_MONEY));
+    expect(screen.getByRole('button', { name: 'Delete league' })).toBeEnabled();
+  });
+});

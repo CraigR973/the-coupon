@@ -517,7 +517,7 @@ async def test_033_reserve_round_trips_on_a_populated_database(scratch: AsyncEng
     await migrate("032")
     shape_032 = schema_shape()
     before = await history(scratch)
-    await migrate()
+    await migrate("033")
     async with scratch.connect() as conn:
         assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "033"
         assert await conn.scalar(
@@ -527,7 +527,7 @@ async def test_033_reserve_round_trips_on_a_populated_database(scratch: AsyncEng
     await downgrade("032")
     assert schema_shape() == shape_032
     assert await history(scratch) == before
-    await migrate()
+    await migrate("033")
     async with scratch.begin() as conn:
         # A reserve receipt alone must stop the downgrade. Foreign keys are switched off
         # for this one scratch transaction only, so the row needs no game behind it.
@@ -547,3 +547,117 @@ async def test_033_reserve_round_trips_on_a_populated_database(scratch: AsyncEng
     assert schema_shape() == shape_033
     async with scratch.connect() as conn:
         assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "033"
+
+
+@pytest.mark.asyncio
+async def test_034_job_runs_round_trip_on_a_populated_database(scratch: AsyncEngine) -> None:
+    """Batch 296: 034 adds ``job_runs`` and lets a site-wide inbox copy name no league.
+
+    Up and down on a populated database leaves every league's history as it was, and the
+    downgrade restores 033's exact schema, removing only the rows 034's code can write.
+    """
+    await migrate("031")
+    await seed_031(scratch)
+    await migrate("033")
+    shape_033 = schema_shape()
+    before = await history(scratch)
+    await migrate("034")
+    async with scratch.begin() as conn:
+        assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "034"
+        assert await conn.scalar(
+            text("SELECT relforcerowsecurity FROM pg_class WHERE relname = 'job_runs'")
+        )
+        await conn.execute(
+            text("INSERT INTO job_runs (job, started_at_utc) VALUES ('warmup', now())")
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO member_notifications (id, user_id, league_id, kind, title, body, url) "
+                "SELECT gen_random_uuid(), id, NULL, 'job_overdue', 't', 'b', '/admin' "
+                "FROM profiles LIMIT 1"
+            )
+        )
+        with pytest.raises(DBAPIError):
+            async with conn.begin_nested():
+                await conn.execute(
+                    text(
+                        "INSERT INTO job_runs (job, started_at_utc, result) "
+                        "VALUES ('warmup', now(), 'ok')"
+                    )
+                )
+    await downgrade("033")
+    assert schema_shape() == shape_033
+    assert await history(scratch) == before
+
+
+@pytest.mark.asyncio
+async def test_035_action_types_round_trip_on_a_populated_database(scratch: AsyncEngine) -> None:
+    """Batch 301: 035 adds ten names to ``action_type`` and touches nothing else.
+
+    The downgrade puts the type back exactly, keeps every record, and writes the name it can
+    no longer hold inside the record.
+    """
+    new = {
+        "cash_payment_recorded",
+        "cash_paid_out",
+        "balance_adjusted",
+        "payment_matched",
+        "fixtures_refreshed",
+        "account_unlocked",
+        "avatar_removed",
+        "season_calendar_changed",
+        "job_run_by_hand",
+        "monzo_connect_started",
+    }
+    names = text("SELECT unnest(enum_range(NULL::action_type))::text")
+
+    await migrate("031")
+    await seed_031(scratch)
+    await migrate("034")
+    shape_034 = schema_shape()
+    before = await history(scratch)
+    async with scratch.begin() as conn:
+        names_034 = list(await conn.scalars(names))
+        await conn.execute(
+            text(
+                "INSERT INTO audit_log (id, actor_type, action_type, target_table, changes) "
+                "VALUES (gen_random_uuid(), 'admin', 'member_removed', 'profiles', NULL)"
+            )
+        )
+
+    await migrate("035")
+    async with scratch.begin() as conn:
+        names_035 = list(await conn.scalars(names))
+        assert names_035[: len(names_034)] == names_034
+        assert set(names_035[len(names_034) :]) == new
+        for name in sorted(new):
+            await conn.execute(
+                text(
+                    "INSERT INTO audit_log (id, actor_type, action_type, target_table, changes) "
+                    "VALUES (gen_random_uuid(), 'admin', CAST(:name AS action_type), 't', "
+                    "CASE WHEN :name = 'account_unlocked' THEN NULL "
+                    "ELSE '{\"kept\": 1}'::jsonb END)"
+                ),
+                {"name": name},
+            )
+
+    await downgrade("034")
+    # The type was rebuilt, so a connection that remembers the old one cannot be reused.
+    await scratch.dispose()
+    assert schema_shape() == shape_034
+    assert await history(scratch) == before
+    async with scratch.begin() as conn:
+        assert list(await conn.scalars(names)) == names_034
+        rows = (
+            await conn.execute(
+                text("SELECT action_type::text, target_table, changes FROM audit_log")
+            )
+        ).all()
+    assert ("member_removed", "profiles", None) in rows
+    moved = {row.changes["recorded_as"]: row for row in rows if row.target_table == "t"}
+    assert moved.keys() == new
+    assert {row.action_type for row in moved.values()} == {"league_updated"}
+    assert all(
+        row.changes.get("kept") == 1 for name, row in moved.items() if name != "account_unlocked"
+    )
+    await migrate("035")

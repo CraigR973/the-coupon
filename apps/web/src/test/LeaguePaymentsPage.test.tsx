@@ -168,6 +168,62 @@ describe('LeaguePaymentsPage — the admin queue', () => {
   });
 });
 
+describe('LeaguePaymentsPage — moving a top-up (Batch 307)', () => {
+  const TOP_UP = {
+    id: 't1',
+    player_id: 'p-org',
+    display_name: 'Organiser',
+    amount_pence: 100,
+    payer_name: 'ORGANISER',
+    occurred_at: '2026-11-21T09:30:00Z',
+    moved: false,
+  };
+
+  it('offers no move while the API is older than Batch 307', async () => {
+    renderPage();
+    await screen.findByTestId('queued-q1');
+    expect(screen.queryByText(/top-ups booked to an admin/i)).toBeNull();
+    expect(screen.queryByTestId('top-ups')).toBeNull();
+  });
+
+  it('moves a top-up to the chosen member', async () => {
+    stub({ ...OVERVIEW, top_ups: [TOP_UP] });
+    renderPage();
+    const row = await screen.findByTestId('top-up-t1');
+    const move = within(row).getByRole('button', { name: /^move$/i });
+    // Nothing is sent until somebody is chosen.
+    expect((move as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.change(within(row).getByLabelText(/whose money/i), { target: { value: 'p-ann' } });
+    await userEvent.click(move);
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].url).toMatch(/\/api\/v1\/leagues\/2-1-hibs\/payments\/t1\/move$/);
+    expect(sent[0].body).toEqual({ player_id: 'p-ann' });
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+  });
+
+  it('says plainly when the top-up was moved by somebody else first', async () => {
+    stub({ ...OVERVIEW, top_ups: [TOP_UP] }, { status: 409, detail: 'PAYMENT_ALREADY_MOVED' });
+    renderPage();
+    const row = await screen.findByTestId('top-up-t1');
+    fireEvent.change(within(row).getByLabelText(/whose money/i), { target: { value: 'p-bob' } });
+    await userEvent.click(within(row).getByRole('button', { name: /^move$/i }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    const options = vi.mocked(toast.error).mock.calls[0][1] as { description: string };
+    expect(options.description).toMatch(/already been moved/i);
+  });
+
+  it('shows a moved top-up as moved, with nothing to press', async () => {
+    stub({ ...OVERVIEW, top_ups: [{ ...TOP_UP, moved: true }] });
+    renderPage();
+    const row = await screen.findByTestId('top-up-t1');
+    expect(within(row).getByText('Moved')).toBeTruthy();
+    expect(within(row).queryByRole('button')).toBeNull();
+  });
+});
+
 describe('LeaguePaymentsPage — recording an entry', () => {
   async function fill(kind: string, member: string, amount: string, note = '') {
     renderPage();
