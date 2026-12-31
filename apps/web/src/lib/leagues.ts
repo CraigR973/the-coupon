@@ -218,3 +218,7 @@ export function addressedGamesDestination(pathname:string):string|undefined {
   return match?`/leagues/${match[1]}/games`:undefined;
 }
 export const isAddressedGamePath=(pathname:string)=>addressedGamesDestination(pathname)!==undefined;
+
+/** What members read until a new league's first week is set. The owner's words, 29 Dec 2026. */
+export const NOT_STARTED_TITLE = "This league hasn't started yet.";
+export const NOT_STARTED_DETAIL = 'Its first week shows here once the organiser sets it.';

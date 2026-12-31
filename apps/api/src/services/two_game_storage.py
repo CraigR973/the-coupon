@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -10,7 +11,7 @@ from sqlalchemy import and_, literal, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.gameweek import Gameweek, GameweekStatus
-from src.models.two_game import TwoGameRollout
+from src.models.two_game import NOT_STARTED, TwoGameRollout
 
 LONDON = ZoneInfo("Europe/London")
 
@@ -41,11 +42,28 @@ async def rollout_for(
     return row
 
 
+async def leagues_not_started(
+    db: AsyncSession, league_ids: Collection[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Which of these leagues are waiting for a site admin to set their first week (Batch 308)."""
+    return set(
+        await db.scalars(
+            select(TwoGameRollout.league_id).where(
+                TwoGameRollout.league_id.in_(league_ids),
+                TwoGameRollout.first_week == NOT_STARTED,
+            )
+        )
+    )
+
+
 async def legacy_date_blocked(db: AsyncSession, league_id: uuid.UUID, starts_on: date) -> bool:
     """Keep an accepted legacy parent, but never create a replacement beyond cutover.
 
     This fence remains even when the installation gate is subsequently off. Disabling
     entry cannot reinterpret an already assigned future format as a legacy week.
+
+    A league that has not started (Batch 308) is created with two games, so it never gets a
+    legacy week on any date.
     """
     existing_legacy = (
         select(Gameweek.id)
@@ -69,8 +87,13 @@ async def legacy_date_blocked(db: AsyncSession, league_id: uuid.UUID, starts_on:
         select(TwoGameRollout.league_id)
         .where(
             TwoGameRollout.league_id == league_id,
-            TwoGameRollout.enabled.is_(True),
-            TwoGameRollout.first_week <= starts_on + timedelta(days=5),
+            or_(
+                TwoGameRollout.first_week == NOT_STARTED,
+                and_(
+                    TwoGameRollout.enabled.is_(True),
+                    TwoGameRollout.first_week <= starts_on + timedelta(days=5),
+                ),
+            ),
         )
         .exists()
     )

@@ -33,7 +33,13 @@ import {
   showsCouponFigures,
   twoGameEntryFacts,
 } from '../lib/home';
-import { memberWeeksPath, predictionsPath, type MemberWeeksLeague } from '../lib/leagues';
+import {
+  NOT_STARTED_DETAIL,
+  NOT_STARTED_TITLE,
+  memberWeeksPath,
+  predictionsPath,
+  type MemberWeeksLeague,
+} from '../lib/leagues';
 import { formatCalendarDate, formatInstant, parseInstant } from '../lib/time';
 import { PickFormLine } from '../components/PickFormLine';
 import { EmptyState } from '../components/EmptyState';
@@ -670,7 +676,8 @@ function LeagueHomeCard({ entry }: { entry: PerLeagueSummary }) {
           className="mb-3 flex flex-wrap items-center justify-between gap-2"
           data-testid={`home-state-${entry.slug}`}
         >
-          <Badge variant={stateVariant}>{stateLabel}</Badge>
+          {/* Batch 308: "Between rounds" would promise a round this league has never had. */}
+          {!entry.not_started && <Badge variant={stateVariant}>{stateLabel}</Badge>}
           {clock && (
             <span className="flex items-center gap-1.5 font-sans text-xs tabular-nums text-text-secondary">
               {state === 'round_in_progress' ? (
@@ -683,7 +690,11 @@ function LeagueHomeCard({ entry }: { entry: PerLeagueSummary }) {
           )}
         </div>
 
-        {state === 'between_rounds' ? (
+        {entry.not_started ? (
+          <p className="font-sans text-sm leading-relaxed text-text-muted">
+            {NOT_STARTED_TITLE} {NOT_STARTED_DETAIL}
+          </p>
+        ) : state === 'between_rounds' ? (
           <p className="font-sans text-sm leading-relaxed text-text-muted">
             {notOpenYet
               ? 'Picks haven’t opened yet'

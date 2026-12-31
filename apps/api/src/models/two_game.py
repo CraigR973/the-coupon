@@ -27,6 +27,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from src.models.base import Base, UpdatedAtMixin, UUIDPrimaryKeyMixin
 
+#: The first week of a league that has not started (Batch 308): created with two games, and
+#: waiting for the site admin to set its first real week. A Saturday no league will reach, so
+#: every "has it started by this date" question already answers no. The column cannot be empty.
+NOT_STARTED = date(2199, 12, 28)
+
 
 class TwoGameRollout(Base):
     __tablename__ = "two_game_rollouts"
@@ -39,6 +44,17 @@ class TwoGameRollout(Base):
     effective_opening: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
     suspended: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+
+    @classmethod
+    def not_started(cls, league_id: uuid.UUID) -> TwoGameRollout:
+        """The row a new league is created with: two games, switched off. Batch 308."""
+        return cls(
+            league_id=league_id,
+            first_week=NOT_STARTED,
+            effective_opening=datetime(NOT_STARTED.year, NOT_STARTED.month, NOT_STARTED.day),
+            enabled=False,
+            suspended=False,
+        )
 
 
 class TwoGame(Base, UUIDPrimaryKeyMixin, UpdatedAtMixin):

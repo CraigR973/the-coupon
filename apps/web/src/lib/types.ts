@@ -848,6 +848,8 @@ export interface CurrentRound {
 
 /** One league the caller belongs to, and their record in it. */
 export interface PerLeagueSummary {
+  /** Waiting for its first week to be set (Batch 308). Absent from an older API. */
+  not_started?: boolean;
   slug: string;
   name: string;
   member_count: number;
@@ -1026,6 +1028,8 @@ export interface RefreshRoundsResult {
 }
 
 export interface LeagueSummary {
+  /** Waiting for its first week to be set (Batch 308). `/mine` only. */
+  not_started?: boolean;
   /** Missing on older API/fixtures; never infer UUID gameplay from a slug. */
   id?: string;
   slug: string;

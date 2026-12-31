@@ -1,4 +1,8 @@
-"""Batch 47 — a league gets its rounds when it is created, not at 06:00 tomorrow.
+"""Batch 47 — a single-pick league gets its rounds on request, not at 06:00 tomorrow.
+
+Batch 308: this is the old game's behaviour, kept for the leagues that already play it. A
+new league starts with two games and holds no rounds (``test_new_league_start.py``), so
+these leagues are made as they were before and populated by "refresh rounds".
 
 Fixture discovery runs once a day, so a league created at any other hour had no round,
 no card and no coupon until the following morning, and the only remedy was a Railway
@@ -39,7 +43,7 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from limits import parse_many
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from src.auth import create_access_token
 from src.config import settings
@@ -51,6 +55,7 @@ from src.models.gameweek import Gameweek, GameweekFixture, GameweekStatus
 from src.models.league import League
 from src.models.league_membership import LeagueMemberRole, LeagueMembership
 from src.models.profile import Profile, UserRole
+from src.models.two_game import TwoGameRollout
 from src.routers.leagues import PROVIDER_SLATE_FETCH_LIMIT
 from src.services.betfair import FakeBetfair
 from src.services.gameweek import fixtures_for, pooled_slate, uk_today, upcoming_slate_dates
@@ -223,7 +228,7 @@ async def _seed_league(admin: Profile, window: SlateWindow) -> League:
 async def _create_league(
     client: AsyncClient, admin: Profile, window: SlateWindow, **extra: object
 ) -> str:
-    """Create a league over HTTP — the path that populates rounds — and return its slug."""
+    """Create a league over HTTP and return its slug."""
     body: dict[str, object] = {
         "name": f"Coupon {uuid.uuid4().hex[:8]}",
         "slate_start_weekday": window.start_weekday,
@@ -236,6 +241,24 @@ async def _create_league(
     response = await client.post("/api/v1/leagues", json=body, headers=_auth(admin))
     assert response.status_code == 201, response.text
     return str(response.json()["slug"])
+
+
+async def _create_single_pick_league(
+    client: AsyncClient, admin: Profile, window: SlateWindow, **extra: object
+) -> str:
+    """A league from before Batch 308, with the rounds a refresh gives it from the pool.
+
+    New leagues start with two games and hold no rounds, so the row that says so is taken
+    away and the rounds come from "refresh rounds", the one route that still builds them.
+    """
+    slug = await _create_league(client, admin, window, **extra)
+    async with AsyncSessionLocal() as session:
+        league = (await session.scalars(select(League).where(League.slug == slug))).one()
+        await session.execute(delete(TwoGameRollout).where(TwoGameRollout.league_id == league.id))
+        await session.commit()
+    refreshed = await client.post(f"/api/v1/leagues/{slug}/gameweeks/refresh", headers=_auth(admin))
+    assert refreshed.status_code == 200, refreshed.text
+    return slug
 
 
 async def _rounds(slug: str) -> list[Gameweek]:
@@ -298,7 +321,7 @@ def test_a_future_window_is_never_today_whatever_day_it_is() -> None:
         assert window.end_weekday != today
 
 
-# ── Creation populates from the pool, for nothing ───────────────────────────────
+# ── A refresh populates from the pool, for nothing ──────────────────────────────
 
 
 async def test_a_league_created_on_a_pooled_window_costs_no_provider_requests(
@@ -316,7 +339,7 @@ async def test_a_league_created_on_a_pooled_window_costs_no_provider_requests(
     window = _future_window(1, 19 * 60)
     pooled = await _pool_cadence(window, competition_id="test-div-a")
 
-    slug = await _create_league(client, admin, window)
+    slug = await _create_single_pick_league(client, admin, window)
 
     assert counter.slate_calls == [], "a pooled window must not reach the provider"
     rounds = await _rounds(slug)
@@ -339,7 +362,7 @@ async def test_a_pooled_round_is_claimable_the_moment_the_league_exists(
     window = _window(WEDNESDAY, 19 * 60 + 45)
     await _pool_cadence(window, competition_id="test-div-b")
 
-    slug = await _create_league(client, admin, window)
+    slug = await _create_single_pick_league(client, admin, window)
 
     first = (await _rounds(slug))[0]
     assert first.status == GameweekStatus.open
@@ -382,7 +405,7 @@ async def test_a_neighbours_one_off_date_produces_no_round_for_a_new_league(
         session.add(GameweekFixture(gameweek_id=gameweek.id, fixture_id=off_cadence.id))
         await session.commit()
 
-    slug = await _create_league(client, admin, window)
+    slug = await _create_single_pick_league(client, admin, window)
 
     assert [r.starts_on for r in await _rounds(slug)] == cadence
     assert counter.slate_calls == []
@@ -527,7 +550,9 @@ async def test_the_settings_edit_restamps_an_unlocked_round_and_the_refresh_leav
     after_window = _future_window(3, 18 * 60 + 15)
     old_card = await _pool_cadence(before_window, competition_id="test-div-e")
 
-    slug = await _create_league(client, admin, before_window, pick_open_offset_minutes=2880)
+    slug = await _create_single_pick_league(
+        client, admin, before_window, pick_open_offset_minutes=2880
+    )
     # Not `[0]`: on the league's own weekday that round may already have locked, and a
     # locked deadline is the one thing the edit must never move.
     cadence_index, before = _first_unlocked(await _rounds(slug))
@@ -582,7 +607,7 @@ async def test_the_settings_edit_leaves_a_locked_rounds_deadline_alone(
     window = _window(THURSDAY, 20 * 60 + 15)
     await _pool_cadence(window, competition_id="test-div-h")
 
-    slug = await _create_league(client, admin, window, pick_open_offset_minutes=2880)
+    slug = await _create_single_pick_league(client, admin, window, pick_open_offset_minutes=2880)
     existing = (await _rounds(slug))[0]
     async with AsyncSessionLocal() as session:
         stored = await session.get(Gameweek, existing.id)
@@ -616,7 +641,7 @@ async def test_refresh_rounds_leaves_a_locked_round_alone(
     window = _future_window(4, 19 * 60 + 15)
     await _pool_cadence(window, competition_id="test-div-f")
 
-    slug = await _create_league(client, admin, window)
+    slug = await _create_single_pick_league(client, admin, window)
     existing = (await _rounds(slug))[0]
     async with AsyncSessionLocal() as session:
         stored = await session.get(Gameweek, existing.id)

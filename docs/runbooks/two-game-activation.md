@@ -46,12 +46,19 @@ What the action checks, all in one transaction, refusing with a code and changin
 | `FORMAT_DISABLED` | `TWO_GAMES_ENABLED` is off in the process running the action |
 | `NOT_SITE_ADMIN` | the actor is not an active site admin |
 | `NOT_A_SATURDAY` | the first week is not a Saturday label |
-| `ALREADY_ACTIVATED` | the league already has a rollout row |
+| `ALREADY_ACTIVATED` | the league already has a rollout row with a first week set |
 | `TWO_GAME_STATE_PRESENT` | the league already holds a two-game week, game, due or break |
 | `TOO_LATE` | the first week's Saturday-noon fantasy lock has passed |
 | `LEGACY_WEEK_TOUCHED` | a legacy round from five days before the first week onwards has opened, or holds a pick, ledger entry, completion or notice |
 | `LEGACY_WEEK_PRESENT` | untouched legacy rounds are on the board and `retire_untouched_legacy` was not requested |
 | `OPENING_PASSED` | the first week's rule opening (previous Saturday noon) has passed and `open_at_activation` was not requested |
+
+**A league created since Batch 308** already has its row, switched off, with the first week
+`2199-12-28` standing for "not set yet": the column cannot be empty and no real week is that
+late. It holds no rounds and owes nothing, and its members read "This league hasn't started
+yet." Activation fills that row in, and `status` shows it as no rollout until then. Rolling the
+API back to before Batch 308 leaves such rows behind, and the older code refuses to activate
+those leagues with `ALREADY_ACTIVATED`; roll forward again rather than editing the rows.
 
 **Untouched legacy rounds.** Discovery writes each league's rounds two weeks ahead, so a
 near Saturday usually already holds a scheduled legacy round. With

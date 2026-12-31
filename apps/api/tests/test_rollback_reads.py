@@ -76,6 +76,7 @@ async def _fails_after_a_write(*args: object, **kwargs: object) -> None:
 async def test_a_league_whose_round_population_fails_after_writing_is_still_created(
     client, monkeypatch
 ) -> None:
+    """Since Batch 308 creation runs no follow-up at all; this fails if one comes back unsafe."""
     owner = await _player()
     monkeypatch.setattr("src.routers.leagues._populate_rounds", _fails_after_a_write)
     name = f"Coupon {uuid.uuid4().hex[:8]}"

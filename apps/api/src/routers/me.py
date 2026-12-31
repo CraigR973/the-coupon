@@ -47,6 +47,7 @@ from src.services.rename_notice import (
 )
 from src.services.scoring import LONGSHOT_ODDS, FormRound, resolve_season, standings_by_league
 from src.services.season_calendar import SeasonLabels
+from src.services.two_game_storage import leagues_not_started
 
 router = APIRouter(prefix="/api/v1/me", tags=["me"])
 
@@ -199,6 +200,8 @@ class PerLeagueSummary(BaseModel):
     #: `None` when no future round announces an opening — including the ordinary case of
     #: a league that announces none at all, whose next round is claimable on discovery.
     next_opens_at_utc: UtcDatetime | None = None
+    #: Created with two games and waiting for its first week to be set (Batch 308).
+    not_started: bool = False
 
 
 class CrossLeagueSummary(BaseModel):
@@ -310,6 +313,7 @@ async def cross_league_summary(
     rounds = await _latest_rounds(db, league_ids, user.id, labels)
     results = await _last_results(db, league_ids, user.id, labels)
     openings = await _next_openings(db, league_ids)
+    waiting = await leagues_not_started(db, league_ids)
 
     # Movement is the table as it stood *before* the round being reported, differenced
     # against the table now. Both come from `standings_by_league`, so the number attached
@@ -365,6 +369,7 @@ async def cross_league_summary(
                 current_round=rounds.get(row.id),
                 last_result=result,
                 next_opens_at_utc=openings.get(row.id),
+                not_started=row.id in waiting,
             )
         )
 

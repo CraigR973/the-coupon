@@ -394,6 +394,20 @@ describe('DashboardPage', () => {
     expect(card.textContent).toContain('No coupon published yet');
   });
 
+  it('says a league has not started, with no round or claim about one', async () => {
+    stubFetch({
+      ...SUMMARY,
+      per_league: [{ ...SUMMARY.per_league[0], current_round: null, not_started: true }],
+    });
+    renderPage();
+    const card = await screen.findByTestId('home-card-the-coupon');
+    expect(card.textContent).toContain(
+      "This league hasn't started yet. Its first week shows here once the organiser sets it.",
+    );
+    expect(card.textContent).not.toContain('No coupon published yet');
+    expect(card.textContent).not.toContain('Between rounds');
+  });
+
   it('gives a member with no leagues a button-weight route into discovery', async () => {
     stubFetch({
       total_points: 0,

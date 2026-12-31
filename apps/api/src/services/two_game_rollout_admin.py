@@ -61,6 +61,7 @@ from src.models.notification import (
 from src.models.pick import Pick
 from src.models.profile import Profile, UserRole
 from src.models.two_game import (
+    NOT_STARTED,
     ConfirmedBreak,
     MembershipInterval,
     TwoGame,
@@ -343,7 +344,9 @@ async def activate_rollout(
     if first_week.weekday() != 5:
         raise RolloutRefused(422, "NOT_A_SATURDAY", "The first week must be a Saturday label")
     league = await _league(db, league_id)
-    if await db.get(TwoGameRollout, league_id, with_for_update=True) is not None:
+    waiting = await db.get(TwoGameRollout, league_id, with_for_update=True)
+    # A league created since Batch 308 already has its row, switched off and waiting for this.
+    if waiting is not None and waiting.first_week != NOT_STARTED:
         raise RolloutRefused(
             409,
             "ALREADY_ACTIVATED",
@@ -404,15 +407,11 @@ async def activate_rollout(
             delete(GameweekFixture).where(GameweekFixture.gameweek_id == round_.gameweek_id)
         )
         await db.execute(delete(Gameweek).where(Gameweek.id == round_.gameweek_id))
-    db.add(
-        TwoGameRollout(
-            league_id=league_id,
-            first_week=first_week,
-            effective_opening=effective_opening,
-            enabled=True,
-            suspended=False,
-        )
-    )
+    rollout = waiting or TwoGameRollout.not_started(league_id)
+    rollout.first_week = first_week
+    rollout.effective_opening = effective_opening
+    rollout.enabled = True
+    db.add(rollout)
     activation = Activation(
         league_id=league_id,
         league_slug=league.slug,
@@ -532,6 +531,8 @@ async def reconciliation(db: AsyncSession, league_id: uuid.UUID, now: datetime) 
     """What :func:`resume_rollout` would do. Read-only."""
     league = await db.get(League, league_id)
     rollout = await db.get(TwoGameRollout, league_id)
+    if rollout is not None and rollout.first_week == NOT_STARTED:
+        rollout = None
     if league is None or league.deleted_at is not None or rollout is None or not rollout.enabled:
         raise RolloutRefused(409, "NOT_ACTIVATED", "This league has no active two-game rollout")
     games = await _games(db, league_id)
@@ -611,6 +612,8 @@ async def rollout_status(db: AsyncSession, league_id: uuid.UUID, now: datetime) 
     if league is None:
         raise RolloutRefused(404, "NOT_FOUND", "No such league")
     rollout = await db.get(TwoGameRollout, league_id)
+    if rollout is not None and rollout.first_week == NOT_STARTED:
+        rollout = None
     games = await _games(db, league_id)
     obligations = (
         await db.execute(

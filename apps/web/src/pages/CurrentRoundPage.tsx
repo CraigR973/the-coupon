@@ -30,6 +30,8 @@ import { fixtureContext, outcomeLabel, roundName, roundPhase } from '../lib/coup
 import {
   COUPON_SECTION_HASH,
   COUPON_SECTION_ID,
+  NOT_STARTED_DETAIL,
+  NOT_STARTED_TITLE,
   couponSectionPath,
   leagueSwitchPath,
   predictionsPath,
@@ -278,6 +280,8 @@ export function CurrentRoundPage() {
   // list. Everything below indexes into `legs`, and a response without one is a round
   // with no coupon rather than a page that throws.
   const coupon = Array.isArray(couponResponse?.legs) ? couponResponse : undefined;
+  // Batch 308: created with two games, and no first week set yet.
+  const notStarted = leagues.some((league) => league.slug === slug && league.not_started);
   const slateNotPublished = error instanceof ApiError && error.status === 404;
 
   // Anchored on the round the slate actually came back with, which on the default view
@@ -555,8 +559,12 @@ export function CurrentRoundPage() {
 
       {isError && slateNotPublished && (
         <EmptyState
-          title="No coupon this week yet"
-          description="This round's slate hasn't been published yet. Check back soon."
+          title={notStarted ? NOT_STARTED_TITLE : 'No coupon this week yet'}
+          description={
+            notStarted
+              ? NOT_STARTED_DETAIL
+              : "This round's slate hasn't been published yet. Check back soon."
+          }
         />
       )}
 

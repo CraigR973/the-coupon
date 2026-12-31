@@ -278,6 +278,34 @@ describe('CurrentRoundPage', () => {
     expect(createHash('sha256').update(container.innerHTML).digest('hex')).not.toBe(errorHash);
   });
 
+  it('tells members of a league that has not started when its first week will show', async () => {
+    vi.stubGlobal('fetch', (url: string) => {
+      const path = String(url);
+      if (path.includes('/leagues/mine')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve([{ ...MOCK_LEAGUE, not_started: true }]),
+        });
+      }
+      if (path.includes('/gameweeks')) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) });
+      }
+      return Promise.resolve({
+        ok: false,
+        status: 404,
+        json: () => Promise.resolve({ detail: 'No gameweek yet' }),
+      });
+    });
+    renderPage();
+
+    const heading = await screen.findByText("This league hasn't started yet.");
+    expect(heading.parentElement).toHaveTextContent(
+      'Its first week shows here once the organiser sets it.',
+    );
+    expect(screen.queryByText('No coupon this week yet')).not.toBeInTheDocument();
+  });
+
   it('uses a suffixed deployment week on the round and combined coupon surface', async () => {
     stubSlate({ number: 3, season_week: '5b' });
     renderPage();

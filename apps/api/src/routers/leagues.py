@@ -37,6 +37,7 @@ from src.models.ledger import LedgerEntry
 from src.models.notification import ActionType, ActorType, AuditLog
 from src.models.pick import Pick, PickStatus
 from src.models.profile import Profile, UserRole
+from src.models.two_game import TwoGameRollout
 from src.rate_limit import consume_shared_limit, limiter, per_user_key
 from src.schemas import UtcDatetime
 from src.services.dues import charge_open_rounds_on_join, season_pot
@@ -54,6 +55,7 @@ from src.services.notification_triggers import (
 )
 from src.services.odds_provider import UK_TZ, OddsProvider, OddsProviderError
 from src.services.season_calendar import labels_for_gameweeks
+from src.services.two_game_storage import leagues_not_started
 from src.services.weekly_fees import (
     close_memberships,
     financial_lock,
@@ -687,6 +689,8 @@ class LeagueSummaryResponse(BaseModel):
     max_members: int
     member_count: int
     my_role: str | None
+    #: Created with two games and waiting for its first week to be set (Batch 308).
+    not_started: bool = False
 
 
 class DiscoverLeagueResponse(BaseModel):
@@ -937,22 +941,14 @@ async def create_league(
     request: Request,
     body: CreateLeagueRequest,
     player: CurrentUser,
-    provider: OptionalOddsProviderDep,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> LeagueResponse:
-    """Create a league and give it the rounds its cadence already has fixtures for.
+    """Create a league that plays two games and has not started.
 
-    Until Batch 47 a league created at any hour but 06:00 had no round, no card and no
-    coupon until the next morning's discovery run, and no in-app way to change that. Now
-    creation populates the cadence straight from the shared fixture pool
-    (:func:`~src.services.gameweek.populate_cadence_rounds`), which for the default
-    Saturday every other league plays costs **zero** provider requests — the fixtures are
-    already there.
-
-    Populating runs after the league is committed and can never fail the creation. A
-    league whose window nothing has fetched yet, an odds provider that is down, an admin
-    out of provider budget: all of them leave a league with no rounds *yet*, which is
-    exactly where every league stood before this batch, and the 06:00 job fills it in.
+    It holds no rounds until a site admin sets its first week, which is when its games, its
+    weekly fees and its card begin. Since Batch 308 no league can start in the old
+    single-pick format, whose jobs no longer run (Batch 306): a round made here would never
+    lock or settle.
     """
     _check_claim_period(body.pick_open_offset_minutes, body.lock_offset_minutes)
     _check_dst_safe_window(
@@ -1006,6 +1002,8 @@ async def create_league(
         created_at=_now(),
     )
     db.add(membership)
+    # Batch 308. Every league plays two games, from the first week a site admin sets for it.
+    db.add(TwoGameRollout.not_started(league.id))
 
     db.add(
         _audit(
@@ -1022,12 +1020,8 @@ async def create_league(
 
     log.info("league created", league_id=str(league.id), slug=slug, player_id=str(player.id))
 
-    # Batch 302 (CR285-01): the answer is built before round population, not after. Its
-    # failure rolls back, and a rollback expires every object in the session, so reading
-    # the committed league afterwards raised and turned a created league into a 500.
-    league_id = str(league.id)
-    response = LeagueResponse(
-        id=league_id,
+    return LeagueResponse(
+        id=str(league.id),
         slug=league.slug,
         name=league.name,
         description=league.description,
@@ -1042,16 +1036,6 @@ async def create_league(
         created_at=league.created_at,
         join_code=league.join_code,
     )
-
-    try:
-        await _populate_rounds(request, db, provider, league)
-    except Exception:
-        # The league exists and the response is owed. Discovery will populate it at 06:00,
-        # which is precisely the behaviour every league had before this ran at all.
-        await db.rollback()
-        log.exception("new league round population failed", league_id=league_id)
-
-    return response
 
 
 # ---------------------------------------------------------------------------
@@ -1084,6 +1068,7 @@ async def list_my_leagues(
     )
     rows = list(result.all())
     # Re-query member counts separately to keep the join simple
+    waiting = await leagues_not_started(db, [row[0].id for row in rows])
     out: list[LeagueSummaryResponse] = []
     for row in rows:
         league: League = row[0]
@@ -1099,6 +1084,7 @@ async def list_my_leagues(
                 max_members=league.max_members,
                 member_count=count,
                 my_role=membership.role.value,
+                not_started=league.id in waiting,
             )
         )
     return out
