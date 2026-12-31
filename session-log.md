@@ -11965,3 +11965,78 @@ https://github.com/CraigR973/the-coupon/actions/runs/52867609127 PASS for `03164
 - Rollback, still at `034`: api `87d9abfd`, payments `1878eb49`, both `e5e7c64`.
 
 **Next:** the owner's list from Mon 18 Jan: 306, 308 and 309. Next free batch number: 323.
+
+## Batch 301 — A record of every money and admin action; no deleting a league that holds money
+**Commits:** `c784f6f` · verified: `scripts/ci-local.sh` PASS on the final tree (13 checks, 2,851 backend, 1,975
+frontend, 1 seeded journey, zero skips, tree `1ac3df4d`); two-game browser stories 38 of 38 · CI:
+https://github.com/CraigR973/the-coupon/actions/runs/52952897745 PASS for `3d6efb05a8b0a183c68161d591bf413d8b308706`
+
+### Key facts for future sessions
+- Every money and admin route writes its `audit_log` row in the same transaction as the change; a test walks the
+  routes and fails when a new one does not. A job run by hand writes its row before it starts.
+- Deleting a league is refused if it has a fee or any ledger entry, for the site admin too.
+- "Delete league" in Settings had never sent the typed name, so it was always refused. It works now.
+- A moved top-up shows as "Balance adjusted", with both members named.
+- **Close-out safety:** PASS — API+web; shipment scheduled by owner at 2026-12-31T10:23:27Z; pre-push
+  deployed-API drift in sync; /ship-prod owed immediately after push
+
+## Batch 306 — The old single-pick game is frozen
+**Commits:** `c700df4` · verified and CI as Batch 301, in one push
+
+### Key facts for future sessions
+- Its five jobs are no longer scheduled. Each still runs by hand, and its history still reads.
+- An old-format round no longer locks or settles by itself: `docs/runbooks/scheduler.md`.
+- At release one live league was still on the old format (made 30 Dec, one member, no picks). It is the owner's to
+  delete or move to two games.
+- **Close-out safety:** PASS — API+web; shipment scheduled by owner at 2026-12-31T10:23:27Z; pre-push
+  deployed-API drift in sync; /ship-prod owed immediately after push
+
+## Batch 308 — A new league starts with two games
+**Commits:** `7832805`, `b3c765f` · verified and CI as Batch 301, in one push
+
+### Key facts for future sessions
+- A league is made in the two-game format, switched off, until the site admin sets its first week
+  (`docs/runbooks/two-game-activation.md`). The old format is refused.
+- The seeded journey (`apps/web/e2e/coupon-flow.spec.ts`) pinned the old words in three lines; the owner approved them.
+- **Close-out safety:** PASS — API+web; shipment scheduled by owner at 2026-12-31T10:23:27Z; pre-push
+  deployed-API drift in sync; /ship-prod owed immediately after push
+
+## Batch 309 — FotMob and API-Football are gone
+**Commits:** `2edc242` · verified and CI as Batch 301, in one push
+
+### Key facts for future sessions
+- `FOOTBALL_DATA_PROVIDER` set to either name stops the API from starting, and the message says what to set.
+- The trouble tracker is `football_health` now. The live-score and pre-lock fixture-check code stays, with no source.
+- `FOOTBALL_API_KEY` is still set on Railway and in `.railway/railway.ts`; nothing reads it.
+- **Close-out safety:** PASS — API+web; shipment scheduled by owner at 2026-12-31T10:23:27Z; pre-push
+  deployed-API drift in sync; /ship-prod owed immediately after push
+
+## Batch 318 — The August sign-in name notice is gone
+**Commits:** `bca0171` · verified and CI as Batch 301, in one push
+
+### Key facts for future sessions
+- Its screen, two routes and fixed list went. Everyone it was for had been told.
+- **Close-out safety:** PASS — API+web; shipment scheduled by owner at 2026-12-31T10:23:27Z; pre-push
+  deployed-API drift in sync; /ship-prod owed immediately after push
+
+## Batch 211 — Access rules for the payments service's own database login
+**Commits:** `e158871`, `3d6efb0` · verified and CI as Batch 301, in one push
+
+### Key facts for future sessions
+- Migration `036` makes two roles that cannot sign in, `coupon_payments` and `coupon_readonly`. Nothing uses them until
+  the owner makes a login for each: `docs/runbooks/database-logins.md`.
+- A backup taken after `036` restores onto a new server only once both roles exist there (`backup-restore.md`).
+- Proved on a scratch server shaped like Supabase, not through Supabase's own pooler.
+- An owed weekly fee refuses any edit with its own code (23514), before row security answers (42501). A test that edits
+  "any" ledger row passes or fails by which row it meets first: name the row.
+- **Close-out safety:** PASS — API+web; shipment scheduled by owner at 2026-12-31T10:23:27Z; pre-push
+  deployed-API drift in sync; /ship-prod owed immediately after push
+
+### Release of the six (31 Dec)
+- One `/ship-prod` on `3d6efb0`, after its GitHub run was green: API by 11:24:48 UTC, payments by 11:26:08 UTC, with
+  migrations `035` and `036`. Drift in sync, RLS 43 of 43, 0 public grants, the
+  ledger, settled picks and final games identical before and after, no failed job. First Monzo read after it at 11:25:55 UTC.
+- No image rollback: `031642d` expects `034`.
+- A push of several batches is judged under the last one's number, so all their approved lines were recorded under 211.
+
+**Next:** the owner's database logins, about Tue 26 Jan. Then Batch 319. Next free batch number: 323.

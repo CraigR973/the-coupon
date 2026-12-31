@@ -7,9 +7,9 @@ environment and service ids are in `docs/agent-commands/ship-prod.md`; staging's
 
 **First, a rollback may be impossible.** The API migrates on boot, and an image cannot
 start against a database at a revision it does not carry. **Production is at migration
-`034` (28 Dec 2026), so there is no image rollback past it:** any image older than
-`a8ac340` expects `033` or earlier and will not boot. Recovery is a forward fix, per
-`docs/runbooks/migration-034-recovery.md`. The same holds after every later migration:
+`036` (31 Dec 2026), so there is no image rollback past it:** any image older than
+`3d6efb0` expects `034` or earlier and will not boot. Recovery is a forward fix, per
+`docs/runbooks/migration-035-recovery.md` and `docs/runbooks/migration-036-recovery.md`. The same holds after every later migration:
 follow that revision's `docs/runbooks/migration-NNN-recovery.md` and the batch's switch,
 if it has one. A database is never rolled backward without that plan and a fresh owner
 decision.

@@ -1350,7 +1350,7 @@ owner on launch day, 2026-10-17.
 
   Scope boundary: the two screens. **Web only.**
 
-- [ ] **Batch 211 — The payments service signs in to the database with the API's login**
+- [x] **Batch 211 — The payments service signs in to the database with the API's login** ✅ 2026-12-31
   — raised by Batch 208. Owner decision (2026-10-16): deferred until after ADR 0009's
   launch. `payments`' `DATABASE_URL` is the Railway reference `${{api.DATABASE_URL}}`, so a
   compromised payments process could reach every table the API can. Give it its own role
@@ -1388,6 +1388,9 @@ owner on launch day, 2026-10-17.
   - `apps/api/tests/test_slate_verification.py`
   - `apps/api/tests/test_two_game_payment_context.py`
   - `apps/web/e2e/coupon-flow.spec.ts`
+
+  Outcome (31 Dec): live as `3d6efb0`, with migration `036`. Both services still sign in as before: the owner makes the two
+  logins and changes the payments service's setting later, by `docs/runbooks/database-logins.md`.
 
 - [x] **Batch 212 — Members cannot see the prize fund's targets, or who has paid** ✅ 2026-10-17
   — raised on launch day (owner, 2026-10-17). Members see the season pot on the standings
@@ -3569,12 +3572,12 @@ midweek, never in a Saturday 10:00-19:00 window.
 - 300, 307 and 321: released together on Wed 30 Dec, `e5e7c64`; the owner brought them forward ("Release today",
   14:30:09 UTC).
 - 322: released on its own on Thu 31 Dec, `031642d`, on the owner's yes (00:06:31 UTC).
+- 301, 306, 308, 309, 318 and 211: released together on Thu 31 Dec, `3d6efb0`, with migrations 035 and 036; the owner
+  brought them forward ("release all six today", 10:23:27 UTC).
 - No `/ship-prod`: 298 and 299 (web-only).
 - 302, 304 and 305: released together on Mon 28 Dec, `3bbc4b2`.
   The owner brought them forward from after Sat 9 Jan ("yes lets do them", 27 Dec, 23:41:50 UTC).
 - From Mon 4 Jan, with no `/ship-prod`: 316, then 317.
-- Mon 18 to Thu 21 Jan: 306 with 308, then 309. 318 goes out with 306 or 309.
-- Tue 26 to Thu 28 Jan: 301 and 211.
 - The owner approved all of these on 29 Dec 2026 (10:37 UTC): "yes approve all".
 
 The repo is public, so committed text uses roles and counts only.
@@ -3861,7 +3864,7 @@ The repo is public, so committed text uses roles and counts only.
   the app is listed as "Coupon", and the switch is called "Allow Notifications". **They approved the line with
   "Coupon" on 29 Dec 2026 (16:00 UTC): Batch 320 closes this line.** Shipped by Batch 320 on 29 Dec (`c689c0b`).
 
-- [ ] **Decide: three places still say "legacy" to members** — found in 298; none is in its approved
+- [x] **Decide: three places still say "legacy" to members** — found in 298; none is in its approved
   wording. An old-format round's card, on Home and in the game archive, reads "£1.00 per legacy round ·
   Paid through this round" (or "… owed through this round"), or "No legacy entry fee required."; Home shows
   the card while an old-format round is unsettled, the archive's current games also while it is this
@@ -3874,7 +3877,7 @@ The repo is public, so committed text uses roles and counts only.
   which row 316 sends to 306's release as "This week was one round, not two games"; and, found in 316 and read
   in the code, the "Payment received" notification, which can say "Legacy round for {date}: …" while an old
   round is still open in a two-game league. The owner approved "Round for {date}: …" on 29 Dec, for 306's
-  release, with the one test line that pins the old words.
+  release, with the one test line that pins the old words. Both live with 306 on 31 Dec (`3d6efb0`).
 
 - [x] **Decide: the "Swap a pick" sheet shows a saved price to 4 dp** — found in 298, older than it, read
   in the code and not seen on a screen: with six picks in, each row of the sheet reads
@@ -3976,8 +3979,8 @@ The repo is public, so committed text uses roles and counts only.
   Outcome (30 Dec): live as `e5e7c64`, no migration. Whether Monzo ever marks a link payment as declined is
   not known; only the test double has shown it.
 
-- [ ] **Batch 301 — An audit row for every money and admin action; no deleting a league that
-  holds money** — specified from `02-security-privacy.md`: SP286-06 and SP286-08.
+- [x] **Batch 301 — An audit row for every money and admin action; no deleting a league that
+  holds money** ✅ 2026-12-31 — specified from `02-security-privacy.md`: SP286-06 and SP286-08.
 
   Work:
   - Every money and admin action writes an audit row.
@@ -3997,6 +4000,8 @@ The repo is public, so committed text uses roles and counts only.
   "Payment matched to a member" and "Fixtures refreshed".
 
   Owner decision, 31 Dec 2026, 10:23 UTC: release all six (301, 306, 308, 309, 318, 211) together today, instead of from 18 Jan.
+
+  Outcome (31 Dec): live as `3d6efb0`, with migration `035`.
 
 - [x] **Batch 302 — Errors that say "failed" after the work saved** ✅ 2026-12-28 — specified from
   `01-code-architecture.md`: CR285-01 (proved).
@@ -4139,7 +4144,7 @@ The repo is public, so committed text uses roles and counts only.
   June.**
   **The owner decided it on 29 Dec 2026 (10:37 UTC): yes. Batch 319 closes this line.**
 
-- [ ] **Batch 306 — Freeze the old single-pick game** — specified from
+- [x] **Batch 306 — Freeze the old single-pick game** ✅ 2026-12-31 — specified from
   `01-code-architecture.md` and `04-money-ledger.md`: CR285-05, MN288-05, and UX290-08's legacy
   panel.
 
@@ -4182,6 +4187,8 @@ The repo is public, so committed text uses roles and counts only.
   - `apps/api/tests/test_two_game_payment_context.py`
     - `assert "Legacy round for 14 Nov: paid." in context.standing`
 
+  Outcome (31 Dec): live as `3d6efb0`, with 308.
+
 - [x] **Batch 307 — Reassign an owner top-up in one step** ✅ 2026-12-30 — specified from
   `04-money-ledger.md`: MN288-04. Today, money the owner tops up for a member books as the
   owner's own, and it has needed three hand repairs so far.
@@ -4203,7 +4210,7 @@ The repo is public, so committed text uses roles and counts only.
   Outcome (30 Dec): live as `e5e7c64`, no migration. A moved payment that is later declined comes off
   the member who holds it now, once. The member gets no notice of a move, and the screen has no undo.
 
-- [ ] **Batch 308 — A new league starts with two games** — split from 306; the owner gave it a go on
+- [x] **Batch 308 — A new league starts with two games** ✅ 2026-12-31 — split from 306; the owner gave it a go on
   29 Dec 2026 (10:37 UTC).
 
   Work:
@@ -4226,7 +4233,9 @@ The repo is public, so committed text uses roles and counts only.
     - `await expect(newCard).toContainText('No coupon published yet');`
     - `await expect(newCard.getByText('Between rounds')).toBeVisible();`
 
-- [ ] **Batch 309 — Retire the two old football adapters** — split from 306; the owner approved the work on
+  Outcome (31 Dec): live as `3d6efb0`, with 306.
+
+- [x] **Batch 309 — Retire the two old football adapters** ✅ 2026-12-31 — split from 306; the owner approved the work on
   29 Dec 2026 (10:37 UTC), but not yet its removed test lines.
 
   Work:
@@ -4279,6 +4288,9 @@ The repo is public, so committed text uses roles and counts only.
     - `def test_the_late_slate_pass_is_clear_of_the_lock_hour() -> None:`
   - `apps/api/tests/test_slate_verification.py`
     - `assert fotmob_health.take_alert() is None`
+
+  Outcome (31 Dec): live as `3d6efb0`. Production's provider setting already read `oddsapi`.
+  `FOOTBALL_API_KEY` is still set there and does nothing.
 
 Batches 310 and 311 were added on 2026-12-27, when the project moved to a new Mac. That day the
 owner also moved Releases B and C up: 295 and then 296 are each released as soon as they are ready
@@ -4442,7 +4454,7 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
   approval is matched on file and line, so it lets all copies of that line in that file go. Story checks often
   repeat, so count the copies when asking for an approval. Gate maintenance: needs the owner's go.
 
-- [ ] **Batch 318 — Remove the August sign-in name notice** — the owner approved the work on
+- [x] **Batch 318 — Remove the August sign-in name notice** ✅ 2026-12-31 — the owner approved the work on
   29 Dec 2026 (10:37 UTC), but not yet its removed test lines. Everyone it was for has been told.
 
   Work: remove the one-off notice: its screen, its two API routes and its fixed list.
@@ -4454,6 +4466,8 @@ Batches 316 to 319 were added on 29 Dec 2026, when the owner approved every open
 
   The owner approved (31 Dec 2026, 10:23 UTC) removing two whole test files: `apps/api/tests/test_rename_notice.py` (18 tests)
   and `apps/web/src/test/RenameNotice.test.tsx` (6 tests).
+
+  Outcome (31 Dec): live as `3d6efb0`.
 
 - [ ] **Batch 319 — Final tables over the summer** — the owner approved it on 29 Dec 2026 (10:37 UTC). The label's
   wording goes to them in May.
