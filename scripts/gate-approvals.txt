@@ -304,3 +304,56 @@ oracle-path 321 apps/api/tests/test_admin_console.py
 oracle 321 apps/api/tests/test_admin_console.py|assert reset.status_code == 200, reset.text
 oracle 321 apps/api/tests/test_admin_console.py|assert (await _reload(target.id)).pin_hash is None
 oracle 321 apps/api/tests/test_admin_console.py|assert await _live_session_count(target.id) == 0
+gate 211 apps/api/tests/conftest.py
+oracle-path 211 apps/api/tests/test_config.py
+oracle-path 211 apps/api/tests/test_fantasy_european_leagues.py
+oracle-path 211 apps/api/tests/test_fotmob_health.py
+oracle-path 211 apps/api/tests/test_odds_api_football.py
+oracle-path 211 apps/api/tests/test_scheduler.py
+oracle-path 211 apps/api/tests/test_slate_verification.py
+oracle-path 211 apps/api/tests/test_two_game_payment_context.py
+oracle-path 211 apps/web/e2e/coupon-flow.spec.ts
+oracle 211 apps/api/tests/test_config.py|assert "football-api-key-long-enough" in values
+oracle 211 apps/api/tests/test_fantasy_european_leagues.py|assert await provider.league_id_for(CompetitionKey(slug=slug, name=name)) == league_id
+oracle 211 apps/api/tests/test_fantasy_european_leagues.py|async def test_fotmob_finds_each_top_flight_in_its_own_country() -> None:
+oracle 211 apps/api/tests/test_fotmob_health.py|assert alert is not None and alert.endpoint == LEAGUES
+oracle 211 apps/api/tests/test_fotmob_health.py|assert alert is not None and alert.trouble is FotMobTrouble.blind_cross_check
+oracle 211 apps/api/tests/test_fotmob_health.py|assert alert is not None and alert.trouble is FotMobTrouble.blocked
+oracle 211 apps/api/tests/test_fotmob_health.py|assert alert is not None and alert.trouble is FotMobTrouble.unreachable
+oracle 211 apps/api/tests/test_fotmob_health.py|assert alert.trouble is FotMobTrouble.blind_cross_check
+oracle 211 apps/api/tests/test_fotmob_health.py|assert alert.trouble is FotMobTrouble.blocked
+oracle 211 apps/api/tests/test_fotmob_health.py|assert alert.trouble is FotMobTrouble.unreachable
+oracle 211 apps/api/tests/test_fotmob_health.py|assert checked.ends(FotMobTrouble.blind_cross_check, source=None, endpoint=None) is True
+oracle 211 apps/api/tests/test_fotmob_health.py|assert fotmob_health.take_alert() is None
+oracle 211 apps/api/tests/test_fotmob_health.py|assert fotmob_health.take_recovery() == _answered(("FotMob", LEAGUES))
+oracle 211 apps/api/tests/test_fotmob_health.py|assert fotmob_health.take_recovery() == _answered(checked=True)
+oracle 211 apps/api/tests/test_fotmob_health.py|assert fotmob_health.take_recovery() is None
+oracle 211 apps/api/tests/test_fotmob_health.py|assert notify.await_args.args[1].trouble is FotMobTrouble.blind_cross_check
+oracle 211 apps/api/tests/test_fotmob_health.py|assert notify.await_args.args[1].trouble is FotMobTrouble.blocked
+oracle 211 apps/api/tests/test_fotmob_health.py|assert read.ends(FotMobTrouble.blind_cross_check, source=None, endpoint=None) is False
+oracle 211 apps/api/tests/test_odds_api_football.py|assert (alert.trouble, alert.source) == (FotMobTrouble.blocked, "odds-api.io")
+oracle 211 apps/api/tests/test_odds_api_football.py|assert fotmob_health.consecutive_failures == 0
+oracle 211 apps/api/tests/test_odds_api_football.py|assert fotmob_health.consecutive_failures == 1
+oracle 211 apps/api/tests/test_odds_api_football.py|assert fotmob_health.take_alert() is None
+oracle 211 apps/api/tests/test_odds_api_football.py|assert recovery.ends(FotMobTrouble.blocked, source="FotMob", endpoint="/api/data/leagues")
+oracle 211 apps/api/tests/test_scheduler.py|assert (
+oracle 211 apps/api/tests/test_scheduler.py|assert all(
+oracle 211 apps/api/tests/test_scheduler.py|assert job is not None
+oracle 211 apps/api/tests/test_scheduler.py|assert len(fired) == 8, f"fired {len(fired)} times in eight hours: {hours}"
+oracle 211 apps/api/tests/test_scheduler.py|assert len(hours) == len(set(hours)), f"it fired twice in one hour: {hours}"
+oracle 211 apps/api/tests/test_scheduler.py|assert max(hours) < DEFAULT_LOCK_HOUR, "a pass after the lock cannot firm up a card"
+oracle 211 apps/api/tests/test_scheduler.py|assert next_fires == {
+oracle 211 apps/api/tests/test_scheduler.py|assert not (DEFAULT_LOCK_HOUR - 1 <= hour <= DEFAULT_LOCK_HOUR), (
+oracle 211 apps/api/tests/test_scheduler.py|assert reminders is not None
+oracle 211 apps/api/tests/test_scheduler.py|assert settings.odds_refresh_slate_hours in str(job.trigger)
+oracle 211 apps/api/tests/test_scheduler.py|assert str(reminders.trigger.timezone) != "Europe/London"
+oracle 211 apps/api/tests/test_scheduler.py|def test_a_round_locking_in_the_repeated_hour_is_reminded_exactly_once() -> None:
+oracle 211 apps/api/tests/test_scheduler.py|def test_the_late_slate_pass_is_clear_of_the_lock_hour() -> None:
+oracle 211 apps/api/tests/test_scheduler.py|def test_the_late_slate_pass_schedule_is_a_setting_rather_than_a_literal() -> None:
+oracle 211 apps/api/tests/test_scheduler.py|def test_the_lock_sweep_stays_before_opening_and_settlement() -> None:
+oracle 211 apps/api/tests/test_scheduler.py|def test_the_reminder_fires_in_every_utc_hour_across_the_fall_back() -> None:
+oracle 211 apps/api/tests/test_slate_verification.py|assert fotmob_health.take_alert() is None
+oracle 211 apps/api/tests/test_two_game_payment_context.py|assert "Legacy round for 14 Nov: paid." in context.standing
+oracle 211 apps/web/e2e/coupon-flow.spec.ts|await expect(alice.getByText('No coupon this week yet')).toBeVisible();
+oracle 211 apps/web/e2e/coupon-flow.spec.ts|await expect(newCard).toContainText('No coupon published yet');
+oracle 211 apps/web/e2e/coupon-flow.spec.ts|await expect(newCard.getByText('Between rounds')).toBeVisible();
