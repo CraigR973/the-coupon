@@ -345,7 +345,11 @@ export function LeagueSettingsPage() {
     }
     setIsDeleting(true);
     try {
-      await apiFetch(`/api/v1/leagues/${slug}`, { method: 'DELETE' });
+      // The API checks the name too: without it, it refused every delete from this screen.
+      await apiFetch(`/api/v1/leagues/${slug}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ confirm_name: deleteConfirm }),
+      });
       toast.success('League deleted');
       queryClient.invalidateQueries({ queryKey: keys.leagues.mine() });
       navigate('/leagues', { replace: true });

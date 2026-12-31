@@ -9,6 +9,7 @@ import {
   actionLabel,
   describeChanges,
 } from '@/pages/LeagueAuditLogPage';
+import type { LeagueAuditEntry } from '@/lib/types';
 
 const FAKE_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJwMSIsImV4cCI6OTk5OTk5OTk5OX0.fake';
 const STORED_PLAYER = JSON.stringify({
@@ -415,5 +416,48 @@ describe('LeagueAuditLogPage — settings changes (Batch 316)', () => {
     expect(shown.detail).toBe(detail);
     expect(shown.all).not.toContain('[object Object]');
     expect(shown.all).not.toContain(LEAGUE_ID);
+  });
+});
+
+describe('LeagueAuditLogPage — money, and a league’s fixtures (Batch 301)', () => {
+  const ids = { entry_id: 'e1', player_id: 'p9', from_player_id: 'p1', moved_entry_id: 'e0' };
+
+  async function card(over: Partial<LeagueAuditEntry>, title: string) {
+    stubApi({ 1: { entries: [entry(over)], total: 1, page: 1, page_size: 25 } });
+    renderPage();
+    return (await screen.findByText(title)).closest('.pt-3') as HTMLElement;
+  }
+
+  it.each([
+    ['cash_payment_recorded', 'Cash payment recorded', 300, ['Bob'], 'Bob · £3.00'],
+    ['cash_paid_out', 'Cash paid out', -200, ['Bob'], 'Bob · -£2.00'],
+    ['balance_adjusted', 'Balance adjusted', -150, ['Bob'], 'Bob · -£1.50'],
+    ['balance_adjusted', 'Balance adjusted', 100, ['Alice', 'Bob'], 'Alice → Bob · £1.00'],
+    ['payment_matched', 'Payment matched to a member', 100, ['Bob'], 'Bob · £1.00'],
+  ])('says whose and how much for %s', async (action_type, title, amount, names, line) => {
+    const row = await card(
+      { action_type, changes: { ...ids, amount_pence: amount }, member_names: names },
+      title,
+    );
+    expect(row.textContent).toContain(line);
+    // Ids are how the API finds the names, not something to read.
+    expect(row.textContent).not.toMatch(/player id|entry id|p9|e1/);
+  });
+
+  it('still says how much when the API names nobody', async () => {
+    const row = await card(
+      { action_type: 'cash_payment_recorded', changes: { ...ids, amount_pence: 100 } },
+      'Cash payment recorded',
+    );
+    expect(row.textContent).toContain('£1.00');
+    expect(row.textContent).not.toContain('undefined');
+  });
+
+  it('gives a fixtures refresh its title and nothing for operators', async () => {
+    const row = await card(
+      { action_type: 'fixtures_refreshed', changes: { rounds: 3, created: 1, fetched_dates: [] } },
+      'Fixtures refreshed',
+    );
+    expect(row.textContent).not.toMatch(/rounds|created|dates/i);
   });
 });

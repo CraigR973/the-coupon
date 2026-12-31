@@ -34,6 +34,7 @@ from src.auth import (
 )
 from src.config import settings
 from src.database import get_db
+from src.models.notification import ActionType, ActorType, AuditLog
 from src.models.profile import OddsFormat, Profile, UserRole
 from src.models.refresh_token import RefreshToken
 from src.rate_limit import (
@@ -1092,7 +1093,18 @@ async def remove_player_avatar(
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found")
 
+    had_picture = target.avatar_url is not None
     await storage.delete(player_id=str(target.id))
     target.avatar_url = None
+    db.add(
+        AuditLog(
+            actor_id=admin.id,
+            actor_type=ActorType.admin,
+            action_type=ActionType.avatar_removed,
+            target_table="profiles",
+            target_id=target.id,
+            changes={"scope": "site", "had_picture": had_picture},
+        )
+    )
     await db.commit()
     log.info("avatar removed by admin", user_id=str(target.id), admin_id=str(admin.id))

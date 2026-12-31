@@ -40,7 +40,21 @@ const ACTION_LABELS: Record<string, string> = {
   join_request_created: 'Join request made',
   join_request_approved: 'Join request approved',
   join_request_rejected: 'Join request rejected',
+  // Batch 301: money, and a league's fixtures. The owner's words, 29 Dec 2026.
+  cash_payment_recorded: 'Cash payment recorded',
+  cash_paid_out: 'Cash paid out',
+  balance_adjusted: 'Balance adjusted',
+  payment_matched: 'Payment matched to a member',
+  fixtures_refreshed: 'Fixtures refreshed',
 };
+
+/** The entries about a member's money, whose line is who and how much (Batch 301). */
+const MONEY_ACTIONS = new Set([
+  'cash_payment_recorded',
+  'cash_paid_out',
+  'balance_adjusted',
+  'payment_matched',
+]);
 
 export function actionLabel(actionType: string): string {
   const known = ACTION_LABELS[actionType];
@@ -159,6 +173,29 @@ function twoGameSwitchOf(entry: LeagueAuditEntry): { title: string; detail: stri
 }
 
 /**
+ * "Alice · £1.00", or "Alice → Bob · £1.00" for a top-up moved to the member it was for.
+ *
+ * The rest of what is stored is ids. The API names the members, so one who has deleted their
+ * account since is not named here.
+ */
+function describeMoney(entry: LeagueAuditEntry): string | null {
+  const amount = entry.changes?.amount_pence;
+  const parts = [
+    entry.member_names?.join(' → '),
+    typeof amount === 'number' && pounds(amount),
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** What a row says under its title. */
+function detailOf(entry: LeagueAuditEntry): string | null {
+  if (MONEY_ACTIONS.has(entry.action_type)) return describeMoney(entry);
+  // How many rounds and which dates is for operators; the title is the whole event.
+  if (entry.action_type === 'fixtures_refreshed') return null;
+  return describeChanges(entry.changes);
+}
+
+/**
  * A result correction's payload, or null for any other entry (Batch 315).
  *
  * A correction is stored as `league_updated`, the same as a settings change, and only the
@@ -201,7 +238,7 @@ function AuditRow({ entry, timezone }: { entry: LeagueAuditEntry; timezone: stri
     ? { title: 'Result corrected', detail: describeCorrection(correction) }
     : (twoGameSwitchOf(entry) ?? {
         title: actionLabel(entry.action_type),
-        detail: describeChanges(entry.changes),
+        detail: detailOf(entry),
       });
   const when = formatInstant(entry.timestamp, timezone, 'd MMM yyyy, HH:mm');
   return (

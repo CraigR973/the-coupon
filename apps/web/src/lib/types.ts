@@ -1097,6 +1097,8 @@ export interface LeagueAuditEntry {
   target_id: string | null;
   /** The writer's payload — who was removed, what a setting became. May be absent. */
   changes: Record<string, unknown> | null;
+  /** Whose money a money entry is about: one name, or two for a top-up moved (Batch 301). */
+  member_names?: string[];
   timestamp: string;
 }
 

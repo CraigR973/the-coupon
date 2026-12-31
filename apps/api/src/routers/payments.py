@@ -37,6 +37,7 @@ from src.models.league import League
 from src.models.league_membership import LeagueMembership
 from src.models.ledger import LedgerEntry, LedgerKind, PayerMapping
 from src.models.monzo_connection import APPROVAL_LASTS, MonzoConnection
+from src.models.notification import ActionType, ActorType, AuditLog
 from src.models.profile import Profile, UserRole
 from src.rate_limit import limiter, per_user_key
 from src.schemas import UtcDatetime
@@ -307,8 +308,38 @@ async def _require_member_row(db: AsyncSession, league: League, player_id: uuid.
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
 
 
-async def _write(db: AsyncSession, entry: LedgerEntry) -> LedgerEntryOut:
+def _audit_money(
+    admin: Profile, action: ActionType, entry: LedgerEntry, **details: str | bool
+) -> AuditLog:
+    """The record of one money action, kept against its league (Batch 301, SP286-06).
+
+    In the same transaction as the entry it is about, so neither exists without the other.
+    A league admin reads these on the Activity screen, and a payer's name, a note and a
+    Monzo id are the site admin's alone: none of them goes in. Nor does the member's name,
+    which would outlive the member deleting their account; the reader looks it up by id.
+    """
+    return AuditLog(
+        actor_id=admin.id,
+        actor_type=ActorType.admin,
+        action_type=action,
+        target_table="ledger_entries",
+        target_id=entry.league_id,
+        changes={
+            "entry_id": str(entry.id),
+            "player_id": str(entry.player_id),
+            "amount_pence": entry.amount_pence,
+            **details,
+        },
+    )
+
+
+async def _write(
+    db: AsyncSession, admin: Profile, action: ActionType, entry: LedgerEntry
+) -> LedgerEntryOut:
     db.add(entry)
+    # The entry's id is made by the database side of the flush, and the record names it.
+    await db.flush()
+    db.add(_audit_money(admin, action, entry))
     await db.commit()
     await db.refresh(entry)
     log.info(
@@ -501,6 +532,8 @@ async def record_cash(
     await _require_member_row(db, league, body.player_id)
     return await _write(
         db,
+        admin,
+        ActionType.cash_payment_recorded,
         LedgerEntry(
             league_id=league.id,
             player_id=body.player_id,
@@ -529,6 +562,8 @@ async def record_cash_out(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CASH_OUT_EXCEEDS_CREDIT)
     return await _write(
         db,
+        admin,
+        ActionType.cash_paid_out,
         LedgerEntry(
             league_id=league.id,
             player_id=body.player_id,
@@ -555,6 +590,8 @@ async def record_adjustment(
     await _require_member_row(db, league, body.player_id)
     return await _write(
         db,
+        admin,
+        ActionType.balance_adjusted,
         LedgerEntry(
             league_id=league.id,
             player_id=body.player_id,
@@ -631,6 +668,7 @@ async def assign_payment(
                 set_={"player_id": body.player_id, "updated_at": now},
             )
         )
+    db.add(_audit_money(admin, ActionType.payment_matched, entry))
     await db.commit()
     await db.refresh(entry)
     log.info(
@@ -748,6 +786,17 @@ async def move_payment(
         created_by=admin.id,
     )
     db.add_all([moved_out, moved_in])
+    await db.flush()
+    db.add(
+        _audit_money(
+            admin,
+            ActionType.balance_adjusted,
+            moved_in,
+            operation="payment_moved",
+            moved_entry_id=str(entry.id),
+            from_player_id=str(from_id),
+        )
+    )
     await db.commit()
     await db.refresh(moved_out)
     await db.refresh(moved_in)

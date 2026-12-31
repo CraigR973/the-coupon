@@ -588,3 +588,76 @@ async def test_034_job_runs_round_trip_on_a_populated_database(scratch: AsyncEng
     await downgrade("033")
     assert schema_shape() == shape_033
     assert await history(scratch) == before
+
+
+@pytest.mark.asyncio
+async def test_035_action_types_round_trip_on_a_populated_database(scratch: AsyncEngine) -> None:
+    """Batch 301: 035 adds ten names to ``action_type`` and touches nothing else.
+
+    The downgrade puts the type back exactly, keeps every record, and writes the name it can
+    no longer hold inside the record.
+    """
+    new = {
+        "cash_payment_recorded",
+        "cash_paid_out",
+        "balance_adjusted",
+        "payment_matched",
+        "fixtures_refreshed",
+        "account_unlocked",
+        "avatar_removed",
+        "season_calendar_changed",
+        "job_run_by_hand",
+        "monzo_connect_started",
+    }
+    names = text("SELECT unnest(enum_range(NULL::action_type))::text")
+
+    await migrate("031")
+    await seed_031(scratch)
+    await migrate("034")
+    shape_034 = schema_shape()
+    before = await history(scratch)
+    async with scratch.begin() as conn:
+        names_034 = list(await conn.scalars(names))
+        await conn.execute(
+            text(
+                "INSERT INTO audit_log (id, actor_type, action_type, target_table, changes) "
+                "VALUES (gen_random_uuid(), 'admin', 'member_removed', 'profiles', NULL)"
+            )
+        )
+
+    await migrate("035")
+    async with scratch.begin() as conn:
+        names_035 = list(await conn.scalars(names))
+        assert names_035[: len(names_034)] == names_034
+        assert set(names_035[len(names_034) :]) == new
+        for name in sorted(new):
+            await conn.execute(
+                text(
+                    "INSERT INTO audit_log (id, actor_type, action_type, target_table, changes) "
+                    "VALUES (gen_random_uuid(), 'admin', CAST(:name AS action_type), 't', "
+                    "CASE WHEN :name = 'account_unlocked' THEN NULL "
+                    "ELSE '{\"kept\": 1}'::jsonb END)"
+                ),
+                {"name": name},
+            )
+
+    await downgrade("034")
+    # The type was rebuilt, so a connection that remembers the old one cannot be reused.
+    await scratch.dispose()
+    assert schema_shape() == shape_034
+    assert await history(scratch) == before
+    async with scratch.begin() as conn:
+        assert list(await conn.scalars(names)) == names_034
+        rows = (
+            await conn.execute(
+                text("SELECT action_type::text, target_table, changes FROM audit_log")
+            )
+        ).all()
+    assert ("member_removed", "profiles", None) in rows
+    moved = {row.changes["recorded_as"]: row for row in rows if row.target_table == "t"}
+    assert moved.keys() == new
+    assert {row.action_type for row in moved.values()} == {"league_updated"}
+    assert all(
+        row.changes.get("kept") == 1 for name, row in moved.items() if name != "account_unlocked"
+    )
+    await migrate("035")
