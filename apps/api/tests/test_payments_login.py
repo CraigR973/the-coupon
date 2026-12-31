@@ -313,7 +313,7 @@ async def test_what_a_break_in_could_want_is_refused(
 async def test_it_writes_only_money_from_monzo_and_changes_none(
     setup: service.Setup, payments: async_sessionmaker[AsyncSession]
 ) -> None:
-    await _queued(setup, payments)
+    payment = await _queued(setup, payments)
     league, member = setup.league.id, setup.members[0].id
     entry = (
         "INSERT INTO ledger_entries (id, league_id, player_id, kind, amount_pence{extra}) "
@@ -329,7 +329,12 @@ async def test_it_writes_only_money_from_monzo_and_changes_none(
             league=league, member=member, kind=kind, pence=pence, extra=extra, value=value
         )
         assert await _refused(payments, statement)
-    assert await _refused(payments, "UPDATE ledger_entries SET note = 'changed'")
+    # Its own payment by name: an owed fee left by another test has an older refusal of its own,
+    # with another code, and which row is met first depends on when the table was last vacuumed.
+    own = f"monzo_transaction_id = '{payment.transaction_id}'"
+    assert await _refused(payments, f"UPDATE ledger_entries SET note = 'changed' WHERE {own}")
+    (kept,) = await service._entries(setup)
+    assert kept.note != "changed"
 
 
 async def test_it_cannot_delete_a_payment_that_is_somebodys(
