@@ -23,8 +23,8 @@ with none of it applied.
 ## What starts happening when it lands
 
 Nothing. The two roles have no password and no members, and both services still sign in as
-before. The change of login is the owner's own later step, `docs/runbooks/database-logins.md`,
-and is undone by putting one Railway variable back.
+before. The change of login was the owner's own later step, done on 1 Jan 2027
+(`docs/runbooks/database-logins.md`), and is undone by putting one Railway variable back.
 
 ## Compatibility and recovery
 

@@ -34,9 +34,9 @@ service. The owner creates it, seals its variables and gives it a public domain 
 Switch it on only once all four `MONZO_*` variables are sealed on `payments`: the plan
 `preserve()`s every name in `PAYMENTS_PRESERVED_VARIABLE_NAMES`, and preserving a name that
 does not exist yet may fail or be destructive. As of 2026-10-14 `ENVIRONMENT`, `LOG_LEVEL` and
-`DATABASE_URL` are set, the last as the Railway reference `${{api.DATABASE_URL}}` (owner
-decision: the API's database login, until the owner moves it to its own with
-`docs/runbooks/database-logins.md`, Batch 211; from then it is a sealed value of its own).
+`DATABASE_URL` are set, the last as a value of its own since 1 Jan 2027: the service signs in
+to the database as `payments_login` (`docs/runbooks/database-logins.md`, Batch 211). To go back,
+set it to the Railway reference `${{api.DATABASE_URL}}`.
 `RAILWAY_GIT_COMMIT_SHA` must exist too, because the IaC plan runs before the stamp step:
 set it to `unknown` with `--skip-deploys` before switching on, and the first shipment's stamp
 replaces it.

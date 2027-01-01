@@ -2,8 +2,8 @@
 
 Batch 211. The payments service signs in to the database with the API's login, which can
 read and change everything. Migration 036 sets out what two narrower logins may do; this page
-is how the owner makes them and moves the payments service over. **Only the owner does this**,
-and no password is ever pasted into a chat, a file or a commit.
+is how the owner makes them and moves the payments service over (done on 1 Jan 2027). **Only
+the owner does this**, and no password is ever pasted into a chat, a file or a commit.
 
 | Login | Belongs to | Can |
 | --- | --- | --- |
@@ -19,27 +19,33 @@ and no password is ever pasted into a chat, a file or a commit.
 
 ## 1. Make the two logins
 
-1. In a password manager, generate two passwords of 40 letters and digits (no symbols: they go
-   inside a web address).
-2. In Supabase, open the project, then SQL Editor, and run this with each password in place:
+The owner did this on 1 Jan 2027 with a script that stays on their Mac, outside this
+repository. It makes the passwords, shows them to nobody, does steps 1 to 4 and puts the old
+address back if any of them fails. By hand:
+
+1. In Supabase, open the project, then SQL Editor, and run this. It holds no password:
 
    ```sql
-   CREATE ROLE payments_login LOGIN PASSWORD '<payments password>' IN ROLE coupon_payments;
-   CREATE ROLE checks_login LOGIN PASSWORD '<checks password>' IN ROLE coupon_readonly;
+   CREATE ROLE payments_login LOGIN IN ROLE coupon_payments;
+   CREATE ROLE checks_login LOGIN IN ROLE coupon_readonly;
    ```
 
-3. Delete the query from the editor's list afterwards. Supabase keeps a log of statements like
-   these that only people in the project can open.
+2. In a password manager, generate a password of 40 letters and digits for each (no symbols:
+   they go inside a web address).
+3. Set each one with a database client's own password command (`\password payments_login` in
+   `psql`), which sends only the scrambled form. **Never write a password inside a statement**:
+   the server logs every `CREATE ROLE` and `ALTER ROLE` in full.
 
 ## 2. Write the payments address
 
 Copy the API's current `DATABASE_URL` from Railway into the password manager, and change two
 things in it, nothing else:
 
-- the user, from `postgres.<project>` to `payments_login.<project>` (the part after the dot stays);
+- the user, from `postgres` to `payments_login`. The address goes straight to the database, so
+  the user has no project code after a dot; only Supabase's pooler wants that;
 - the password, to the payments one.
 
-It still starts `postgresql+asyncpg://`.
+It still starts `postgresql+asyncpg://` and keeps its ending.
 
 ## 3. Move the payments service
 
@@ -72,8 +78,12 @@ payment read late is only late, because every read starts from the last complete
 
 ## Later
 
-- **Changing a password:** `ALTER ROLE payments_login PASSWORD '<new one>';`, then update the
-  variable. For no gap at all, make `payments_login_2` the same way, move to it, and drop the old one.
+- **Changing a password:** set it the way step 1 does, then update the variable and deploy.
+  For no gap at all, make `payments_login_2` the same way, move to it, and drop the old one.
+- **The read-only login's password** was thrown away when it was made. Set a new one before
+  its first use.
+- **If the API's address ever changes** (a new server, say), the payments one no longer follows it:
+  change both.
 - **Taking a login away:** `DROP ROLE checks_login;`.
 - **A restore onto a new server** has neither login: do steps 1 to 4 again.
 - **A new table or column** is seen by neither login until a migration says so. The tests fail
